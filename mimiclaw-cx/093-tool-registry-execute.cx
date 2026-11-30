@@ -17,8 +17,8 @@ func toolRegistryExecute(name str, inputJson str) (output str) {
 				output = toolEditFile(inputJson)
 			} else if string.EqualityByByteValue(name, "list_dir") {
 				output = toolListDir(inputJson)
-			} else if string.EqualityByByteValue(name, "send_message") {
-				output = toolSendMessage(inputJson)
+			} else if string.EqualityByByteValue(name, "run_cx") || string.EqualityByByteValue(name, "check") {
+				output = toolRun(name, inputJson)
 			} else {
 				output = toolUnavailable(name)
 			}
