@@ -300,6 +300,8 @@ func runServe(args []string) error {
 	addressFile := flags.String("address-file", "", "file that receives the server URL once it listens")
 	upstream := flags.String("upstream", "", "URL of the provider's API that a live request goes to, e.g. "+ProviderDefaultUpstream[ProviderAnthropic]+", "+ProviderDefaultUpstream[ProviderOpenAI]+" or "+ProviderDefaultUpstream[ProviderOpenRouter])
 	apiKeyEnv := flags.String("api-key-env", "ANTHROPIC_API_KEY", "environment variable holding the provider's API key, none for a local server; OPENROUTER_API_KEY by default for openrouter")
+	apiKeyFile := flags.String("api-key-file", "", "file holding the provider's API key, read once at start instead of -api-key-env; keep it mode 0600")
+	allowOrigin := flags.String("allow-origin", "", "comma separated origins of browser pages that may use this serve, such as https://skycoin.github.io, or * for any; a request from any other origin is refused")
 	apiVersion := flags.String("api-version", "2023-06-01", "anthropic-version header sent to the anthropic provider")
 	tapePath := flags.String("tape", "", "file that receives a net-request and a net-reply tape record per request, for a client that writes no tape")
 	metricsPath := flags.String("metrics", "", "file that receives the round times of the requests in the codingbench metrics format")
@@ -319,6 +321,10 @@ func runServe(args []string) error {
 	if *provider == ProviderOpenRouter && !keySet {
 		*apiKeyEnv = "OPENROUTER_API_KEY"
 	}
+	apiKey, err := serveAPIKeyRead(*apiKeyFile, *apiKeyEnv)
+	if err != nil {
+		return err
+	}
 	server := &memoServer{
 		memo:        *memo,
 		provider:    *provider,
@@ -327,7 +333,7 @@ func runServe(args []string) error {
 		maxTokens:   *maxTokens,
 		reasoning:   reasoningField,
 		upstream:    *upstream,
-		apiKey:      os.Getenv(*apiKeyEnv),
+		apiKey:      apiKey,
 		apiVersion:  *apiVersion,
 		stopChannel: make(chan struct{}),
 		log:         serveLogStart(*tapePath, *metricsPath),
@@ -358,7 +364,11 @@ func runServe(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := serveUntilStop(ln, server, server.stopChannel); err != nil {
+	gate, err := originGateParse(*allowOrigin, server)
+	if err != nil {
+		return err
+	}
+	if err := serveUntilStop(ln, gate, server.stopChannel); err != nil {
 		return err
 	}
 	if err := server.log.finish(); err != nil {

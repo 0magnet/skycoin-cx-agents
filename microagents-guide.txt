@@ -130,14 +130,19 @@ Step 3. The model backend (backendstore).
   KEYS. Keep the key in a file only you can read (chmod 600), for
   example $HOME/.config/openrouter.key. Never put the key itself on a
   command line, in shell history, or in a log.
-  - backendstore serve has no -api-key-file flag. It reads the key from
-    an environment variable (-api-key-env NAME, default
-    ANTHROPIC_API_KEY, or OPENROUTER_API_KEY for openrouter). Set that
-    variable from the file in a way that keeps it out of history, for
-    example from a small launcher script or a systemd EnvironmentFile.
-  - codingbench DOES take -api-key-file FILE. It reads the key itself
+  - backendstore serve takes -api-key-file FILE and reads the key from
+    it once at start. Without it serve reads an environment variable
+    (-api-key-env NAME, default ANTHROPIC_API_KEY, or OPENROUTER_API_KEY
+    for openrouter). (unit tested against a fake provider, not run live)
+  - codingbench also takes -api-key-file FILE. It reads the key itself
     and hands it only to the one backend it starts. Use that for
     benchmark runs. (verified live, see section 3c)
+  - A browser page can use a serve on your machine when serve lists the
+    page's origin: -allow-origin https://skycoin.github.io (comma list,
+    or * for any page, which lets every site you visit spend your key).
+    serve then answers the CORS and private network preflights and
+    refuses requests from any other origin. (unit tested, not tried in
+    a browser)
   - -memo=false makes serve forward every request and keep nothing.
     Without it serve uses a store file (-store F -mode record|replay),
     which is how recordings are made.
