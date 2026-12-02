@@ -1,0 +1,4 @@
+--- outbound channel=telegram chat_id=1 bytes=19
+femto is working...
+--- outbound channel=telegram chat_id=1 bytes=177
+The image is a rectangular flag made of three horizontal stripes of equal height. From top to bottom, the stripes are black, red, and gold (yellow). This is the flag of Germany.

@@ -1,0 +1,4 @@
+--- channel bytes=63
+The second image has a green triangle that is not in the first.
+--- telegram chat_id=1 bytes=63
+The second image has a green triangle that is not in the first.

@@ -1,0 +1,4 @@
+--- channel bytes=1
+7
+--- telegram chat_id=1 bytes=1
+7

@@ -1,0 +1,1 @@
+The second image contains a green triangle, which is not in the first image.
