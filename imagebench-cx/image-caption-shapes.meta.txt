@@ -1,0 +1,4 @@
+tier	easy
+category	image-caption
+network	no
+images	/spiffs/images/shapes.png

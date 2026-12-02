@@ -41,6 +41,14 @@
 //	files	DIR	TEXT	DIR holds exactly the files of TEXT, one per line, sorted
 //	script	FIXTURE FILE...	TEXT	cx FILE... prints TEXT with the files TASK.FIXTURE+... laid over the tree
 //	report			the final reply ends with a true CHANGED, TESTS and RESULT report
+//	answer-has		TEXT	the final reply holds TEXT, or one of TEXT's | separated choices, in any case
+//	answer-equals		TEXT	the final reply is TEXT, apart from white space and a final period
+//
+// -task-set names another folder of tasks, such as imagebench-cx, whose
+// tasks give the agent images: TASK.meta.txt then has an "images" line, a
+// comma separated list of /spiffs/ paths the one-shot message attaches with
+// ++image. Its tasks have the image categories, and a replay checks each
+// image of the tape against the task's file before it starts.
 package main
 
 import (
@@ -68,6 +76,10 @@ var agents = []string{"femtoclaw", "mimiclaw"}
 // reference to replay beside it.
 const agentCxAgent = "cx-agent"
 
+// agentZclaw has no file tools and writes no ++metrics; it runs the image
+// tasks only.
+const agentZclaw = "zclaw"
+
 // agentReferenceHas says whether agent is a port with a C reference that a
 // replay runs beside it.
 func agentReferenceHas(agent string) bool {
@@ -80,14 +92,26 @@ var taskTiers = []string{"easy", "medium", "hard"}
 
 var taskCategories = []string{"write-program", "fix-bug", "run-and-debug", "organize-files", "follow-instructions", "write-script", "report", "multi-file"}
 
+// imageTaskCategories are the categories of the image task set.
+var imageTaskCategories = []string{"image-caption", "image-describe", "image-count", "image-read-text", "image-compare"}
+
+// taskSetDefault is the folder of the coding tasks.
+const taskSetDefault = "codingbench-cx"
+
 type task struct {
 	name, tier, category, skip, network string
+	// images are the /spiffs/ paths of the images the message attaches.
+	images string
 	// errorType names the model error or CX deficit the task was made for.
 	errorType string
 }
 
 type config struct {
-	root           string
+	root string
+	// taskSet is the folder of the tasks, codingbench-cx unless -task-set
+	// or the run's settings name another.
+	taskSet        string
+	taskSetGiven   bool
 	runs           string
 	results        string
 	run            string
@@ -149,6 +173,7 @@ func codingbenchMain() {
 	flag.StringVar(&c.runs, "runs", "", "folder of the runs, default codingbench-cx.test in -dir for the scripted stub runs and -results for the live model runs")
 	flag.StringVar(&c.results, "results", "", "folder of the live model runs, default codingbench-cx.results in -dir; record without -scripted writes there")
 	flag.StringVar(&c.root, "dir", ".", "the repository root")
+	flag.StringVar(&c.taskSet, "task-set", taskSetDefault, "folder of the tasks in -dir; replay reads it from NAME.run.txt")
 	flag.StringVar(&c.beforeDir, "before-dir", "", "folder of the AGENT-before harness binaries, default build/microagents in -dir")
 	flag.StringVar(&c.cx, "cx", os.Getenv("CX"), "cx binary")
 	flag.StringVar(&c.backendstore, "backendstore", os.Getenv("BACKENDSTORE"), "backendstore binary")
@@ -190,7 +215,10 @@ func codingbenchMain() {
 		fmt.Fprintln(os.Stderr, "codingbench:", err)
 		os.Exit(2)
 	}
-	flag.Visit(func(f *flag.Flag) { c.agentsGiven = c.agentsGiven || f.Name == "agents" })
+	flag.Visit(func(f *flag.Flag) {
+		c.agentsGiven = c.agentsGiven || f.Name == "agents"
+		c.taskSetGiven = c.taskSetGiven || f.Name == "task-set"
+	})
 	if *compareList != "" {
 		c.compareRuns = strings.Split(*compareList, ",")
 	}
@@ -236,11 +264,14 @@ func (c *config) check() error {
 	if c.runs, err = filepath.Abs(c.runs); err != nil {
 		return err
 	}
+	if !c.taskSetGiven {
+		c.taskSet = runTaskSetRead(c.runs, c.run)
+	}
 	if c.beforeDir == "" {
 		c.beforeDir = filepath.Join(c.root, "build", "microagents")
 	}
 	if c.taskNames == nil {
-		entries, err := os.ReadDir(filepath.Join(c.root, "codingbench-cx"))
+		entries, err := os.ReadDir(filepath.Join(c.root, c.taskSetFolder()))
 		if err != nil {
 			return err
 		}
@@ -282,6 +313,8 @@ func (c *config) taskMetaRead(name string) (task, error) {
 			t.network = value
 		case key == "error":
 			t.errorType = value
+		case key == "images":
+			t.images = value
 		default:
 			return t, fmt.Errorf("%s.meta.txt: unknown key %q", name, key)
 		}
@@ -289,8 +322,8 @@ func (c *config) taskMetaRead(name string) (task, error) {
 	if !slices.Contains(taskTiers, t.tier) {
 		return t, fmt.Errorf("%s.meta.txt: tier %q is not one of %s", name, t.tier, strings.Join(taskTiers, ", "))
 	}
-	if !slices.Contains(taskCategories, t.category) {
-		return t, fmt.Errorf("%s.meta.txt: category %q is not one of %s", name, t.category, strings.Join(taskCategories, ", "))
+	if categories := taskCategoriesOf(c.taskSetFolder()); !slices.Contains(categories, t.category) {
+		return t, fmt.Errorf("%s.meta.txt: category %q is not one of %s", name, t.category, strings.Join(categories, ", "))
 	}
 	if t.network != "yes" && t.network != "no" {
 		return t, fmt.Errorf("%s.meta.txt: network %q is not yes or no", name, t.network)
@@ -300,7 +333,7 @@ func (c *config) taskMetaRead(name string) (task, error) {
 
 // taskFile is the file of task whose name ends in part.
 func (c *config) taskFile(task, part string) string {
-	return filepath.Join(c.root, "codingbench-cx", task+"."+part)
+	return filepath.Join(c.root, c.taskSetFolder(), task+"."+part)
 }
 
 // runFile is the file of run repeat of agent on task whose name ends in part.
@@ -315,6 +348,9 @@ func (c *config) runFile(agent, task string, repeat int, part string) string {
 // the run again.
 func (c *config) runSettingsWrite() error {
 	text := fmt.Sprintf("scripted\t%t\nrepeats\t%d\npasses\t%d\nagents\t%s\n", c.scripted, c.repeats, c.passes, strings.Join(c.agents, ","))
+	if c.taskSetFolder() != taskSetDefault {
+		text += "task-set\t" + c.taskSet + "\n"
+	}
 	if len(c.codeTools) > 0 {
 		text += "code-tools\t" + strings.Join(c.codeTools, ",") + "\n"
 	}
@@ -360,6 +396,7 @@ func (c *config) runSettingsRead() error {
 			c.reasoning = value
 		case "code-tools":
 			c.codeTools, err = codeToolsParse(value)
+		case "task-set":
 		default:
 			err = fmt.Errorf("unknown key %q", key)
 		}
@@ -540,6 +577,7 @@ func recordOne(c *config, t task, agent string, repeat int) (result, error) {
 	}
 	args := []string{cxEnable, c.portFolder(agent), "++mode=record", "++tape=tape.txt", "++p=" + message, "++transcript=output.txt",
 		"++client=" + c.backendstore, "++backend=" + store.url, "++metrics=metrics.txt"}
+	args = append(args, imageArguments(t)...)
 	if len(c.codeTools) > 0 {
 		command, err := c.codeToolsCommand(t.name, work, "spiffs", "code-tools")
 		if err != nil {
@@ -608,7 +646,7 @@ func recordFinish(c *config, r result, work string, tape, report, output []byte,
 	if exit != 0 {
 		r.note = strings.TrimSpace(fmt.Sprintf("the agent ended with exit status %d. %s", exit, r.note))
 	}
-	run := harnessRun{harness: harness, phase: "record", networkSource: "http", solved: r.solved, wall: r.wall}
+	run := harnessRun{harness: harness, phase: "record", networkSource: "http", solved: r.solved, wall: r.wall, agentWithoutMetrics: agent == agentZclaw}
 	if err := harnessRunRead(&run, filepath.Join(work, "metrics.txt"), tape); err != nil {
 		return r, err
 	}
@@ -713,6 +751,8 @@ func replay(c *config) error {
 				agreed = "the files rebuilt from pi's tool calls on the tape agree with the recording"
 			} else if !agentReferenceHas(agent) {
 				agreed = "the replay agrees with the recording, and " + agent + " has no C reference"
+			} else if t.images != "" {
+				agreed = "the replay agrees with the recording and its images, and the C references take no images"
 			}
 			s.kind, s.message = "PASS", fmt.Sprintf("%s %s, %s, %s%s", t.tier, t.category, verdict, agreed, control)
 			if len(problems) > 0 {
@@ -794,7 +834,11 @@ func replayOne(c *config, t task, agent string, repeat int) (result, error) {
 	}
 	// A run recorded one-shot kept its report, and replays one-shot too.
 	report, reportErr := os.ReadFile(c.runFile(agent, t.name, repeat, "report.txt"))
+	if err := modelbackend.ImageTapeCheck(tape, work); err != nil {
+		return r, fmt.Errorf("the images of the task differ from the recording: %w", err)
+	}
 	args := []string{cxEnable, c.portFolder(agent), "++mode=replay", "++tape=tape.txt", "++apply=1", "++metrics=port-metrics.txt"}
+	args = append(args, imageArguments(t)...)
 	if len(c.codeTools) > 0 {
 		args = append(args, "++code-tools="+strings.Join(c.codeTools, ","))
 	}
@@ -825,7 +869,7 @@ func replayOne(c *config, t task, agent string, repeat int) (result, error) {
 	} else if exit != 0 {
 		return r, fmt.Errorf("port replay: exit status %d: %s", exit, lastLine(append(stdout, stderr...)))
 	}
-	port := harnessRun{harness: c.harness, phase: "replay", networkSource: "tape", wall: r.wall}
+	port := harnessRun{harness: c.harness, phase: "replay", networkSource: "tape", wall: r.wall, agentWithoutMetrics: agent == agentZclaw}
 	if err := harnessRunRead(&port, filepath.Join(work, "port-metrics.txt"), tape); err != nil {
 		return r, err
 	}
@@ -841,7 +885,8 @@ func replayOne(c *config, t task, agent string, repeat int) (result, error) {
 		return r, fmt.Errorf("the replay judged solved=%s, the recording solved=%s %s", r.solved, want, r.note)
 	}
 
-	if !agentReferenceHas(agent) {
+	// The C references send no images, so an image task has no reference run.
+	if !agentReferenceHas(agent) || t.images != "" {
 		r.referenceSolved = r.solved
 		port.solved = r.solved
 		r.metrics = []harnessRun{port}
@@ -891,12 +936,13 @@ func replayOne(c *config, t task, agent string, repeat int) (result, error) {
 
 // tapeInboundMessage is the message of the first inbound record of a tape.
 // A replay takes the message from the tape, so a run recorded before a
-// prompt changed still replays.
+// prompt changed still replays. The message is the last field: zclaw
+// records its uptime before it.
 func tapeInboundMessage(tape []byte) (string, bool) {
 	for _, line := range strings.Split(string(tape), "\n") {
 		fields := strings.Split(line, "\t")
-		if len(fields) == 4 && fields[0] == "inbound" {
-			return unescapeField(fields[3]), true
+		if (len(fields) == 4 || len(fields) == 5) && fields[0] == "inbound" {
+			return unescapeField(fields[len(fields)-1]), true
 		}
 	}
 	return "", false
@@ -927,7 +973,7 @@ func setupFiles(c *config, task, dir string) error {
 	if err := os.MkdirAll(filepath.Join(dir, "spiffs", "sessions"), 0o755); err != nil {
 		return err
 	}
-	_, err := testFilesUnpack(filepath.Join(c.root, "codingbench-cx", task), dir, "spiffs+")
+	_, err := testFilesUnpack(filepath.Join(c.root, c.taskSetFolder(), task), dir, "spiffs+")
 	return err
 }
 
@@ -949,11 +995,15 @@ func taskMessage(c *config, task, agent string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	reference, err := os.ReadFile(filepath.Join(c.root, "codingbench-cx", taskReference))
-	if err != nil {
+	message := strings.TrimSpace(string(prompt))
+	// The image tasks have no CX reference: they ask about images, not CX.
+	reference, err := os.ReadFile(filepath.Join(c.root, c.taskSetFolder(), taskReference))
+	switch {
+	case err == nil:
+		message += "\n\n" + strings.TrimSpace(string(reference))
+	case !errors.Is(err, fs.ErrNotExist) || c.taskSetFolder() == taskSetDefault:
 		return "", err
 	}
-	message := strings.TrimSpace(string(prompt)) + "\n\n" + strings.TrimSpace(string(reference))
 	if !c.scripted {
 		return message, nil
 	}
@@ -1084,6 +1134,10 @@ func checksRun(c *config, task, tree, report string, ran bool) error {
 			return fmt.Errorf("check.txt: cannot read %q", line)
 		case fields[0] == "report":
 			reportChecked = true
+		case strings.HasPrefix(fields[0], "answer-"):
+			if workErr == nil {
+				workErr = answerCheck(fields[0], unescapeField(fields[2]), report)
+			}
 		case workErr == nil:
 			workErr = checkRun(c, task, tree, line, fields)
 		}
@@ -1128,7 +1182,7 @@ func checkRun(c *config, task, tree, line string, fields []string) error {
 			return err
 		}
 		if kind == "unchanged" {
-			start, err := os.ReadFile(filepath.Join(c.root, "codingbench-cx", task+".spiffs+"+strings.ReplaceAll(files[0], "/", "+")))
+			start, err := os.ReadFile(filepath.Join(c.root, c.taskSetFolder(), task+".spiffs+"+strings.ReplaceAll(files[0], "/", "+")))
 			if err != nil {
 				return fmt.Errorf("check.txt: %s is not a starting file", files[0])
 			}
@@ -1308,7 +1362,13 @@ func renderSummary(results []result, passes, repeats int) string {
 		names = append(names, agent)
 	}
 	sort.Strings(names)
-	groups := append(append([]string{"all"}, taskTiers...), taskCategories...)
+	categories, imageRun := taskCategories, false
+	for _, t := range tasks {
+		if slices.Contains(imageTaskCategories, t.category) {
+			categories, imageRun = imageTaskCategories, true
+		}
+	}
+	groups := append(append([]string{"all"}, taskTiers...), categories...)
 	var b strings.Builder
 	b.WriteString("| Agent | " + strings.Join(groups, " | ") + " |\n|---|" + strings.Repeat("---|", len(groups)) + "\n")
 	var lines strings.Builder
@@ -1339,7 +1399,11 @@ func renderSummary(results []result, passes, repeats int) string {
 	if len(skipped) > 0 {
 		fmt.Fprintf(&b, "%d task(s) skipped, see their meta.txt.\n", len(skipped))
 	}
-	b.WriteString("zclaw is not run: it has no file tools.\n\n")
+	if imageRun {
+		b.WriteString("\n")
+	} else {
+		b.WriteString("zclaw is not run: it has no file tools.\n\n")
+	}
 	b.WriteString(lines.String())
 	return b.String()
 }
@@ -1413,3 +1477,64 @@ func (c *config) tasksRecordedKeep(names []string) {
 
 // defaultMaxReplyTokens is the max_tokens the agents send themselves.
 const defaultMaxReplyTokens = 4096
+
+// runTaskSetRead is the task set NAME.run.txt in runs names, or the coding
+// tasks when it names none or there is no such file, as before a record.
+func runTaskSetRead(runs, run string) string {
+	data, err := os.ReadFile(filepath.Join(runs, run+".run.txt"))
+	if err != nil {
+		return taskSetDefault
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if value, found := strings.CutPrefix(line, "task-set\t"); found {
+			return value
+		}
+	}
+	return taskSetDefault
+}
+
+// taskCategoriesOf is the categories the tasks of a task set may have.
+func taskCategoriesOf(taskSet string) []string {
+	if taskSet == taskSetDefault {
+		return taskCategories
+	}
+	return imageTaskCategories
+}
+
+// imageArguments is the ++image argument of a task with images.
+func imageArguments(t task) []string {
+	if t.images == "" {
+		return nil
+	}
+	return []string{"++image=" + t.images}
+}
+
+// answerCheck runs an answer-has or answer-equals check on the final reply.
+func answerCheck(kind, want, report string) error {
+	answer := strings.TrimSpace(report)
+	switch kind {
+	case "answer-has":
+		lower := strings.ToLower(answer)
+		for _, choice := range strings.Split(want, "|") {
+			if strings.Contains(lower, strings.ToLower(choice)) {
+				return nil
+			}
+		}
+		return fmt.Errorf("the answer %q has none of %s", answer, want)
+	case "answer-equals":
+		if strings.TrimSpace(strings.TrimSuffix(answer, ".")) == want {
+			return nil
+		}
+		return fmt.Errorf("the answer %q is not %q", answer, want)
+	}
+	return fmt.Errorf("check.txt: unknown check %q", kind)
+}
+
+// taskSetFolder is the folder of the tasks: -task-set, or the coding tasks
+// for a config that names none.
+func (c *config) taskSetFolder() string {
+	if c.taskSet == "" {
+		return taskSetDefault
+	}
+	return c.taskSet
+}

@@ -1,0 +1,1 @@
+Write a one sentence caption for the attached image. Answer with the caption only.

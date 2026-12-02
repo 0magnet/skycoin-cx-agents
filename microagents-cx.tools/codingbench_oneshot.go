@@ -499,7 +499,7 @@ func scriptCheck(c *config, task, tree, fixture string, files []string, want str
 	if err := os.CopyFS(copyDir, os.DirFS(tree)); err != nil {
 		return err
 	}
-	written, err := testFilesUnpack(filepath.Join(c.root, "codingbench-cx", task), copyDir, fixture+"+")
+	written, err := testFilesUnpack(filepath.Join(c.root, c.taskSetFolder(), task), copyDir, fixture+"+")
 	if err != nil {
 		return err
 	}

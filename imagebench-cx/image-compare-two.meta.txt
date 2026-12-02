@@ -1,0 +1,4 @@
+tier	medium
+category	image-compare
+network	no
+images	/spiffs/images/first.png,/spiffs/images/second.png

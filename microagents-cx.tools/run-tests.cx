@@ -833,12 +833,20 @@ func generatedTestsCheck(agent str) { global gRoot, gMessage, gDetail
 // codingbenchRun replays each recorded run of the coding benchmark and
 // reports one test per agent and task, codingbench/RUN/AGENT/TASK, from the
 // status file codingbench writes. The summary lines follow them.
+// The live model runs of the image task set, images-*, replay here too:
+// they are small, and CI has no key to make them again.
 func codingbenchRun() { global gRoot, gCx, gCxWasm, gBuildRelative, gFilter, gMessage, gDetail
 	var harness str = "cx-old-loop"
 	if gCxWasm {
 		harness = "cx-wasm"
 	}
 	var runs []str = testNames("codingbench-cx.test", ".results.md")
+	var liveRuns []str = testNames("codingbench-cx.results", ".results.md")
+	for i := 0; i < len(liveRuns); i++ {
+		if startsWith(liveRuns[i], "images-") {
+			runs = append(runs, liveRuns[i])
+		}
+	}
 	var status str = string.Concatenation(gBuildRelative, "/codingbench-status.txt")
 	for i := 0; i < len(runs); i++ {
 		var prefix str = string.Concatenation("codingbench/", runs[i])

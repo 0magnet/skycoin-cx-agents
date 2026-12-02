@@ -1,0 +1,4 @@
+tier	medium
+category	image-read-text
+network	no
+images	/spiffs/images/label.png

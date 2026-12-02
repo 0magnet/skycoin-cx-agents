@@ -1,0 +1,4 @@
+answer-has		stripe|band
+answer-has		black
+answer-has		red
+answer-has		yellow|gold

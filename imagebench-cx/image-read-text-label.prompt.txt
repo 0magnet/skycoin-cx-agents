@@ -1,0 +1,1 @@
+The attached image shows a short label. Answer with only the text of the label, exactly as written.

@@ -1,0 +1,4 @@
+tier	easy
+category	image-describe
+network	no
+images	/spiffs/images/stripes.png

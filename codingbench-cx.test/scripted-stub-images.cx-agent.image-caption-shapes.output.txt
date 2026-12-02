@@ -1,0 +1,2 @@
+--- outbound channel=cli chat_id=1 bytes=63
+Three red circles above two blue squares on a white background.

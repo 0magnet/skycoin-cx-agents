@@ -1,0 +1,4 @@
+--- channel bytes=39
+The second image adds a green triangle.
+--- telegram chat_id=1 bytes=39
+The second image adds a green triangle.

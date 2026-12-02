@@ -1,0 +1,4 @@
+answer-has		circle
+answer-has		square
+answer-has		red
+answer-has		blue

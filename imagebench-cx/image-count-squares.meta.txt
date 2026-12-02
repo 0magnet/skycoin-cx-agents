@@ -1,0 +1,4 @@
+tier	medium
+category	image-count
+network	no
+images	/spiffs/images/squares.png

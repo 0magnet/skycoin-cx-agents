@@ -4,7 +4,10 @@ go 1.27.4
 
 tool github.com/skycoin/skycoin-cx/t11-cx-command-cx
 
-require go.etcd.io/bbolt v1.5.0
+require (
+	go.etcd.io/bbolt v1.5.0
+	golang.org/x/image v0.48.0
+)
 
 require (
 	github.com/0magnet/afero v1.15.1-0.20261003211811-482680d00992 // indirect
@@ -27,7 +30,6 @@ require (
 	github.com/skycoin/skycoin v0.28.9-0.20261130032753-b1d88e4d3789 // indirect
 	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261202145435-b2503ce27d1d // indirect
 	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/image v0.48.0 // indirect
 	golang.org/x/mobile v0.0.0-20261117202452-47699113848a // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.48.0 // indirect

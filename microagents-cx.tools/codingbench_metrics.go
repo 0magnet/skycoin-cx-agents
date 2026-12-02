@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -40,8 +41,10 @@ type harnessRound struct {
 // harnessRun is what one harness measured on one agent and task.
 type harnessRun struct {
 	harness, phase, networkSource, solved string
-	rounds                                []harnessRound
-	total, tail, wall                     time.Duration
+	// agentWithoutMetrics is set for zclaw, which writes no ++metrics file.
+	agentWithoutMetrics bool
+	rounds              []harnessRound
+	total, tail, wall   time.Duration
 }
 
 // tapeRound is one model round as the tape holds it.
@@ -133,6 +136,10 @@ func harnessMetricsRead(path string) ([]harnessRound, time.Duration, time.Durati
 // the harness made as many model requests as the tape holds.
 func harnessRunRead(run *harnessRun, path string, tape []byte) error {
 	rounds, total, tail, err := harnessMetricsRead(path)
+	if errors.Is(err, fs.ErrNotExist) && run.agentWithoutMetrics {
+		// zclaw writes no ++metrics, so its rounds have no times.
+		rounds, err = make([]harnessRound, len(tapeRounds(tape))), nil
+	}
 	if err != nil {
 		return err
 	}
