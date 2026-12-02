@@ -14,7 +14,7 @@ import (
 var commands = []command{
 	{"server", "", api.RouteServerShow, serverShow},
 	{"backend list", "", api.RouteBackendList, backendList},
-	{"sandbox create", "NAME [-backing os] [-profile test|desktop] [-policy FILE] [-history off|snapshots|operations] [-history-bytes N] [-from SANDBOX | -from-run RUN [-turn N]]", api.RouteSandboxCreate, sandboxCreate},
+	{"sandbox create", "NAME [-backing os] [-profile test|desktop] [-policy FILE] [-history off|snapshots|operations] [-history-bytes N] [-cache-scope shared|private] [-from SANDBOX | -from-run RUN [-turn N]]", api.RouteSandboxCreate, sandboxCreate},
 	{"sandbox list", "", api.RouteSandboxList, sandboxList},
 	{"sandbox show", "NAME", api.RouteSandboxShow, sandboxShow},
 	{"sandbox delete", "NAME [-force]", api.RouteSandboxDelete, sandboxDelete},
@@ -24,8 +24,11 @@ var commands = []command{
 	{"file rm", "SANDBOX PATH", api.RouteFileDelete, fileRemove},
 	{"agent list", "", api.RouteAgentList, agentList},
 	{"agent show", "NAME", api.RouteAgentShow, agentShow},
-	{"run start", "-sandbox S -agent A -message M [-mode record|live] [-backend NAME] [-model M] [-code-tools run_cx] [-executor auto|old|vm] [-cache use|refresh|off] [-max-cost-usd D] [-max-reply-tokens N] [-reasoning off|low|default] [-wall-seconds N]", api.RouteRunStart, runStart},
+	{"run start", "-sandbox S -agent A -message M [-mode record|live] [-backend NAME] [-model M] [-code-tools run_cx] [-executor auto|old|vm] [-cache use|refresh|off] [-max-cost-usd D] [-max-reply-tokens N] [-reasoning off|low|default] [-wall-seconds N] [-clock EPOCH,...]", api.RouteRunStart, runStart},
 	{"run send", "RUN MESSAGE", api.RouteRunSend, runSend},
+	{"run resume", "RUN [-max-cost-usd D]", api.RouteRunResume, runResume},
+	{"cache show", "", api.RouteCacheShow, cacheShow},
+	{"cache clear", "[-older DAYS] [-backend NAME]", api.RouteCacheClear, cacheClear},
 	{"run stop", "RUN [-force]", api.RouteRunStop, runStop},
 	{"run list", "[-sandbox S] [-agent A] [-state S] [-limit N]", api.RouteRunList, runList},
 	{"run show", "RUN", api.RouteRunShow, runShow},
@@ -65,6 +68,7 @@ func sandboxCreate(c *cli, args []string) error {
 	policyFile := flags.String("policy", "", ".cxpolicy file")
 	flags.StringVar(&request.History, "history", "", "off, snapshots or operations")
 	flags.Int64Var(&request.HistoryBytes, "history-bytes", 0, "history cap in bytes")
+	flags.StringVar(&request.CacheScope, "cache-scope", "", "shared (default) or private model cache")
 	flags.StringVar(&request.From, "from", "", "copy the files of this sandbox")
 	flags.StringVar(&request.FromRun, "from-run", "", "copy the files of this run's snapshot")
 	flags.IntVar(&request.Turn, "turn", 0, "turn of -from-run, 0 for its end")

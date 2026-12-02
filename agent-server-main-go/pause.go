@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -9,12 +8,6 @@ import (
 
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 )
-
-// boundaryWait holds a model request or tool run of a paused run until it
-// is resumed (T58e).
-func (s *server) boundaryWait(ctx context.Context, r *run, boundary string) error {
-	return nil
-}
 
 func (s *server) runStop(w http.ResponseWriter, r *http.Request) error {
 	var request api.RunStop

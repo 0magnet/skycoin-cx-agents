@@ -134,6 +134,7 @@ func (s *server) sandboxAnswer(name string, detail bool) (api.Sandbox, error) {
 		PolicyHash:   found.get("policy_hash"),
 		History:      found.get("history"),
 		HistoryBytes: found.getInt("history_bytes"),
+		CacheScope:   found.get("cache_scope"),
 		State:        api.SandboxStateIdle,
 		Runs:         s.sandboxRunIDs(name),
 		Created:      found.getTime("created"),
@@ -196,6 +197,12 @@ func (s *server) sandboxCreate(w http.ResponseWriter, r *http.Request) error {
 	if request.History != api.HistoryOff && request.History != api.HistorySnapshots && request.History != api.HistoryOperations {
 		return api.ErrorMake(api.CodeRequestInvalid, "history %q is not off, snapshots or operations", request.History)
 	}
+	if request.CacheScope == "" {
+		request.CacheScope = "shared"
+	}
+	if request.CacheScope != "shared" && request.CacheScope != "private" {
+		return api.ErrorMake(api.CodeRequestInvalid, "cache_scope %q is not shared or private", request.CacheScope)
+	}
 	if request.HistoryBytes < 0 {
 		return api.ErrorMake(api.CodeRequestInvalid, "history_bytes is negative")
 	}
@@ -248,7 +255,7 @@ func (s *server) sandboxCreate(w http.ResponseWriter, r *http.Request) error {
 		set("policy_hash", policyHash).
 		set("history", request.History).
 		setInt("history_bytes", request.HistoryBytes).
-		set("cache_scope", "shared").
+		set("cache_scope", request.CacheScope).
 		setTime("created", time.Now())
 	if err := settingsWrite(filepath.Join(dir, "sandbox.txt"), sandboxSettings); err != nil {
 		return err

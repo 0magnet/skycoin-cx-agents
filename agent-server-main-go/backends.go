@@ -114,7 +114,9 @@ func backendsParse(content []byte) ([]*backendConfig, error) {
 	for _, b := range backends {
 		switch b.info.Provider {
 		case api.BackendStub:
-			b.price = &modelbackend.Price{}
+			if b.price == nil {
+				b.price = &modelbackend.Price{}
+			}
 		case modelbackend.ProviderAnthropic, modelbackend.ProviderOpenAI, modelbackend.ProviderOpenRouter:
 			if b.info.Upstream == "" {
 				b.info.Upstream = modelbackend.ProviderDefaultUpstream[b.info.Provider]
@@ -343,15 +345,6 @@ const (
 	cacheMiss = "miss"
 	cacheOff  = "off"
 )
-
-// modelAnswer answers a request without the cache (T58d adds it).
-func (s *server) modelAnswer(r *run, backend *backendConfig, info api.Run, body []byte) (int, []byte, string, error) {
-	status, reply, err := s.backendForward(backend, info, body)
-	if err != nil {
-		return 0, nil, "", api.ErrorMake(api.CodeBackendFailed, "backend %s: %v", backend.info.Name, err)
-	}
-	return status, reply, cacheOff, nil
-}
 
 // llmEvent writes the llm and tool events of an exchange to the log (T58c).
 func (s *server) llmEvent(r *run, e exchange) {}

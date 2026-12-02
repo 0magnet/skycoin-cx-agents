@@ -49,10 +49,13 @@ type server struct {
 	backendNames []string
 	// clientBinary is this program, the run client of every run.
 	clientBinary string
+	// caches are the open model caches by file path.
+	cachesMu sync.Mutex
+	caches   map[string]*modelCache
 }
 
 func serverOpen(options serverOptions) (*server, error) {
-	s := &server{options: options, sandboxRuns: map[string]string{}, runs: map[string]*run{}, allowOrigins: map[string]bool{}}
+	s := &server{options: options, sandboxRuns: map[string]string{}, runs: map[string]*run{}, caches: map[string]*modelCache{}, allowOrigins: map[string]bool{}}
 	var err error
 	if s.dataDir, err = filepath.Abs(options.dataDir); err != nil {
 		return nil, err
@@ -219,7 +222,13 @@ func (s *server) executors() []string {
 	return executors
 }
 
-func (s *server) close() {}
+func (s *server) close() {
+	s.cachesMu.Lock()
+	defer s.cachesMu.Unlock()
+	for _, c := range s.caches {
+		c.close()
+	}
+}
 
 // apiHandler is a handler that returns its error, which the wrapper
 // writes as the API error body.
@@ -283,6 +292,9 @@ func (s *server) mux() *http.ServeMux {
 		api.RouteRunDelete:     s.runDelete,
 		api.RouteRunSend:       s.runSend,
 		api.RouteRunStop:       s.runStop,
+		api.RouteRunResume:     s.runResume,
+		api.RouteCacheShow:     s.cacheShow,
+		api.RouteCacheClear:    s.cacheClear,
 		api.RouteRunClientPost: s.runClientPost,
 		api.RouteRunClientTool: s.runClientTool,
 		api.RouteRunClientHead: s.runClientHead,
@@ -306,5 +318,15 @@ func (s *server) serverShow(w http.ResponseWriter, r *http.Request) error {
 		DataDir:    s.dataDir,
 		Listen:     s.listen,
 		RunsActive: active,
+		CacheBytes: s.cacheFileBytes(),
 	})
+}
+
+// cacheFileBytes is the size of the shared model cache file.
+func (s *server) cacheFileBytes() int64 {
+	info, err := os.Stat(filepath.Join(s.dataDir, "cache", "model.bolt"))
+	if err != nil {
+		return 0
+	}
+	return info.Size()
 }

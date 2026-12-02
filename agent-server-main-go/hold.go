@@ -1,0 +1,157 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
+)
+
+// holdAt holds a model request or tool run of the run at boundary until
+// the run is resumed. A hold past -hold-seconds ends the turn's process,
+// which makes the run checkpointed (design 3.2).
+func (s *server) holdAt(ctx context.Context, r *run, boundary, reason string) error {
+	s.mu.Lock()
+	live := r.turn
+	if live == nil || live.interrupt != "" {
+		s.mu.Unlock()
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn in its process", r.info.ID)
+	}
+	release := make(chan struct{})
+	r.release = release
+	r.info.State = api.RunStatePaused
+	r.info.Boundary = boundary
+	r.info.Reason = reason
+	s.runSave(r)
+	r.changeSignal()
+	s.mu.Unlock()
+	s.stateEvent(r, "paused", boundary+" "+reason)
+	hold := time.NewTimer(time.Duration(s.options.holdSeconds) * time.Second)
+	defer hold.Stop()
+	select {
+	case <-release:
+	case <-hold.C:
+		s.turnInterrupt(r, api.ReasonHoldLimit)
+	case <-ctx.Done():
+		s.turnInterrupt(r, api.ReasonHoldLimit)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r.release == release {
+		r.release = nil
+	}
+	if live.interrupt != "" {
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s: the turn ended at the hold (%s)", r.info.ID, live.interrupt)
+	}
+	r.info.State = api.RunStateRunning
+	r.info.Boundary = ""
+	r.info.Reason = ""
+	s.runSave(r)
+	r.changeSignal()
+	go s.stateEvent(r, "resumed", boundary)
+	return nil
+}
+
+// holdRelease lets a held request go. The caller holds s.mu.
+func (s *server) holdRelease(r *run) {
+	if r.release != nil {
+		close(r.release)
+		r.release = nil
+	}
+}
+
+// boundaryWait holds a model request or tool run of a run that was asked
+// to pause.
+func (s *server) boundaryWait(ctx context.Context, r *run, boundary string) error {
+	s.mu.Lock()
+	asked := r.pauseAsked
+	s.mu.Unlock()
+	if !asked {
+		return nil
+	}
+	return s.holdAt(ctx, r, boundary, api.ReasonUser)
+}
+
+// costLimitWait holds a model request that would be forwarded while the
+// run has spent its max_cost_usd, until resume raises the limit.
+func (s *server) costLimitWait(r *run) error {
+	for {
+		s.mu.Lock()
+		limit := r.info.MaxCostUSD
+		spent := r.info.Totals.CostUSD
+		if r.turn != nil {
+			spent += r.turn.totals.CostUSD
+		}
+		s.mu.Unlock()
+		if limit <= 0 || spent < limit {
+			return nil
+		}
+		if err := s.holdAt(context.Background(), r, api.BoundaryModel, api.ReasonCostLimit); err != nil {
+			return err
+		}
+	}
+}
+
+func (s *server) runResume(w http.ResponseWriter, r *http.Request) error {
+	var request api.RunResume
+	if err := jsonRead(r, &request); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	found, err := s.runFindLocked(r.PathValue("run"))
+	if err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	if request.MaxCostUSD != nil {
+		if *request.MaxCostUSD < 0 {
+			s.mu.Unlock()
+			return api.ErrorMake(api.CodeRequestInvalid, "max_cost_usd is negative")
+		}
+		found.info.MaxCostUSD = *request.MaxCostUSD
+	}
+	resumed, err := s.runResumeLocked(found)
+	answer := runCopy(found)
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if resumed != nil {
+		resumed()
+	}
+	return jsonWrite(w, http.StatusOK, answer)
+}
+
+// runResumeLocked resumes a paused, pausing or checkpointed run. It may
+// return work to do after the lock is let go.
+func (s *server) runResumeLocked(found *run) (func(), error) {
+	switch {
+	case found.release != nil:
+		found.pauseAsked = false
+		s.holdRelease(found)
+	case found.info.State == api.RunStatePausing:
+		found.pauseAsked = false
+		found.info.State = api.RunStateRunning
+	case found.info.State == api.RunStatePaused && found.turn == nil:
+		found.pauseAsked = false
+		found.info.State = api.RunStateIdle
+		found.info.Boundary = ""
+		found.info.Reason = ""
+	case found.info.State == api.RunStateCheckpointed:
+		return s.checkpointResumeLocked(found)
+	default:
+		return nil, api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, nothing to resume", found.info.ID, found.info.State)
+	}
+	found.changeSignal()
+	return nil, s.runSave(found)
+}
+
+// checkpointResumeLocked reruns the interrupted turn of a checkpointed run
+// (T58e).
+func (s *server) checkpointResumeLocked(found *run) (func(), error) {
+	return nil, api.ErrorMake(api.CodeRunStateInvalid, "run %s is checkpointed, resume of a checkpoint comes with T58e", found.info.ID)
+}
+
+// stateEvent writes a state event to the run's log (T58c).
+func (s *server) stateEvent(r *run, state, detail string) {}

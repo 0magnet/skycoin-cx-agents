@@ -74,6 +74,9 @@ type RunStart struct {
 	MaxReplyTokens int      `json:"max_reply_tokens,omitempty"`
 	Reasoning      string   `json:"reasoning,omitempty"`
 	WallSeconds    int      `json:"wall_seconds,omitempty"`
+	// Clock fixes the values the agent's clock reads, one per read and the
+	// last one again when used up, for a repeatable run.
+	Clock []int64 `json:"clock,omitempty"`
 }
 
 // Totals are the summed counts of a run or a turn.
@@ -126,6 +129,7 @@ type Run struct {
 	MaxReplyTokens int       `json:"max_reply_tokens,omitempty"`
 	Reasoning      string    `json:"reasoning,omitempty"`
 	WallSeconds    int       `json:"wall_seconds"`
+	Clock          []int64   `json:"clock,omitempty"`
 	PolicyHash     string    `json:"policy_hash,omitempty"`
 	State          string    `json:"state"`
 	Reason         string    `json:"reason,omitempty"`
@@ -293,4 +297,45 @@ func (c *Client) RunClientCall(route Route, run string, query url.Values, body i
 	}
 	defer response.Body.Close()
 	return io.ReadAll(response.Body)
+}
+
+// Cache is the answer of cache show, for the shared model cache.
+type Cache struct {
+	Path      string    `json:"path"`
+	Entries   int       `json:"entries"`
+	Bytes     int64     `json:"bytes"`
+	FileBytes int64     `json:"file_bytes"`
+	Hits      int64     `json:"hits"`
+	Misses    int64     `json:"misses"`
+	SavedUSD  float64   `json:"saved_usd"`
+	Oldest    time.Time `json:"oldest,omitzero"`
+}
+
+// CacheCleared is the answer of cache clear.
+type CacheCleared struct {
+	Removed int `json:"removed"`
+}
+
+var (
+	RouteCacheShow  = Route{"GET", "/v1/cache"}
+	RouteCacheClear = Route{"DELETE", "/v1/cache"}
+)
+
+func (c *Client) CacheShow() (Cache, error) {
+	var out Cache
+	return out, c.call(RouteCacheShow, nil, nil, nil, &out)
+}
+
+// CacheClear removes the entries older than olderDays (all when 0) of
+// backend (all when "").
+func (c *Client) CacheClear(olderDays float64, backend string) (CacheCleared, error) {
+	query := url.Values{}
+	if olderDays > 0 {
+		query.Set("older", strconv.FormatFloat(olderDays, 'f', -1, 64))
+	}
+	if backend != "" {
+		query.Set("backend", backend)
+	}
+	var out CacheCleared
+	return out, c.call(RouteCacheClear, nil, query, nil, &out)
 }

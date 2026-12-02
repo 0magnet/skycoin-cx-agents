@@ -165,6 +165,7 @@ type SandboxCreate struct {
 	Policy       string `json:"policy,omitempty"`
 	History      string `json:"history,omitempty"`
 	HistoryBytes int64  `json:"history_bytes,omitempty"`
+	CacheScope   string `json:"cache_scope,omitempty"`
 	From         string `json:"from,omitempty"`
 	FromRun      string `json:"from_run,omitempty"`
 	Turn         int    `json:"turn,omitempty"`
@@ -181,6 +182,7 @@ type Sandbox struct {
 	History          string    `json:"history"`
 	HistoryBytes     int64     `json:"history_bytes"`
 	HistoryBytesUsed int64     `json:"history_bytes_used"`
+	CacheScope       string    `json:"cache_scope"`
 	State            string    `json:"state"`
 	ActiveRun        string    `json:"active_run,omitempty"`
 	Runs             []string  `json:"runs"`

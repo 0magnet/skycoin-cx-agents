@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
@@ -25,6 +26,7 @@ func runStart(c *cli, args []string) error {
 	flags.IntVar(&request.MaxReplyTokens, "max-reply-tokens", 0, "reply limit of the forwarded requests")
 	flags.StringVar(&request.Reasoning, "reasoning", "", "off, low or default (openrouter)")
 	flags.IntVar(&request.WallSeconds, "wall-seconds", 0, "wall time limit of a turn (default 600)")
+	clock := flags.String("clock", "", "comma separated epoch seconds the agent's clock reads, for a repeatable run")
 	positional, err := flagsParse(flags, args)
 	if err != nil {
 		return err
@@ -37,6 +39,16 @@ func runStart(c *cli, args []string) error {
 	}
 	if *maxCost >= 0 {
 		request.MaxCostUSD = maxCost
+	}
+	for _, part := range strings.Split(*clock, ",") {
+		if part == "" {
+			continue
+		}
+		value, err := strconv.ParseInt(part, 10, 64)
+		if err != nil {
+			return fmt.Errorf("-clock: %v", err)
+		}
+		request.Clock = append(request.Clock, value)
 	}
 	answer, err := c.client.RunStart(request)
 	if err != nil {
@@ -169,5 +181,55 @@ func runRemove(c *cli, args []string) error {
 	}
 	return c.answerPrint(answer, func(w io.Writer) {
 		fmt.Fprintf(w, "deleted\t%s\n", args[0])
+	})
+}
+
+func runResume(c *cli, args []string) error {
+	flags := flag.NewFlagSet("run resume", flag.ContinueOnError)
+	maxCost := flags.Float64("max-cost-usd", -1, "raise the cost limit to this many US dollars")
+	positional, err := flagsParse(flags, args)
+	if err != nil {
+		return err
+	}
+	if err := positionalWant(positional, "RUN"); err != nil {
+		return err
+	}
+	var request api.RunResume
+	if *maxCost >= 0 {
+		request.MaxCostUSD = maxCost
+	}
+	answer, err := c.client.RunResume(positional[0], request)
+	if err != nil {
+		return err
+	}
+	return runPrint(c, answer)
+}
+
+func cacheShow(c *cli, args []string) error {
+	answer, err := c.client.CacheShow()
+	if err != nil {
+		return err
+	}
+	return c.answerPrint(answer, func(w io.Writer) {
+		fmt.Fprintf(w, "path\t%s\nentries\t%d (%d bytes, file %d bytes)\nhits\t%d\nmisses\t%d\nsaved\t$%.6f\n", answer.Path, answer.Entries, answer.Bytes, answer.FileBytes, answer.Hits, answer.Misses, answer.SavedUSD)
+		if !answer.Oldest.IsZero() {
+			fmt.Fprintf(w, "oldest\t%s\n", answer.Oldest.UTC().Format("2006-01-02 15:04:05"))
+		}
+	})
+}
+
+func cacheClear(c *cli, args []string) error {
+	flags := flag.NewFlagSet("cache clear", flag.ContinueOnError)
+	older := flags.Float64("older", 0, "only entries older than this many days")
+	backend := flags.String("backend", "", "only entries of this backend")
+	if _, err := flagsParse(flags, args); err != nil {
+		return err
+	}
+	answer, err := c.client.CacheClear(*older, *backend)
+	if err != nil {
+		return err
+	}
+	return c.answerPrint(answer, func(w io.Writer) {
+		fmt.Fprintf(w, "removed\t%d\n", answer.Removed)
 	})
 }

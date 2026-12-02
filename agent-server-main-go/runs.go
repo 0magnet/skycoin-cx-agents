@@ -27,6 +27,11 @@ type run struct {
 	updated time.Time
 	// changed is closed and replaced on every change, so a follower wakes.
 	changed chan struct{}
+	// pauseAsked makes the next host boundary of the turn hold.
+	pauseAsked bool
+	// release is open while a request of the turn is held, closed to let
+	// it go.
+	release chan struct{}
 }
 
 func (r *run) changeSignal() {
@@ -103,6 +108,7 @@ func (s *server) runSave(r *run) error {
 		setTime("started", i.Started).
 		setTime("ended", i.Ended).
 		set("replay_of", i.ReplayOf).
+		set("clock", int64sJoin(i.Clock)).
 		set("checks", strings.Join(i.Checks, ","))
 	totalsSet(record, "total_", i.Totals)
 	return settingsWrite(filepath.Join(s.runDir(i.ID), "run.txt"), record)
@@ -212,6 +218,7 @@ func (s *server) runRead(id string) (api.Run, error) {
 		Ended:          record.getTime("ended"),
 		ReplayOf:       record.get("replay_of"),
 		Checks:         listSplit(record.get("checks")),
+		Clock:          int64sSplit(record.get("clock")),
 		Totals:         totalsGet(record, "total_"),
 	}
 	for n := 1; n <= int(record.getInt("turns")); n++ {
@@ -339,6 +346,7 @@ func (s *server) runStartCheck(request api.RunStart) (api.Run, error) {
 		MaxReplyTokens: request.MaxReplyTokens,
 		Reasoning:      request.Reasoning,
 		WallSeconds:    request.WallSeconds,
+		Clock:          request.Clock,
 		PolicyHash:     sandboxSettings.get("policy_hash"),
 	}
 	if info.Mode == "" {
@@ -548,4 +556,22 @@ func (s *server) runSend(w http.ResponseWriter, r *http.Request) error {
 // profile allows the file, net and osproc libraries the agents need.
 func (s *server) policyCheck(sandbox string, info api.Run) error {
 	return nil
+}
+
+func int64sJoin(values []int64) string {
+	parts := make([]string, len(values))
+	for i, v := range values {
+		parts[i] = strconv.FormatInt(v, 10)
+	}
+	return strings.Join(parts, ",")
+}
+
+func int64sSplit(text string) []int64 {
+	var values []int64
+	for _, part := range listSplit(text) {
+		if v, err := strconv.ParseInt(part, 10, 64); err == nil {
+			values = append(values, v)
+		}
+	}
+	return values
 }

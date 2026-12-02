@@ -83,6 +83,13 @@ func (s *server) turnBeginLocked(r *run, message string) (int, error) {
 		s.runSlotFreeLocked(r.info.Sandbox)
 		return 0, err
 	}
+	if len(r.info.Clock) > 0 {
+		clock := strings.ReplaceAll(int64sJoin(r.info.Clock), ",", "\n") + "\n"
+		if err := os.WriteFile(filepath.Join(liveDir, fmt.Sprintf("turn-%d.clock", len(r.info.Turns)+1)), []byte(clock), 0o600); err != nil {
+			s.runSlotFreeLocked(r.info.Sandbox)
+			return 0, err
+		}
+	}
 	now := time.Now()
 	t := api.Turn{N: n, Message: message, Start: now}
 	r.info.Turns = append(r.info.Turns, t)
@@ -117,6 +124,9 @@ func (s *server) turnArguments(info api.Run, n int) []string {
 	}
 	if info.Mode == api.ModeRecord {
 		args = append(args, fmt.Sprintf("++tape=%s/turn-%d.tape", liveDir, n))
+	}
+	if len(info.Clock) > 0 {
+		args = append(args, fmt.Sprintf("++clock=%s/turn-%d.clock", liveDir, n))
 	}
 	if len(info.CodeTools) > 0 {
 		args = append(args, "++code-tools="+strings.Join(info.CodeTools, ","), "++tool-command="+client+" tool")
@@ -287,6 +297,3 @@ func (s *server) historyTurnEnd(info api.Run, n int, startSnapshot string) (stri
 func (s *server) snapshotRestore(sandbox, snapshot string) error {
 	return nil
 }
-
-// holdRelease wakes a request held at a boundary (T58e).
-func (s *server) holdRelease(r *run) {}
