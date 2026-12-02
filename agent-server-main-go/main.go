@@ -53,6 +53,7 @@ type serverOptions struct {
 	holdSeconds  int
 	maxRuns      int
 	fileBytesMax int64
+	webguiDir    string
 }
 
 func serverOptionsParse(args []string) (serverOptions, error) {
@@ -72,6 +73,7 @@ func serverOptionsParse(args []string) (serverOptions, error) {
 	flags.IntVar(&o.holdSeconds, "hold-seconds", 100, "longest hold of a paused run at a host boundary before a checkpoint")
 	flags.IntVar(&o.maxRuns, "max-runs", 4, "most runs active at once")
 	flags.Int64Var(&o.fileBytesMax, "file-bytes-max", 16<<20, "largest file upload")
+	flags.StringVar(&o.webguiDir, "webgui", "", "serve the web GUI from this folder instead of the one built in")
 	if err := flags.Parse(args); err != nil {
 		return o, err
 	}

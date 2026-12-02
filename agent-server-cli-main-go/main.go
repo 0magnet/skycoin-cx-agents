@@ -95,13 +95,15 @@ func commandFind(args []string) (*command, []string) {
 func commandsHelp(w io.Writer) {
 	fmt.Fprintln(w, "usage: agent-server-cli [-server URL] [-token-file F] [-json] COMMAND [ARGUMENTS]")
 	fmt.Fprintln(w)
-	table := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 	sorted := append([]command(nil), commands...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].name < sorted[j].name })
 	for _, c := range sorted {
-		fmt.Fprintf(table, "  %s %s\t%s\n", c.name, c.usage, c.route.Pattern())
+		routes := c.route.Pattern()
+		for _, more := range commandRoutesMore[c.name] {
+			routes += ", " + more.Pattern()
+		}
+		fmt.Fprintf(w, "  %s\n        %s\n", strings.TrimSpace(c.name+" "+c.usage), routes)
 	}
-	table.Flush()
 }
 
 // flagsParse parses flags placed anywhere among the arguments and returns

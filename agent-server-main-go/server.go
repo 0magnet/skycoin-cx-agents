@@ -322,6 +322,7 @@ func (s *server) mux() *http.ServeMux {
 	for route, handler := range routes {
 		mux.Handle(route.Pattern(), handler)
 	}
+	mux.Handle("GET /", s.webguiHandler())
 	return mux
 }
 

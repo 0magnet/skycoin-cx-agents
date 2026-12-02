@@ -1,0 +1,183 @@
+//go:build js && wasm
+
+package main
+
+import (
+	"fmt"
+	"strings"
+	"syscall/js"
+	"time"
+
+	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
+)
+
+// chatPage is a conversation with an agent in a sandbox: a new run on the
+// first message, the same run for each next one, the agent's work live
+// beside it.
+func chatPage(p *page, runID string) {
+	errorLine := h("div", attrs{"class": "error", "data-test": "error"})
+	bubbles := h("div", attrs{"class": "bubbles", "data-test": "bubbles"})
+	activity := h("div", attrs{"class": "log", "data-test": "activity"})
+	controls := h("div", nil)
+	runLine := h("div", attrs{"class": "small muted"})
+	text := h("textarea", attrs{"rows": "2", "placeholder": "Message the agent", "aria-label": "Message", "data-test": "message"})
+
+	sandbox := h("select", attrs{"data-test": "chat-sandbox", "aria-label": "Sandbox"})
+	newSandbox := h("input", attrs{"placeholder": "or a new sandbox name", "data-test": "chat-new-sandbox", "aria-label": "New sandbox"})
+	agent := h("select", attrs{"data-test": "chat-agent", "aria-label": "Agent"})
+	backend := h("select", attrs{"data-test": "chat-backend", "aria-label": "Backend"})
+	codeTools := h("input", attrs{"type": "checkbox", "data-test": "chat-code-tools", "aria-label": "Code tools"})
+	cache := h("select", attrs{"aria-label": "Cache"}, h("option", nil, "use"), h("option", nil, "refresh"), h("option", nil, "off"))
+	setup := h("div", attrs{"class": "fields"},
+		h("label", nil, "sandbox"), sandbox, h("label", nil, ""), newSandbox,
+		h("label", nil, "agent"), agent, h("label", nil, "backend"), backend,
+		h("label", nil, "run_cx tool"), h("span", nil, codeTools), h("label", nil, "cache"), cache)
+
+	var run api.Run
+	following := false
+	var render func()
+
+	bubblesRender := func() {
+		clear(bubbles)
+		if run.ID == "" {
+			childrenAdd(bubbles, h("p", attrs{"class": "empty"}, "Pick a sandbox and an agent, then send a message. The stub backend answers for free; try [[tool write_file {\"path\":\"/spiffs/a.txt\",\"content\":\"hi\"}]]."))
+			return
+		}
+		for _, t := range run.Turns {
+			childrenAdd(bubbles, h("div", attrs{"class": "msg user"}, t.Message))
+			if t.End.IsZero() && api.RunActive(run.State) {
+				childrenAdd(bubbles, h("div", attrs{"class": "msg bot working", "data-test": "working"}, fmt.Sprintf("working · %d rounds · %d tool runs", t.Totals.Rounds, t.Totals.ToolRuns)))
+				continue
+			}
+			answer := t.Answer
+			if answer == "" {
+				answer = fmt.Sprintf("(no answer, exit %d)", t.ExitCode)
+			}
+			childrenAdd(bubbles, h("div", attrs{"class": "msg bot", "data-test": "answer"}, answer),
+				h("div", attrs{"class": "meta"}, fmt.Sprintf("turn %d · %d rounds · %d tokens · %s", t.N, t.Totals.Rounds, t.Totals.TokensIn+t.Totals.TokensOut, money(t.Totals.CostUSD))))
+		}
+		main := document.Call("getElementById", "main")
+		main.Set("scrollTop", main.Get("scrollHeight"))
+	}
+
+	follow := func() {
+		if following || run.ID == "" {
+			return
+		}
+		following = true
+		after := 0
+		go func() {
+			defer func() { following = false }()
+			after = p.eventsFollow(run.ID, after, func(e agenttrace.Event) {
+				childrenAdd(activity, eventRow(e))
+				activity.Set("scrollTop", activity.Get("scrollHeight"))
+				if e.Kind == agenttrace.KindState || e.Kind == agenttrace.KindLLM {
+					render()
+				}
+			})
+			render()
+		}()
+	}
+
+	render = func() {
+		if run.ID != "" {
+			if shown, err := client.RunShow(run.ID); err == nil {
+				run = shown
+			}
+		}
+		bubblesRender()
+		clear(controls)
+		clear(runLine)
+		if run.ID == "" {
+			setup.Get("style").Set("display", "")
+			return
+		}
+		setup.Get("style").Set("display", "none")
+		childrenAdd(runLine, h("a", attrs{"href": "#/runs/" + run.ID, "class": "mono"}, run.ID), " · ", run.Agent+" in "+run.Sandbox+" · "+run.Backend+" · ", badge(run.State))
+		if run.Boundary != "" {
+			childrenAdd(runLine, " held at "+run.Boundary+" ("+run.Reason+")")
+		} else if run.Reason != "" {
+			childrenAdd(runLine, " "+run.Reason)
+		}
+		childrenAdd(controls, runControls(p, &run, errorLine, func() { render(); follow() }))
+		newChat := p.button("New chat", "", "new-chat", func() { navigate("#/chat/new-" + fmt.Sprint(time.Now().UnixNano())) })
+		childrenAdd(controls, h("div", attrs{"class": "row"}, newChat))
+		if api.RunActive(run.State) {
+			follow()
+		}
+	}
+
+	send := p.button("Send", "primary", "send", func() {
+		message := strings.TrimSpace(value(text))
+		if message == "" {
+			return
+		}
+		var err error
+		if run.ID == "" {
+			name := strings.TrimSpace(value(newSandbox))
+			if name != "" {
+				if _, err = client.SandboxCreate(api.SandboxCreate{Name: name}); err != nil {
+					errorShow(errorLine, err)
+					return
+				}
+			} else {
+				name = value(sandbox)
+			}
+			request := api.RunStart{Sandbox: name, Agent: value(agent), Backend: value(backend), Message: message, Cache: value(cache)}
+			if codeTools.Get("checked").Bool() {
+				request.CodeTools = []string{"run_cx"}
+			}
+			run, err = client.RunStart(request)
+			if err == nil {
+				window.Get("history").Call("replaceState", nil, "", "#/chat/"+run.ID)
+			}
+		} else {
+			var sent api.RunSent
+			sent, err = client.RunSend(run.ID, message)
+			run = sent.Run
+		}
+		errorShow(errorLine, err)
+		if err == nil {
+			text.Set("value", "")
+			render()
+			follow()
+		}
+	})
+	keys := js.FuncOf(func(this js.Value, args []js.Value) any {
+		event := args[0]
+		if event.Get("key").String() == "Enter" && !event.Get("shiftKey").Bool() {
+			event.Call("preventDefault")
+			send.Call("click")
+		}
+		return nil
+	})
+	p.funcs = append(p.funcs, keys)
+	text.Call("addEventListener", "keydown", keys)
+
+	mainSet(h("div", attrs{"class": "page chat"},
+		h("div", attrs{"class": "card"}, runLine, bubbles, h("div", attrs{"class": "composer"}, text, send), errorLine),
+		h("div", attrs{"class": "card"}, h("h3", nil, "Run"), setup, controls, h("h3", nil, "Activity"), activity)))
+
+	go func() {
+		sandboxes, _ := client.SandboxList()
+		for _, s := range sandboxes {
+			childrenAdd(sandbox, h("option", nil, s.Name))
+		}
+		if len(sandboxes) == 0 {
+			newSandbox.Set("value", "chat")
+		}
+		agents, _ := client.AgentList()
+		for _, a := range agents {
+			childrenAdd(agent, h("option", nil, a.Name))
+		}
+		backends, _ := client.BackendList()
+		for _, b := range backends {
+			childrenAdd(backend, h("option", attrs{"value": b.Name}, fmt.Sprintf("%s (%s)", b.Name, b.Model)))
+		}
+		if strings.HasPrefix(runID, "r-") {
+			run.ID = runID
+		}
+		render()
+	}()
+}

@@ -271,3 +271,12 @@ func agentShow(c *cli, args []string) error {
 			strings.Join(answer.CodeTools, ","), strings.Join(answer.Arguments, ","))
 	})
 }
+
+// commandRoutesMore are the other routes a command calls, by a flag or a
+// second argument.
+var commandRoutesMore = map[string][]api.Route{
+	"ops":       {api.RouteRunOperationShow},
+	"diff":      {api.RouteRunOperationDiff},
+	"run start": {api.RouteRunEvents},
+	"run send":  {api.RouteRunEvents},
+}

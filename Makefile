@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: cx cx-wasm tools server vet test-go test test-wasm test-tui replay replay-results check help
+.PHONY: cx cx-wasm tools webgui server vet test-go test test-wasm test-tui replay replay-results check help
 
 export GOWORK := off
 BUILD := build/microagents
@@ -15,12 +15,17 @@ tools: ## Build backendstore and codingbench (one program) into build/microagent
 	go build -o $(BUILD)/backendstore ./microagents-cx.tools
 	cp $(BUILD)/backendstore $(BUILD)/codingbench
 
-server: ## Build agent-server and agent-server-cli into build/agent-server
+webgui: ## Build the web GUI (Go js/wasm) into agent-server-main-go/webgui for the server to embed
+	GOOS=js GOARCH=wasm go build -trimpath -ldflags=-s -o agent-server-main-go/webgui/agent-server.wasm ./agent-server-webgui-main-go
+	install -m 644 "$$(go env GOROOT)/lib/wasm/wasm_exec.js" agent-server-main-go/webgui/wasm_exec.js
+
+server: webgui ## Build agent-server with the GUI built in, and agent-server-cli, into build/agent-server
 	go build -o build/agent-server/agent-server ./agent-server-main-go
 	go build -o build/agent-server/agent-server-cli ./agent-server-cli-main-go
 
-vet: ## Run go vet on the module
+vet: ## Run go vet on the module, and on the web GUI for js/wasm
 	go vet ./...
+	GOOS=js GOARCH=wasm go vet ./agent-server-webgui-main-go
 
 test-go: cx ## Run the Go tests of backendstore and codingbench, with the pinned cx for the harness tests
 	go test ./...
