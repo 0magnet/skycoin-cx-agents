@@ -25,7 +25,7 @@ require (
 	github.com/mattn/go-runewidth v0.0.31 // indirect
 	github.com/skycoin/gltext v0.0.0-20200425002731-afdd8ff94e14 // indirect
 	github.com/skycoin/skycoin v0.28.9-0.20261130032753-b1d88e4d3789 // indirect
-	github.com/skycoin/skycoin-cx v0.9.0-alpha1.0.20261202114059-30c8c459915e // indirect
+	github.com/skycoin/skycoin-cx v0.9.0-alpha2 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/image v0.48.0 // indirect
 	golang.org/x/mobile v0.0.0-20261117202452-47699113848a // indirect
