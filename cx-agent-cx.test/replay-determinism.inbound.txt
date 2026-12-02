@@ -1,0 +1,7 @@
+cli	1	Read /spiffs/notes/a.txt and tell me the time.
+cli	1	Write a file, then read it back. [[tool write_file {"path":"/spiffs/notes/b.txt","content":"tab\\there \\"quoted\\" back\\\\slash é ✓ \\u001b esc \\ud83d\\ude00\\nfor i < 10 && j > 2\\n"}]] [[then]] [[tool read_file {"path":"/spiffs/notes/b.txt"}]]
+cli	1	Edit and list. [[tool edit_file {"path":"/spiffs/notes/a.txt","old_string":"line two","new_string":"line 2"}]] [[tool list_dir {"prefix":"/spiffs/notes/"}]] [[then]] [[tool list_dir {}]] [[tool get_current_time {}]]
+cli	1	Errors. [[tool read_file {"path":"/etc/passwd"}]] [[tool edit_file {"path":"/spiffs/notes/a.txt","old_string":"absent","new_string":"x"}]] [[tool no_such_tool {}]] [[then]] [[tool write_file {"path":"/spiffs/c.txt"}]] [[tool read_file {"path":"/spiffs/missing.txt"}]]
+cli	2	This one fails. [[status 502]]
+cli	2	Say something. [[say All done.\\nTwo lines, a "quote" and a tab\\there.]]
+cli	2	Just echo this plain message.

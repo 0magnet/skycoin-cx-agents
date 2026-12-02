@@ -548,6 +548,102 @@ func agentTestsRun(agent str) {
 	}
 }
 
+// cxAgentCommand is cx-agent run with the cx under test, with options
+// before the folder and arguments after it.
+func cxAgentCommand(options str, arguments str) (command str) { global gCx
+	command = joinStrings([]str{quote(gCx), " ", options, " --enable=file,net,osproc ", quote(repoPath("cx-agent-cx")), " ", arguments})
+}
+
+// testExecutors: a replay of the tape on the old loop and one on vm print
+// the expected output.
+func testExecutors(test str, expected str) (passed bool) { global gRun, gMessage
+	passed = false
+	if !unpack(test, "tape.txt", "") {
+		return
+	}
+	var executors []str = []str{"old", "vm"}
+	for e := 0; e < len(executors); e++ {
+		var output str = string.Concatenation(executors[e], ".txt")
+		ok, code, storeCode, misses := commandRun(gRun, output, string.Concatenation(output, "-stderr"), "", "", "", cxAgentCommand(string.Concatenation("--executor=", executors[e]), "++mode=replay ++tape=tape.txt"))
+		if !ok {
+			return
+		}
+		if code != 0 {
+			passed = fail(joinStrings([]str{runText(output), runText(string.Concatenation(output, "-stderr")), "\nthe replay on ", executors[e], " exited with ", i32.str(code)}))
+			return
+		}
+		if !sameText(output, expected) {
+			return
+		}
+	}
+	gMessage = joinStrings([]str{"old loop and vm: ", byteCount("old.txt"), " identical bytes, equal to expected-output.txt"})
+	passed = true
+}
+
+// cxAgentManagerTestsRun runs cx-agent-cx.test/manager-tests.cx with the
+// files of cx-agent but its main, in the run folder with an empty spiffs,
+// and reports its PASS and FAIL lines.
+func cxAgentManagerTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilter, gCx
+	if !selected("cx-agent/managers") && !startsWith(gFilter, "cx-agent/managers") {
+		return
+	}
+	if !runClean() || !os.DirectoryCreate(string.Concatenation(gRunRelative, "/spiffs")) {
+		report("cx-agent/managers", false)
+		return
+	}
+	var files str = ""
+	var names []str = fileNames("cx-agent-cx")
+	for i := 0; i < len(names); i++ {
+		if endsWith(names[i], ".cx") && !string.EqualityByByteValue(names[i], "agent-main.cx") {
+			files = joinStrings([]str{files, " ", quote(repoPath(string.Concatenation("cx-agent-cx/", names[i])))})
+		}
+	}
+	var command str = joinStrings([]str{quote(gCx), " --enable=file,osproc", files, " ", quote(repoPath("cx-agent-cx.test/manager-tests.cx")), " ++mode=record ++model=test-model ++code-tools=check ++apply=1"})
+	ok, code, storeCode, misses := commandRun(gRun, "managers.txt", "managers-stderr.txt", "", "", "", command)
+	var lines []str = splitLines(runText("managers.txt"))
+	var failures i32 = 0
+	for i := 0; i < len(lines); i++ {
+		var passed bool = startsWith(lines[i], "PASS ")
+		if passed || startsWith(lines[i], "FAIL ") {
+			var rest str = string.SubstringByByteRange(lines[i], 5, string.ByteLength(lines[i]))
+			var colon i32 = string.ByteIndexOfFirstSubstring(rest, ":")
+			var name str = string.SubstringByByteRange(rest, 0, colon)
+			gMessage = string.SubstringByByteRange(rest, colon + 2, string.ByteLength(rest))
+			gDetail = gMessage
+			if !passed {
+				failures++
+			}
+			if selected(name) {
+				report(name, passed)
+			}
+		}
+	}
+	if (!ok || code != 0) && failures == 0 {
+		gDetail = joinStrings([]str{runText("managers.txt"), runText("managers-stderr.txt"), "\nthe manager tests exited with ", i32.str(code)})
+		report("cx-agent/managers", false)
+	}
+}
+
+// cxAgentTestsRun runs the tests of cx-agent, which has no C reference: the
+// manager tests, two replays of its tape, the replay on both loops, and a
+// replay of a changed tape that must stop.
+func cxAgentTestsRun() {
+	cxAgentManagerTestsRun()
+	var tests []str = []str{"replay-determinism", "replay-detects-divergence", "executors"}
+	for i := 0; i < len(tests); i++ {
+		var name str = string.Concatenation("cx-agent/", tests[i])
+		if selected(name) {
+			var passed bool = false
+			if !string.EqualityByByteValue(tests[i], "executors") {
+				passed = agentTestRun("cx-agent", tests[i])
+			} else if runClean() {
+				passed = testExecutors("cx-agent-cx.test/replay-determinism", "cx-agent-cx.test/replay-determinism.expected-output.txt")
+			}
+			report(name, passed)
+		}
+	}
+}
+
 // recordKinds returns the first field of every line of a tape.
 func recordKinds(tape str) (kinds []str) {
 	var lines []str = splitLines(tape)
@@ -913,6 +1009,7 @@ func main() { global gRoot, gBuild, gBuildRelative, gRun, gRunRelative, gCx, gCx
 		agentTestsRun("mimiclaw")
 		providerTestsRun()
 		agentTestsRun("zclaw")
+		cxAgentTestsRun()
 		codingbenchRun()
 		if gFailed == 0 {
 			string.PrintLine("all tests passed")

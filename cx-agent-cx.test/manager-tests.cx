@@ -1,0 +1,278 @@
+package main
+
+// manager-tests.cx tests each manager of cx-agent on its own. run-tests.cx
+// compiles it with every file of cx-agent-cx but agent-main.cx and runs it
+// in a folder that holds only an empty spiffs folder, with
+//
+//	++mode=record ++model=test-model ++code-tools=check ++apply=1
+//
+// It prints one PASS or FAIL line per manager and exits 1 when one fails.
+
+import "sys/string"
+import "sys/os"
+
+var gTestFailed bool = false
+var gTestDetail str = ""
+
+// testExpect notes a failed expectation of the current group.
+func testExpect(holds bool, what str) { global gTestFailed, gTestDetail
+	if !holds {
+		gTestFailed = true
+		gTestDetail = textJoin([]str{gTestDetail, " [", what, "]"})
+	}
+}
+
+func testExpectText(got str, want str, what str) {
+	testExpect(string.EqualityByByteValue(got, want), textJoin([]str{what, ": got '", got, "', want '", want, "'"}))
+}
+
+func testExpectNumber(got i32, want i32, what str) {
+	testExpect(got == want, textJoin([]str{what, ": got ", i32.str(got), ", want ", i32.str(want)}))
+}
+
+// testReport prints the line of a group and returns whether it failed.
+func testReport(group str, summary str) (failed bool) { global gTestFailed, gTestDetail
+	failed = gTestFailed
+	if failed {
+		string.PrintLine(textJoin([]str{"FAIL cx-agent/managers/", group, ":", gTestDetail}))
+	} else {
+		string.PrintLine(textJoin([]str{"PASS cx-agent/managers/", group, ": ", summary}))
+	}
+	gTestFailed = false
+	gTestDetail = ""
+}
+
+func testSettings() (failed bool) {
+	var settings AgentSettings
+	settingsRead(&settings)
+	testExpectNumber(settings.mode, AgentModeRecord, "mode")
+	testExpectText(settings.modelName, "test-model", "model")
+	testExpect(settings.codeToolCheck && !settings.codeToolRunCx, "code tools")
+	testExpect(settings.applyWrites, "apply")
+	testExpectText(settings.modelUrl, "http://127.0.0.1:18080/v1/messages", "model url")
+	testExpectText(settings.tapePath, "tape.txt", "tape default")
+	failed = testReport("settings", "++ arguments read once, defaults and the model URL")
+}
+
+func testText() (failed bool) {
+	testExpectText(textReplaceAll("a.b.c", ".", "--"), "a--b--c", "replace all")
+	testExpectText(textReplaceAll("abc", "x", "y"), "abc", "replace none")
+	var raw str = "a\\b\tc\nd\re"
+	testExpectText(tapeTextEscape(raw), "a\\\\b\\tc\\nd\\re", "tape escape")
+	testExpectText(tapeTextUnescape(tapeTextEscape(raw)), raw, "tape round trip")
+	line, next := textLineAt("one\ntwo", 0)
+	testExpectText(line, "one", "first line")
+	testExpectNumber(next, 4, "next line")
+	testExpect(textStartsWith("abc", "ab") && !textStartsWith("a", "ab"), "starts with")
+	failed = testReport("text", "replace, tape escape round trip, lines")
+}
+
+func testTape() (failed bool) {
+	var tape TapeManager
+	tape.KindNamesSet()
+	testExpectNumber(tape.KindOfName("net-reply"), TapeKindNetReply, "kind of name")
+	testExpectNumber(tape.KindOfName("nothing"), TapeKindUnknown, "unknown kind")
+	tape.Append(TapeKindClock, tape.Prefix(TapeKindClock), "1796227200")
+	tape.Append(TapeKindFileRead, "file-read\t/spiffs/a\t", "found\tline\\none")
+	tape.Append(TapeKindInboundEnd, "inbound-end", "")
+	testExpect(tape.Write("test-tape.txt"), "write")
+	var loaded TapeManager
+	loaded.KindNamesSet()
+	loaded.Load("test-tape.txt")
+	testExpectNumber(loaded.recordCount, 3, "loaded records")
+	testExpectNumber(loaded.PeekKind(), TapeKindClock, "peek")
+	testExpectText(loaded.Take(TapeKindClock, "clock\t"), "1796227200", "take clock")
+	testExpectText(loaded.Take(TapeKindFileRead, "file-read\t/spiffs/a\t"), "found\tline\\none", "take file read")
+	testExpectText(loaded.Take(TapeKindInboundEnd, "inbound-end"), "", "take end")
+	loaded.FinishCheck()
+	testExpectNumber(loaded.PeekKind(), TapeKindUnknown, "peek at end")
+	failed = testReport("tape", "append, write, load with kinds parsed once, take in order")
+}
+
+func testClock() (failed bool) {
+	testExpectText(clockFormat(1796227200L), "261202 160000", "format")
+	testExpectText(clockFormat(0L), "700101 000000", "epoch")
+	var clock ClockManager
+	var tape TapeManager
+	tape.KindNamesSet()
+	clock.values[0] = 10L
+	clock.values[1] = 20L
+	clock.valueCount = 2
+	var first i64 = clock.Read(&tape, AgentModeRecord)
+	var second i64 = clock.Read(&tape, AgentModeRecord)
+	var third i64 = clock.Read(&tape, AgentModeRecord)
+	testExpect(first == 10L && second == 20L && third == 20L, "values in turn, the last again")
+	testExpectNumber(tape.recordCount, 3, "clock records")
+	tape.position = 0
+	testExpect(clock.Read(&tape, AgentModeReplay) == 10L, "replay")
+	failed = testReport("clock", "yymmdd hhmmss, ++clock values in turn, record and replay")
+}
+
+func testFiles() (failed bool) {
+	var files FileManager
+	var tape TapeManager
+	tape.KindNamesSet()
+	testExpect(files.Write(&tape, AgentModeRecord, false, "/spiffs/f.txt", "a\tb\n"), "write")
+	content, found := files.Read(&tape, AgentModeRecord, "/spiffs/f.txt")
+	testExpect(found, "found")
+	testExpectText(content, "a\tb\n", "content")
+	missing, missingFound := files.Read(&tape, AgentModeRecord, "/spiffs/none.txt")
+	testExpect(!missingFound && string.ByteLength(missing) == 0, "missing")
+	testExpectNumber(files.operationCount, 3, "operations")
+	testExpect(files.operations[2].kind == FileOperationRead && !files.operations[2].succeeded, "operation log")
+	tape.position = 0
+	testExpect(files.Write(&tape, AgentModeReplay, false, "/spiffs/f.txt", "a\tb\n"), "replay write")
+	replayed, replayFound := files.Read(&tape, AgentModeReplay, "/spiffs/f.txt")
+	testExpect(replayFound, "replay found")
+	testExpectText(replayed, "a\tb\n", "replay content")
+	testExpectText(filePathLocal("/spiffs/x/y.cx"), "spiffs/x/y.cx", "local path")
+	failed = testReport("files", "write and read live, the operation log, replay from the records")
+}
+
+func testInbound() (failed bool) {
+	var inbound InboundManager
+	var tape TapeManager
+	var settings AgentSettings
+	tape.KindNamesSet()
+	settings.mode = AgentModeRecord
+	inbound.MessageAdd("cli", "7", "first\tline")
+	testExpect(inbound.Next(&tape, &settings), "next")
+	testExpectText(inbound.current.content, "first\tline", "content")
+	testExpect(!inbound.Next(&tape, &settings), "end")
+	testExpectNumber(tape.recordCount, 2, "records")
+	settings.mode = AgentModeReplay
+	tape.position = 0
+	testExpect(inbound.Next(&tape, &settings), "replay next")
+	testExpectText(inbound.current.chatId, "7", "replay chat id")
+	testExpectText(inbound.current.content, "first\tline", "replay content")
+	testExpect(!inbound.Next(&tape, &settings), "replay end")
+	failed = testReport("inbound", "queue, record and replay of inbound and inbound-end")
+}
+
+func testMessages() (failed bool) {
+	var messages MessageManager
+	testExpect(!messages.TurnBegin(AgentRoundLimit), "room at start")
+	testExpectNumber(messages.RecordAppend(MessageRoleUser, MessageKindText, "hi", 0, 0), 0, "first index")
+	testExpectNumber(messages.RecordAppend(MessageRoleAssistant, MessageKindToolCalls, "", 3, 2), 1, "second index")
+	testExpectNumber(messages.records[1].callCount, 2, "call count")
+	messages.TurnRollback()
+	testExpectNumber(messages.recordCount, 0, "rollback")
+	messages.recordCount = 30
+	testExpect(messages.TurnBegin(AgentRoundLimit), "full conversation starts over")
+	testExpectNumber(messages.recordCount, 0, "cleared")
+	failed = testReport("messages", "typed records, turn rollback, start over when full")
+}
+
+func testTools() (failed bool) {
+	var tools ToolManager
+	var files FileManager
+	var tape TapeManager
+	var clock ClockManager
+	var settings AgentSettings
+	tape.KindNamesSet()
+	settings.mode = AgentModeLive
+	tools.DefinitionsSet(false, true)
+	testExpectNumber(tools.KindOfName("edit_file"), ToolKindEditFile, "kind of edit_file")
+	testExpectNumber(tools.KindOfName("run_cx"), ToolKindUnknown, "disabled run_cx")
+	testExpectNumber(tools.KindOfName("check"), ToolKindCheck, "enabled check")
+	var write i32 = tools.CallReserve()
+	tools.calls[write].kind = ToolKindWriteFile
+	tools.calls[write].path = "/spiffs/t.txt"
+	tools.calls[write].pathPresent = true
+	tools.calls[write].content = "old text"
+	tools.calls[write].contentPresent = true
+	tools.CallRun(write, &files, &tape, &clock, &settings)
+	testExpectText(tools.calls[write].result, "OK: wrote 8 bytes to /spiffs/t.txt", "write")
+	var edit i32 = tools.CallReserve()
+	tools.calls[edit].kind = ToolKindEditFile
+	tools.calls[edit].path = "/spiffs/t.txt"
+	tools.calls[edit].pathPresent = true
+	tools.calls[edit].oldText = "old"
+	tools.calls[edit].oldTextPresent = true
+	tools.calls[edit].newText = "new"
+	tools.calls[edit].newTextPresent = true
+	tools.CallRun(edit, &files, &tape, &clock, &settings)
+	testExpectText(tools.calls[edit].result, "OK: edited /spiffs/t.txt (replaced 3 bytes with 3 bytes)", "edit")
+	var read i32 = tools.CallReserve()
+	tools.calls[read].kind = ToolKindReadFile
+	tools.calls[read].path = "/spiffs/t.txt"
+	tools.calls[read].pathPresent = true
+	tools.CallRun(read, &files, &tape, &clock, &settings)
+	testExpectText(tools.calls[read].result, "new text", "read")
+	var outside i32 = tools.CallReserve()
+	tools.calls[outside].kind = ToolKindReadFile
+	tools.calls[outside].path = "/spiffs/../x"
+	tools.calls[outside].pathPresent = true
+	tools.CallRun(outside, &files, &tape, &clock, &settings)
+	testExpectText(tools.calls[outside].result, "Error: path must start with /spiffs/ and must not contain '..'", "path check")
+	var unknown i32 = tools.CallReserve()
+	tools.calls[unknown].name = "fly"
+	tools.CallRun(unknown, &files, &tape, &clock, &settings)
+	testExpectText(tools.calls[unknown].result, "Error: unknown tool 'fly'", "unknown")
+	testExpectNumber(tools.callCount, 5, "calls")
+	var cleared i32 = tools.CallReserve()
+	testExpectText(tools.calls[cleared].inputJson, "{}", "reserved call is cleared")
+	failed = testReport("tools", "table once, kind by name, dispatch by kind, file tools and errors")
+}
+
+func testRequests() (failed bool) {
+	var requests RequestManager
+	var tools ToolManager
+	var settings AgentSettings
+	requests.TablesSet()
+	tools.DefinitionsSet(false, false)
+	settings.modelName = "m"
+	settings.modelUrl = "http://h/v1/messages"
+	testExpectText(requests.JsonQuote("a\"b\\c\nd\te\001f"), "\"a\\\"b\\\\c\\nd\\te\\u0001f\"", "quote")
+	requests.PrefixBuild(&settings, &tools)
+	testExpect(textStartsWith(requests.prefixWire, "{\"model\":\"m\",\"max_tokens\":4096,\"system\":\"You are cx-agent"), "prefix")
+	testExpect(string.ByteIndexOfFirstSubstring(requests.prefixWire, "\"run_cx\"") < 0, "no run_cx without ++code-tools")
+	var reply str = "{\"id\":\"msg\",\"content\":[{\"type\":\"text\",\"text\":\"Doing \\\"it\\\" \\u00e9\\ud83d\\ude00\"},{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"write_file\",\"input\":{\"path\":\"/spiffs/a.cx\",\"content\":\"x \\u003c y\\n\",\"extra\":[1,{\"k\":\"v\"}]}},{\"type\":\"tool_use\",\"id\":\"toolu_2\",\"name\":\"list_dir\",\"input\":{}}],\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":12}}"
+	testExpect(requests.ReplyParse(reply, &tools), "parse")
+	testExpectNumber(requests.replyStop, ReplyStopToolUse, "stop reason")
+	testExpectText(requests.replyText, "Doing \"it\" \303\251\360\237\230\200", "text with escapes")
+	testExpectNumber(tools.pendingCount, 2, "calls")
+	var first i32 = tools.pendingStart
+	testExpectNumber(tools.calls[first].kind, ToolKindWriteFile, "first kind")
+	testExpectText(tools.calls[first].id, "toolu_1", "first id")
+	testExpectText(tools.calls[first].path, "/spiffs/a.cx", "path")
+	testExpectText(tools.calls[first].content, "x < y\n", "content")
+	testExpect(!tools.calls[first].prefixPresent, "no prefix")
+	testExpectText(tools.calls[first].inputJson, "{\"path\":\"/spiffs/a.cx\",\"content\":\"x \\u003c y\\n\",\"extra\":[1,{\"k\":\"v\"}]}", "raw input")
+	testExpectText(requests.callIdsWire[first], "\"toolu_1\"", "quoted id")
+	testExpectNumber(tools.calls[first + 1].kind, ToolKindListDir, "second kind")
+	testExpect(textStartsWith(requests.AssistantWire(), "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\""), "assistant blocks as sent")
+	testExpect(!requests.ReplyParse("{\"content\":[{\"type\":\"text\",\"text\":\"cut", &tools), "unterminated string")
+	testExpect(!requests.ReplyParse("{\"content\":[}", &tools), "mismatched bracket")
+	testExpect(requests.ReplyParse("{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}", &tools), "final reply")
+	testExpectNumber(requests.replyStop, ReplyStopEndTurn, "end turn")
+	testExpectText(requests.replyText, "done", "final text")
+	requests.FragmentSet(0, requests.UserTextWire("hi"), AgentModeRecord)
+	testExpectText(requests.BodyBuild(1, true), string.Concatenation(requests.prefixWire, "{\"role\":\"user\",\"content\":\"hi\"}]}"), "body")
+	testExpectText(requests.BodyBuild(1, false), tapeTextEscape(requests.BodyBuild(1, true)), "tape body")
+	failed = testReport("requests", "prefix once, JSON quote, one pass reply parse, body from fragments")
+}
+
+func testOutbound() (failed bool) {
+	var outbound OutboundManager
+	outbound.MessagePush("cli", "1", "one", false)
+	outbound.MessagePush("cli", "1", "two", true)
+	testExpectText(outbound.TranscriptText(), "--- outbound channel=cli chat_id=1 bytes=3\none\n--- outbound channel=cli chat_id=1 bytes=3\ntwo\n", "transcript")
+	testExpect(outbound.messages[1].failed, "failed flag")
+	outbound.Render(true)
+	testExpectNumber(outbound.messageCount, 2, "one-shot keeps the queue")
+	failed = testReport("outbound", "queue, failed flag, transcript")
+}
+
+func main() {
+	var failures i32 = 0
+	var groups []bool = []bool{testSettings(), testText(), testTape(), testClock(), testFiles(), testInbound(), testMessages(), testTools(), testRequests(), testOutbound()}
+	for groupIndex := 0; groupIndex < len(groups); groupIndex++ {
+		if groups[groupIndex] {
+			failures++
+		}
+	}
+	if failures > 0 {
+		os.Exit(1)
+	}
+}
