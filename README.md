@@ -51,10 +51,15 @@ agenttrace-go/           the NDJSON trace of a run and its line diff (Go)
 modelstub-go/            the deterministic stub model of backendstore stub (Go)
 cx-agent-cx/ cx-agent-cx.test/ cx-agent-cx.tools/
 cxtui-cx/ cxtui-cx.*/    the terminal UI that drives an agent
-agent-server-main-go/     the agent server: HTTP API, runs, keys, sandboxes
+modelbackend-go/         provider forwarding, translations, store key and prices (Go)
+agent-server-main-go/    the agent server: HTTP API, runs, keys, sandboxes, history
 agent-server-cli-main-go/ its CLI, every operation one API call
-agent-server-api-go/      the API types, error codes, routes and Go client
+agent-server-api-go/     the API types, error codes, routes and Go client
+agent-server-webgui-main-go/ the web GUI, Go js/wasm on the same API
 ```
+
+[agent-server-main-go/README.md](agent-server-main-go/README.md) says how to run
+agents in sandboxes with the server, its CLI and its GUI.
 
 The `.app` folders hold the overrides the app hosts use (the Android app in
 skycoin/skycoin-cx-playground-android).

@@ -1,0 +1,100 @@
+# agent-server
+
+`agent-server` runs the CX micro agents (femtoclaw, mimiclaw, zclaw) in
+sandboxes. It is the only program that starts cx and tool processes and the
+only one that reads model keys. `agent-server-cli` and the web GUI are two
+clients of its HTTP API, and every GUI operation is a CLI command too.
+
+## Quick start
+
+```
+make cx server                       # cx at the pinned version, the server with its GUI, the CLI
+build/agent-server/agent-server &    # prints the GUI address with the token
+C=build/agent-server/agent-server-cli
+$C sandbox create work               # a folder for the agent, its /spiffs
+$C run start -sandbox work -agent femtoclaw -follow \
+  -message '[[tool write_file {"path":"/spiffs/a.txt","content":"one\ntwo\n"}]]'
+$C run list                          # the run id, r-...
+$C log RUN -kind file                # the log, with the diff of each write
+$C diff RUN                          # what the run changed
+$C run send RUN 'hello' -follow      # the next turn of the conversation
+$C run pause RUN; $C run resume RUN  # holds at the next model request or tool run
+$C revert RUN -before run            # the folder as it was before the run
+$C replay RUN; $C check RUN          # replay the tapes; compare old, vm and cx.wasm
+```
+
+The backend `stub` answers every request for free with modelstub-go, so all
+of the above costs nothing. `[[tool NAME JSON]]`, `[[then]]`, `[[say TEXT]]`
+and `[[status N]]` in a message script the stub (see modelstub-go).
+
+`agent-server-cli help` lists every command with the API route it calls.
+`-json` prints the API answer as it is.
+
+## A real model
+
+Give a backends file. It names a key file, never a key:
+
+```
+backend haiku
+provider anthropic
+model claude-haiku-5-5
+key_file /home/me/.config/anthropic.key
+```
+
+`agent-server -backends backends.txt`, then `run start -backend haiku`. The
+key file must be mode 0600. The key goes only into the header of the
+forwarded request: never into a log, tape, trace, cache entry, export, API
+answer or child environment. Each run has a cost limit (`-max-cost-usd`,
+default 1); a run that reaches it pauses with reason `cost_limit` until
+`run resume RUN -max-cost-usd N`.
+
+## How a run works
+
+A run is one conversation; each message is one turn, one cx process. The
+agent's `++client` and `++tool-command` are this binary in client mode with
+a per-turn token, so every model request and every `run_cx` goes through
+the server. Turns record a tape with `++tape-sync=1`, which replays under
+plain cx with `++mode=replay`.
+
+- Pause holds the next model request or tool run in the server. A hold past
+  `-hold-seconds` (100), a server stop or a crash makes a checkpoint: the
+  process ends and spiffs/ goes back to the turn start. Resume runs the turn
+  again with `++mode=resume` on the tape it left, so it takes the same path.
+- File history (`sandbox create -history off|snapshots|operations`, default
+  operations, cap 256 MiB): content addressed versions, a snapshot before
+  and after each turn, and the content after each write of the `cx --trace`.
+  `revert` goes back to before a run, a turn, a single file op, or any
+  snapshot. History off does no work at all.
+- Model cache: the 200 replies under the SHA-256 of provider, endpoint,
+  model, reply limit, reasoning and the exact request. `-cache use` (default),
+  `refresh` or `off`.
+- `replay` and `check` run the tapes again from the start snapshots in a
+  scratch folder and compare exit code, output, the tape read through, the
+  rebuilt tree and the chain of file writes.
+- `export` writes a tar with a manifest of hashes; `import` checks it.
+
+## Data and security
+
+DATA is `-data`, default `~/.local/share/agent-server`, mode 0700. It holds
+`api.token` (0600), the sandboxes, runs, snapshots, file versions, checks and
+the cache. Tapes, logs and exports hold every request, reply and file the
+agent read, so treat them like the data itself.
+
+The server listens on 127.0.0.1:18090; another address needs
+`-listen-public`. Every API request needs `Authorization: Bearer TOKEN`, a
+loopback or listen Host, and an Origin that is the server itself or one of
+`-allow-origin`. For remote use, forward the port (a skywire forward or an
+SSH tunnel). The GUI is served at `/` and takes the token from
+`#token=...`, which it moves to the tab's sessionStorage.
+
+## Not built yet
+
+- Memory backing (`sandbox create -backing memory`, T58l) is refused with
+  `backing_unsupported`. It needs cx to load a folder into its ram disk at
+  start and write it back at the end (`--file-system=memory` starts empty).
+- The cx record (`--record`, T55c) and policies (`--policy`, `--profile`,
+  T55d): the server uses each flag as soon as `cx --help` shows it (see
+  `server`, `cx features`). Until then the profile maps to
+  `--enable=file,net,osproc` and the policy is kept by its hash.
+- zclaw keeps its memory in RAM, so its turns do not carry over between
+  processes; femtoclaw and mimiclaw keep the conversation in spiffs/.
