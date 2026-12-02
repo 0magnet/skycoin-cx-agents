@@ -34,11 +34,13 @@ jobs:
         run: make test-wasm
       - run: make test-tui
 
+  # windows-latest is left out: the codingbench tests assume LF files, a cx
+  # without .exe and slash paths, and nobody has run them on Windows yet.
   go-test:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
