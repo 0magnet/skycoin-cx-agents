@@ -1,0 +1,106 @@
+package main
+
+// The integer kinds cx-agent dispatches on. Every choice on a hot path is
+// a compare of one of these, never of a string.
+
+// How file, clock, network, tool and inbound operations are served, from
+// ++mode=live|record|replay.
+const (
+	AgentModeLive = iota
+	AgentModeRecord
+	AgentModeReplay
+)
+
+// The phases of the root loop. Each step of the loop acts only in its own
+// phase and hands over to the next by setting the phase.
+const (
+	AgentPhaseInputPoll = iota
+	AgentPhaseModelRequest
+	AgentPhaseToolRun
+	AgentPhaseReplyRender
+	AgentPhaseDone
+)
+
+const (
+	MessageRoleUser = iota
+	MessageRoleAssistant
+)
+
+// A user message holds text or tool results, an assistant message text and
+// tool calls.
+const (
+	MessageKindText = iota
+	MessageKindToolCalls
+	MessageKindToolResults
+)
+
+// The tools, in the order the model sees them. ToolKindUnknown is a name
+// the model asked for that is not in the table.
+const (
+	ToolKindGetCurrentTime = iota
+	ToolKindReadFile
+	ToolKindWriteFile
+	ToolKindEditFile
+	ToolKindListDir
+	ToolKindRunCx
+	ToolKindCheck
+	ToolKindUnknown
+)
+
+// The record kinds of the tape, shared with the other agents and with
+// codingbench, which read the same file.
+const (
+	TapeKindInbound = iota
+	TapeKindInboundEnd
+	TapeKindFileRead
+	TapeKindFileWrite
+	TapeKindFileAppend
+	TapeKindDirList
+	TapeKindClock
+	TapeKindNetRequest
+	TapeKindNetReply
+	TapeKindToolRun
+	TapeKindUnknown
+)
+
+const (
+	ReplyStopEndTurn = iota
+	ReplyStopToolUse
+	ReplyStopMaxTokens
+	ReplyStopOther
+)
+
+const (
+	ReplyBlockOther = iota
+	ReplyBlockText
+	ReplyBlockToolUse
+)
+
+// The object keys the reply parser tells apart, resolved once per key as
+// it is read.
+const (
+	ReplyKeyOther = iota
+	ReplyKeyContent
+	ReplyKeyFileContent
+	ReplyKeyStopReason
+	ReplyKeyType
+	ReplyKeyText
+	ReplyKeyId
+	ReplyKeyName
+	ReplyKeyInput
+	ReplyKeyPath
+	ReplyKeyOldString
+	ReplyKeyNewString
+	ReplyKeyPrefix
+)
+
+const (
+	ReplyContainerObject = iota
+	ReplyContainerArray
+)
+
+const (
+	FileOperationRead = iota
+	FileOperationWrite
+	FileOperationList
+)

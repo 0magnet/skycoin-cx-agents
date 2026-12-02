@@ -1,0 +1,190 @@
+package main
+
+import "sys/string"
+import "sys/os"
+import "sys/time"
+
+// The steps of the root loop in agent-main.cx. Each step acts only in its
+// own phase and hands over by setting the next one, so one pass of the
+// loop moves a turn forward by one step and nothing calls back.
+
+// AgentRoundLimit is the model rounds of one turn.
+const AgentRoundLimit = 20
+
+// agentErrorReply is the reply of a turn that failed, as femtoclaw sends.
+const agentErrorReply = "Sorry, I encountered an error."
+
+// agentFatalStop ends the run when a replay leaves its tape or the agent
+// cannot go on, with exit code 3.
+func agentFatalStop(reason str) {
+	string.PrintLine(string.Concatenation("FATAL ", reason))
+	os.Exit(3)
+}
+
+// agentSetup reads the settings, builds the tables and the request prefix
+// once, and loads the tape or the messages.
+func agentSetup(state *AgentState) {
+	settingsRead(&state.settings)
+	state.requests.startNano = time.UnixNano()
+	state.requests.lastNano = state.requests.startNano
+	state.tape.KindNamesSet()
+	state.requests.TablesSet()
+	state.tools.DefinitionsSet(state.settings.codeToolRunCx, state.settings.codeToolCheck)
+	state.requests.PrefixBuild(&state.settings, &state.tools)
+	if state.settings.mode == AgentModeReplay {
+		state.tape.Load(state.settings.tapePath)
+	} else {
+		if string.ByteLength(state.settings.clockPath) > 0 {
+			state.clock.ValuesLoad(state.settings.clockPath)
+		}
+		if state.settings.oneShot {
+			state.inbound.MessageAdd("cli", "1", state.settings.oneShotTask)
+		} else {
+			state.inbound.FileLoad(state.settings.inboundPath)
+		}
+	}
+	state.phase = AgentPhaseInputPoll
+}
+
+// agentInputPoll starts a turn with the next message, or ends the loop.
+func agentInputPoll(state *AgentState) {
+	if state.phase != AgentPhaseInputPoll {
+		return
+	}
+	if !state.inbound.Next(&state.tape, &state.settings) {
+		state.phase = AgentPhaseDone
+		return
+	}
+	if state.messages.TurnBegin(AgentRoundLimit) {
+		state.tools.callCount = 0
+	}
+	state.turnCallStart = state.tools.callCount
+	state.turnRoundCount = 0
+	state.turnFailed = false
+	var content str = state.inbound.current.content
+	var index i32 = state.messages.RecordAppend(MessageRoleUser, MessageKindText, content, 0, 0)
+	state.requests.FragmentSet(index, state.requests.UserTextWire(content), state.settings.mode)
+	state.phase = AgentPhaseModelRequest
+}
+
+// agentModelRequest sends one round to the model and reads the reply into
+// the tool calls to run, or the final text.
+func agentModelRequest(state *AgentState) {
+	if state.phase != AgentPhaseModelRequest {
+		return
+	}
+	if state.turnRoundCount >= AgentRoundLimit {
+		state.turnFailed = true
+		state.phase = AgentPhaseReplyRender
+		return
+	}
+	state.turnRoundCount = state.turnRoundCount + 1
+	var encodeStart i64 = time.UnixNano()
+	var mode i32 = state.settings.mode
+	var count i32 = state.messages.recordCount
+	var bodyWire str = ""
+	var bodyTape str = ""
+	if mode != AgentModeReplay {
+		bodyWire = state.requests.BodyBuild(count, true)
+	}
+	if mode != AgentModeLive {
+		bodyTape = state.requests.BodyBuild(count, false)
+	}
+	var networkStart i64 = time.UnixNano()
+	status, reply := state.requests.NetPost(&state.tape, &state.settings, bodyWire, bodyTape)
+	state.requests.replyStatus = status
+	var decodeStart i64 = time.UnixNano()
+	var parsed bool = status == 200 && state.requests.ReplyParse(reply, &state.tools)
+	state.requests.TimingAdd(encodeStart, networkStart, decodeStart, time.UnixNano())
+	var pendingStart i32 = state.tools.pendingStart
+	if !parsed {
+		state.tools.callCount = pendingStart
+		state.turnFailed = true
+		state.phase = AgentPhaseReplyRender
+		return
+	}
+	var text str = state.requests.replyText
+	if state.requests.replyStop == ReplyStopToolUse && state.tools.pendingCount > 0 {
+		var callsIndex i32 = state.messages.RecordAppend(MessageRoleAssistant, MessageKindToolCalls, text, pendingStart, state.tools.pendingCount)
+		state.requests.FragmentSet(callsIndex, state.requests.AssistantWire(), mode)
+		state.phase = AgentPhaseToolRun
+		return
+	}
+	state.tools.callCount = pendingStart
+	if string.ByteLength(text) == 0 {
+		state.turnFailed = true
+	} else {
+		var textIndex i32 = state.messages.RecordAppend(MessageRoleAssistant, MessageKindText, text, 0, 0)
+		state.requests.FragmentSet(textIndex, state.requests.AssistantTextWire(text), mode)
+	}
+	state.phase = AgentPhaseReplyRender
+}
+
+// agentToolRun runs the tool calls of the last reply and adds their
+// results to the conversation.
+func agentToolRun(state *AgentState) {
+	if state.phase != AgentPhaseToolRun {
+		return
+	}
+	var start i32 = state.tools.pendingStart
+	var count i32 = state.tools.pendingCount
+	for callOffset := 0; callOffset < count; callOffset++ {
+		state.tools.CallRun(start + callOffset, &state.files, &state.tape, &state.clock, &state.settings)
+	}
+	var index i32 = state.messages.RecordAppend(MessageRoleUser, MessageKindToolResults, "", start, count)
+	state.requests.FragmentSet(index, state.requests.ToolResultsWire(&state.tools, start, count), state.settings.mode)
+	state.phase = AgentPhaseModelRequest
+}
+
+// agentReplyPush queues the reply of the turn, or the error reply after
+// dropping the messages of a failed turn.
+func agentReplyPush(state *AgentState) {
+	if state.phase != AgentPhaseReplyRender {
+		return
+	}
+	var channel str = state.inbound.current.channel
+	var chatId str = state.inbound.current.chatId
+	if state.turnFailed {
+		state.messages.TurnRollback()
+		state.tools.callCount = state.turnCallStart
+		state.outbound.MessagePush(channel, chatId, agentErrorReply, true)
+	} else {
+		state.outbound.MessagePush(channel, chatId, state.requests.replyText, false)
+	}
+	state.phase = AgentPhaseInputPoll
+}
+
+// agentFinish writes the tape of a recording or checks that a replay read
+// all of it, writes the metrics, and in one-shot mode writes the
+// transcript, prints the last reply and exits 1 when it is the error
+// reply.
+func agentFinish(state *AgentState) {
+	var mode i32 = state.settings.mode
+	if mode == AgentModeRecord && !state.tape.Write(state.settings.tapePath) {
+		agentFatalStop(string.Concatenation("cannot write tape ", state.settings.tapePath))
+	}
+	if mode == AgentModeReplay {
+		state.tape.FinishCheck()
+	}
+	if string.ByteLength(state.settings.metricsPath) > 0 && !fileWriteLocal(state.settings.metricsPath, state.requests.MetricsText()) {
+		agentFatalStop(string.Concatenation("cannot write metrics ", state.settings.metricsPath))
+	}
+	if !state.settings.oneShot {
+		return
+	}
+	if string.ByteLength(state.settings.transcriptPath) > 0 && !fileWriteLocal(state.settings.transcriptPath, state.outbound.TranscriptText()) {
+		agentFatalStop(string.Concatenation("cannot write transcript ", state.settings.transcriptPath))
+	}
+	var count i32 = state.outbound.messageCount
+	var last i32 = count - 1
+	var report str = ""
+	var failed bool = true
+	if count > 0 {
+		report = state.outbound.messages[last].content
+		failed = state.outbound.messages[last].failed
+	}
+	string.PrintLine(report)
+	if failed || string.ByteLength(report) == 0 {
+		os.Exit(1)
+	}
+}

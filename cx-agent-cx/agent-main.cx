@@ -1,0 +1,17 @@
+package main
+
+// main sets up the one State and runs the root loop until the messages run
+// out: poll input, step the model, run the tools, queue the reply, render.
+// The steps keep this order on every pass, like the loop of a game.
+func main() { global gAgentState
+	var state *AgentState = &gAgentState
+	agentSetup(state)
+	for state.phase != AgentPhaseDone {
+		agentInputPoll(state)
+		agentModelRequest(state)
+		agentToolRun(state)
+		agentReplyPush(state)
+		state.outbound.Render(state.settings.oneShot)
+	}
+	agentFinish(state)
+}

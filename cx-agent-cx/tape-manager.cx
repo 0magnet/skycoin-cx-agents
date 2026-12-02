@@ -1,0 +1,136 @@
+package main
+
+import "sys/string"
+import "sys/os"
+
+// The tape: one line per host operation, its kind and then tab separated
+// fields escaped by tapeTextEscape. The format is shared with femtoclaw,
+// mimiclaw and zclaw, and codingbench and backendstore read it.
+
+// KindNamesSet fills the names of the record kinds, once at start.
+func (tape *TapeManager) KindNamesSet() {
+	tape.kindNames[TapeKindInbound] = "inbound"
+	tape.kindNames[TapeKindInboundEnd] = "inbound-end"
+	tape.kindNames[TapeKindFileRead] = "file-read"
+	tape.kindNames[TapeKindFileWrite] = "file-write"
+	tape.kindNames[TapeKindFileAppend] = "file-append"
+	tape.kindNames[TapeKindDirList] = "dir-list"
+	tape.kindNames[TapeKindClock] = "clock"
+	tape.kindNames[TapeKindNetRequest] = "net-request"
+	tape.kindNames[TapeKindNetReply] = "net-reply"
+	tape.kindNames[TapeKindToolRun] = "tool-run"
+	tape.kindNames[TapeKindUnknown] = "unknown"
+}
+
+// KindOfName returns the kind whose name name is, or TapeKindUnknown. It
+// runs once per line when a tape loads.
+func (tape *TapeManager) KindOfName(name str) (kind i32) {
+	kind = TapeKindUnknown
+	for kindIndex := 0; kindIndex < TapeKindUnknown; kindIndex++ {
+		if string.EqualityByByteValue(tape.kindNames[kindIndex], name) {
+			kind = kindIndex
+			return
+		}
+	}
+}
+
+// Load reads the tape of a replay into the records, the kind of each
+// parsed once.
+func (tape *TapeManager) Load(path str) {
+	text, found := os.ReadAllText(path)
+	if !found {
+		agentFatalStop(string.Concatenation("cannot read tape ", path))
+	}
+	var length i32 = string.ByteLength(text)
+	var start i32 = 0
+	for start < length {
+		line, next := textLineAt(text, start)
+		start = next
+		if string.ByteLength(line) > 0 {
+			var count i32 = tape.recordCount
+			if count >= TapeRecordCapacity {
+				agentFatalStop(string.Concatenation("the tape holds more records than ", i32.str(TapeRecordCapacity)))
+			}
+			var tab i32 = string.ByteIndexOfFirstSubstring(line, "\t")
+			var name str = line
+			if tab >= 0 {
+				name = string.SubstringByByteRange(line, 0, tab)
+			}
+			tape.records[count].kind = tape.KindOfName(name)
+			tape.records[count].line = line
+			tape.recordCount = count + 1
+		}
+	}
+}
+
+// PeekKind returns the kind of the next record of a replay, or
+// TapeKindUnknown at the end.
+func (tape *TapeManager) PeekKind() (kind i32) {
+	var position i32 = tape.position
+	kind = TapeKindUnknown
+	if position < tape.recordCount {
+		kind = tape.records[position].kind
+	}
+}
+
+// Take reads the next record of a replay. It must be of kind and start
+// with expected, which is the kind name and the fields the agent knows,
+// each escaped and followed by its tab. It returns the rest of the line,
+// still escaped. Anything else means the replay left the recording.
+func (tape *TapeManager) Take(kind i32, expected str) (rest str) {
+	var position i32 = tape.position
+	if position >= tape.recordCount {
+		agentFatalStop(string.Concatenation("the tape ended, cx-agent asked for ", tape.kindNames[kind]))
+	}
+	var line str = tape.records[position].line
+	var recordedKind i32 = tape.records[position].kind
+	if recordedKind != kind {
+		agentFatalStop(textJoin([]str{"tape record ", i32.str(position + 1), " is '", tape.kindNames[recordedKind], "', cx-agent asked for '", tape.kindNames[kind], "'"}))
+	}
+	if !textStartsWith(line, expected) {
+		agentFatalStop(textJoin([]str{"tape record ", i32.str(position + 1), " (", tape.kindNames[kind], ") differs from what cx-agent did at byte ", i32.str(textFirstDifference(line, expected)), " of the line"}))
+	}
+	rest = string.SubstringByByteRange(line, string.ByteLength(expected), string.ByteLength(line))
+	tape.position = position + 1
+}
+
+// Append adds a record of a recording: the line is expected, as Take
+// takes it, followed by rest.
+func (tape *TapeManager) Append(kind i32, expected str, rest str) {
+	var count i32 = tape.recordCount
+	if count >= TapeRecordCapacity {
+		agentFatalStop(string.Concatenation("the recording holds more records than ", i32.str(TapeRecordCapacity)))
+	}
+	tape.records[count].kind = kind
+	tape.records[count].line = string.Concatenation(expected, rest)
+	tape.recordCount = count + 1
+}
+
+// Prefix starts the expected text of a record: the kind name and its tab.
+func (tape *TapeManager) Prefix(kind i32) (prefix str) {
+	prefix = string.Concatenation(tape.kindNames[kind], "\t")
+}
+
+// Write writes the records of a recording to path, a line at a time.
+func (tape *TapeManager) Write(path str) (written bool) {
+	written = false
+	var handle i32 = os.Create(path)
+	if handle < 0 {
+		return
+	}
+	written = true
+	var count i32 = tape.recordCount
+	for recordIndex := 0; recordIndex < count; recordIndex++ {
+		var line str = string.Concatenation(tape.records[recordIndex].line, "\n")
+		written = written && os.WriteUI8Slice(handle, string.BytesOfString(line))
+	}
+	var closed bool = os.Close(handle)
+	written = written && closed
+}
+
+// FinishCheck stops a replay that did not read every record.
+func (tape *TapeManager) FinishCheck() {
+	if tape.position != tape.recordCount {
+		agentFatalStop(textJoin([]str{"replay read ", i32.str(tape.position), " of ", i32.str(tape.recordCount), " tape records"}))
+	}
+}

@@ -1,0 +1,49 @@
+package main
+
+import "sys/string"
+
+// The replies of the agent. Without ++p each reply is printed as it is
+// rendered, with a header line; with ++p only the last reply is printed at
+// exit and ++transcript keeps all of them.
+
+// MessagePush adds a reply.
+func (outbound *OutboundManager) MessagePush(channel str, chatId str, content str, failed bool) {
+	var count i32 = outbound.messageCount
+	if count >= OutboundMessageCapacity {
+		agentFatalStop("more replies than the outbound queue holds")
+	}
+	outbound.messages[count].channel = channel
+	outbound.messages[count].chatId = chatId
+	outbound.messages[count].content = content
+	outbound.messages[count].failed = failed
+	outbound.messageCount = count + 1
+}
+
+// outboundHeader is the line printed above a reply.
+func outboundHeader(channel str, chatId str, content str) (header str) {
+	header = textJoin([]str{"--- outbound channel=", channel, " chat_id=", chatId, " bytes=", i32.str(string.ByteLength(content))})
+}
+
+// Render prints the replies not printed yet. With ++p it prints nothing,
+// and the queue is kept for the transcript; otherwise the queue empties.
+func (outbound *OutboundManager) Render(oneShot bool) {
+	if oneShot {
+		return
+	}
+	var count i32 = outbound.messageCount
+	for messageIndex := 0; messageIndex < count; messageIndex++ {
+		string.PrintLine(outboundHeader(outbound.messages[messageIndex].channel, outbound.messages[messageIndex].chatId, outbound.messages[messageIndex].content))
+		string.PrintLine(outbound.messages[messageIndex].content)
+	}
+	outbound.messageCount = 0
+}
+
+// TranscriptText is every reply with its header, as ++transcript keeps
+// them.
+func (outbound *OutboundManager) TranscriptText() (text str) {
+	text = ""
+	var count i32 = outbound.messageCount
+	for messageIndex := 0; messageIndex < count; messageIndex++ {
+		text = textJoin([]str{text, outboundHeader(outbound.messages[messageIndex].channel, outbound.messages[messageIndex].chatId, outbound.messages[messageIndex].content), "\n", outbound.messages[messageIndex].content, "\n"})
+	}
+}

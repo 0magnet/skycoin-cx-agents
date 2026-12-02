@@ -1,0 +1,246 @@
+package main
+
+// The types of the State, each declared before the types that hold it, as
+// cx sizes a struct and a global from the types declared before them
+// (skycoin/skycoin-cx#727). An index into a record array is read into a
+// local before the write, as p.records[p.count] writes element 0 (#726).
+
+// AgentSettings is the command line, read once by settingsRead.
+type AgentSettings struct {
+	mode i32
+	tapePath str
+	inboundPath str
+	clockPath str
+	clientCommand str
+	backendUrl str
+	modelUrl str
+	modelName str
+	toolCommand str
+	transcriptPath str
+	metricsPath str
+	oneShotTask str
+	oneShot bool
+	applyWrites bool
+	codeToolRunCx bool
+	codeToolCheck bool
+}
+
+const TapeRecordCapacity = 4096
+
+// TapeRecord is one line of the tape, its kind parsed once when the tape
+// loads, and the line as the file holds it, escaped.
+type TapeRecord struct {
+	kind i32
+	line str
+}
+
+// TapeManager records every host operation in record mode and serves them
+// back in replay mode.
+type TapeManager struct {
+	records [4096]TapeRecord
+	recordCount i32
+	position i32
+	kindNames [11]str
+}
+
+const ClockValueCapacity = 256
+
+// ClockManager reads the clock, or the ++clock values in turn.
+type ClockManager struct {
+	values [256]i64
+	valueCount i32
+	position i32
+}
+
+const FileOperationCapacity = 512
+
+// FileOperation is one file read, write or listing of a run. The log stops
+// growing at capacity; the operations themselves go on.
+type FileOperation struct {
+	kind i32
+	path str
+	byteCount i32
+	succeeded bool
+}
+
+type FileManager struct {
+	operations [512]FileOperation
+	operationCount i32
+}
+
+const InboundMessageCapacity = 64
+
+// InboundMessage is one message to the agent: a channel, a chat id and the
+// text.
+type InboundMessage struct {
+	channel str
+	chatId str
+	content str
+}
+
+type InboundManager struct {
+	messages [64]InboundMessage
+	messageCount i32
+	position i32
+	current InboundMessage
+}
+
+const MessageRecordCapacity = 64
+
+// MessageRecord is one message of the conversation, typed. The calls of a
+// tool calls or tool results message are the ToolManager calls from
+// callStart, callCount of them.
+type MessageRecord struct {
+	role i32
+	kind i32
+	text str
+	callStart i32
+	callCount i32
+}
+
+type MessageManager struct {
+	records [64]MessageRecord
+	recordCount i32
+	turnStart i32
+}
+
+const ToolDefinitionCapacity = 8
+const ToolCallCapacity = 256
+const ToolCallsPerReplyLimit = 16
+
+// ToolDefinition is one tool as the model sees it.
+type ToolDefinition struct {
+	kind i32
+	name str
+	description str
+	inputSchemaJson str
+	enabled bool
+}
+
+// ToolCall is one tool call of the model with its arguments decoded once,
+// and its result. inputJson is the input as the model sent it, kept for
+// the wire and for the code tools, which take it as a file.
+type ToolCall struct {
+	kind i32
+	id str
+	name str
+	inputJson str
+	path str
+	pathPresent bool
+	content str
+	contentPresent bool
+	oldText str
+	oldTextPresent bool
+	newText str
+	newTextPresent bool
+	prefix str
+	prefixPresent bool
+	result str
+}
+
+type ToolManager struct {
+	definitions [8]ToolDefinition
+	definitionCount i32
+	calls [256]ToolCall
+	callCount i32
+	pendingStart i32
+	pendingCount i32
+}
+
+const RequestFragmentCapacity = 64
+const RoundTimingCapacity = 1024
+const ReplyDepthLimit = 32
+const ReplyKeyCount = 13
+
+// RoundTiming is the time of one model round in nanoseconds: building the
+// request, the network, reading the reply, and the time before it.
+type RoundTiming struct {
+	encodeNano i64
+	networkNano i64
+	decodeNano i64
+	beforeNano i64
+}
+
+// ReplyParser is the state of the one pass over a reply: the open
+// containers with the current key of each, and the values of the content
+// block being read, as byte ranges of the reply indexed by key.
+type ReplyParser struct {
+	containers [32]i32
+	keys [32]i32
+	valueStarts [13]i32
+	valueEnds [13]i32
+	valuePresent [13]bool
+	blockStart i32
+	blockKind i32
+	inputStart i32
+	inputEnd i32
+}
+
+// RequestManager is the LLM path, the only place that reads or writes
+// JSON. It keeps the request prefix and every message fragment encoded
+// once, in wire form and in tape form, and decodes each reply in one pass.
+// fragmentsWire[i] is message i of the MessageManager. callIdsWire[i] is
+// the id of tool call i as the reply quoted it, and replyBlocksWire the
+// content blocks of the last reply as the model sent them, which the
+// assistant message sends back unchanged.
+type RequestManager struct {
+	prefixWire str
+	prefixTape str
+	netRequestPrefixTape str
+	fragmentsWire [64]str
+	fragmentsTape [64]str
+	callIdsWire [256]str
+	byteText []str
+	jsonControlText []str
+	jsonControlEscape []str
+	parser ReplyParser
+	replyStatus i32
+	replyStop i32
+	replyText str
+	replyBlocksWire str
+	timings [1024]RoundTiming
+	timingCount i32
+	startNano i64
+	lastNano i64
+}
+
+const OutboundMessageCapacity = 64
+
+// OutboundMessage is one reply of the agent. failed marks the error reply.
+type OutboundMessage struct {
+	channel str
+	chatId str
+	content str
+	failed bool
+}
+
+type OutboundManager struct {
+	messages [64]OutboundMessage
+	messageCount i32
+}
+
+// AgentState is the whole agent: the settings, the phase of the root loop
+// and the managers, each holding fixed arrays of its records. Every array
+// is sized here, so the agent allocates no record after start.
+// Array lengths are literals, as CX takes no constant there; the
+// Capacity constants beside each manager repeat them for the checks.
+type AgentState struct {
+	settings AgentSettings
+	phase i32
+	turnRoundCount i32
+	turnCallStart i32
+	turnFailed bool
+	tape TapeManager
+	clock ClockManager
+	files FileManager
+	inbound InboundManager
+	messages MessageManager
+	tools ToolManager
+	requests RequestManager
+	outbound OutboundManager
+}
+
+// gAgentState is the one State. main hands its address to every step, so
+// only main names the global. It is declared after every type it holds,
+// as cx sizes a global from the types declared before it (#727).
+var gAgentState AgentState

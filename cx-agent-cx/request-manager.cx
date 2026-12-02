@@ -1,0 +1,198 @@
+package main
+
+import "sys/string"
+import "sys/osproc"
+import "sys/time"
+
+// The request side of the LLM path: the Anthropic Messages request. The
+// system prompt and the tool schemas are escaped once at start, each
+// message once when it is added, and a round only joins the pieces.
+
+// TablesSet builds the byte table and the JSON control escapes once.
+func (requests *RequestManager) TablesSet() {
+	requests.byteText = textByteTable()
+	var hexDigits str = "0123456789abcdef"
+	for controlCode := 0; controlCode < 32; controlCode++ {
+		if controlCode != 9 && controlCode != 10 && controlCode != 13 {
+			requests.jsonControlText = append(requests.jsonControlText, requests.byteText[controlCode])
+			var high str = string.SubstringByByteRange(hexDigits, controlCode / 16, controlCode / 16 + 1)
+			var low str = string.SubstringByByteRange(hexDigits, controlCode % 16, controlCode % 16 + 1)
+			requests.jsonControlEscape = append(requests.jsonControlEscape, textJoin([]str{"\\u00", high, low}))
+		}
+	}
+}
+
+// JsonQuote returns text as a JSON string. Each kind of byte that needs an
+// escape is replaced in one pass of finds.
+func (requests *RequestManager) JsonQuote(text str) (quoted str) {
+	var escaped str = textReplaceAll(text, "\\", "\\\\")
+	escaped = textReplaceAll(escaped, "\"", "\\\"")
+	escaped = textReplaceAll(escaped, "\n", "\\n")
+	escaped = textReplaceAll(escaped, "\r", "\\r")
+	escaped = textReplaceAll(escaped, "\t", "\\t")
+	var count i32 = len(requests.jsonControlText)
+	for controlIndex := 0; controlIndex < count; controlIndex++ {
+		if string.ByteIndexOfFirstSubstring(escaped, requests.jsonControlText[controlIndex]) >= 0 {
+			escaped = textReplaceAll(escaped, requests.jsonControlText[controlIndex], requests.jsonControlEscape[controlIndex])
+		}
+	}
+	quoted = string.Concatenation(string.Concatenation("\"", escaped), "\"")
+}
+
+// systemPromptText is the system prompt of cx-agent.
+func systemPromptText(runCx bool, check bool) (prompt str) {
+	var codeTools str = ""
+	if runCx {
+		codeTools = "- run_cx: compile and run CX files and get the exit code and output.\n"
+	}
+	if check {
+		codeTools = string.Concatenation(codeTools, "- check: run the checks of the task on the files.\n")
+	}
+	prompt = textJoin([]str{"You are cx-agent, a coding assistant written in CX. You work on the files below /spiffs/ with your tools and answer in plain text.\n\nTools:\n- read_file: read a file.\n- write_file: write or replace a file.\n- edit_file: replace the first occurrence of a text in a file.\n- list_dir: list the files, optionally below a prefix.\n- get_current_time: the date and time.\n", codeTools, "\nRules:\n- Every path starts with /spiffs/.\n- Read a file before you edit it, and keep what the task does not ask you to change.\n- Do the whole task with tools before you answer.\n- When the work is done, answer with a short report of what you did."})
+}
+
+// PrefixBuild builds the request up to its messages once: model, reply
+// limit, system prompt and tools.
+func (requests *RequestManager) PrefixBuild(settings *AgentSettings, tools *ToolManager) {
+	var toolsWire str = "["
+	var written i32 = 0
+	var count i32 = tools.definitionCount
+	for kindIndex := 0; kindIndex < count; kindIndex++ {
+		if tools.definitions[kindIndex].enabled {
+			if written > 0 {
+				toolsWire = string.Concatenation(toolsWire, ",")
+			}
+			toolsWire = textJoin([]str{toolsWire, "{\"name\":\"", tools.definitions[kindIndex].name, "\",\"description\":", requests.JsonQuote(tools.definitions[kindIndex].description), ",\"input_schema\":", tools.definitions[kindIndex].inputSchemaJson, "}"})
+			written++
+		}
+	}
+	toolsWire = string.Concatenation(toolsWire, "]")
+	var system str = systemPromptText(settings.codeToolRunCx, settings.codeToolCheck)
+	requests.prefixWire = textJoin([]str{"{\"model\":", requests.JsonQuote(settings.modelName), ",\"max_tokens\":4096,\"system\":", requests.JsonQuote(system), ",\"tools\":", toolsWire, ",\"messages\":["})
+	requests.prefixTape = tapeTextEscape(requests.prefixWire)
+	requests.netRequestPrefixTape = textJoin([]str{"net-request\t", tapeTextEscape(settings.modelUrl), "\t"})
+}
+
+// FragmentSet keeps message index in wire form, and in tape form for a
+// recording or a replay.
+func (requests *RequestManager) FragmentSet(index i32, wire str, mode i32) {
+	if index >= RequestFragmentCapacity {
+		agentFatalStop("the request has no room for another message")
+	}
+	requests.fragmentsWire[index] = wire
+	if mode != AgentModeLive {
+		requests.fragmentsTape[index] = tapeTextEscape(wire)
+	}
+}
+
+// UserTextWire is a user message of text.
+func (requests *RequestManager) UserTextWire(text str) (wire str) {
+	wire = textJoin([]str{"{\"role\":\"user\",\"content\":", requests.JsonQuote(text), "}"})
+}
+
+// AssistantWire is the assistant message of the last reply: its content
+// blocks as the model sent them.
+func (requests *RequestManager) AssistantWire() (wire str) {
+	wire = textJoin([]str{"{\"role\":\"assistant\",\"content\":[", requests.replyBlocksWire, "]}"})
+}
+
+// ToolResultsWire is the user message with the results of calls start to
+// start + count.
+func (requests *RequestManager) ToolResultsWire(tools *ToolManager, start i32, count i32) (wire str) {
+	wire = "{\"role\":\"user\",\"content\":["
+	for callOffset := 0; callOffset < count; callOffset++ {
+		var index i32 = start + callOffset
+		if callOffset > 0 {
+			wire = string.Concatenation(wire, ",")
+		}
+		wire = textJoin([]str{wire, "{\"type\":\"tool_result\",\"tool_use_id\":", requests.callIdsWire[index], ",\"content\":", requests.JsonQuote(tools.calls[index].result), "}"})
+	}
+	wire = string.Concatenation(wire, "]}")
+}
+
+// BodyBuild joins the prefix and the first count messages into the
+// request, in wire form when wire is set and in tape form otherwise.
+func (requests *RequestManager) BodyBuild(count i32, wire bool) (body str) {
+	if wire {
+		body = requests.prefixWire
+	} else {
+		body = requests.prefixTape
+	}
+	for fragmentIndex := 0; fragmentIndex < count; fragmentIndex++ {
+		if fragmentIndex > 0 {
+			body = string.Concatenation(body, ",")
+		}
+		if wire {
+			body = string.Concatenation(body, requests.fragmentsWire[fragmentIndex])
+		} else {
+			body = string.Concatenation(body, requests.fragmentsTape[fragmentIndex])
+		}
+	}
+	body = string.Concatenation(body, "]}")
+}
+
+// NetPost sends the request, bodyWire, and returns the HTTP status and the
+// reply, through the tape, which holds the request as bodyTape. A replay
+// checks that the request is byte for byte the recorded one.
+func (requests *RequestManager) NetPost(tape *TapeManager, settings *AgentSettings, bodyWire str, bodyTape str) (status i32, reply str) {
+	var mode i32 = settings.mode
+	status = 0
+	reply = ""
+	if mode == AgentModeReplay {
+		var unmatched str = tape.Take(TapeKindNetRequest, string.Concatenation(requests.netRequestPrefixTape, bodyTape))
+		if string.ByteLength(unmatched) > 0 {
+			agentFatalStop(textJoin([]str{"net-request body of ", i32.str(string.ByteLength(bodyTape)), " escaped bytes is shorter than the recorded one"}))
+		}
+		var rest str = tape.Take(TapeKindNetReply, tape.Prefix(TapeKindNetReply))
+		var tab i32 = string.ByteIndexOfFirstSubstring(rest, "\t")
+		if tab < 0 {
+			agentFatalStop("a net-reply record needs a status and a body")
+		}
+		status = string.ParseDecimalI32(string.SubstringByByteRange(rest, 0, tab))
+		reply = tapeTextUnescape(string.SubstringByByteRange(rest, tab + 1, string.ByteLength(rest)))
+		return
+	}
+	if fileWriteLocal("net-request.json", bodyWire) {
+		runError, exitCode, output := osproc.Run(textJoin([]str{settings.clientCommand, " post -url ", settings.modelUrl, " -body net-request.json"}), 0, 300000, ".")
+		var newline i32 = string.ByteIndexOfFirstSubstring(output, "\n")
+		if runError == 0 && exitCode == 0 && newline >= 0 {
+			status = string.ParseDecimalI32(string.SubstringByByteRange(output, 0, newline))
+			reply = string.SubstringByByteRange(output, newline + 1, string.ByteLength(output))
+		}
+	}
+	if mode == AgentModeRecord {
+		tape.Append(TapeKindNetRequest, requests.netRequestPrefixTape, bodyTape)
+		tape.Append(TapeKindNetReply, tape.Prefix(TapeKindNetReply), textJoin([]str{i32.str(status), "\t", tapeTextEscape(reply)}))
+	}
+}
+
+// TimingAdd keeps the times of one round.
+func (requests *RequestManager) TimingAdd(encodeStart i64, networkStart i64, decodeStart i64, decodeEnd i64) {
+	var count i32 = requests.timingCount
+	if count >= RoundTimingCapacity {
+		agentFatalStop("more model rounds than the timings hold")
+	}
+	requests.timings[count].encodeNano = networkStart - encodeStart
+	requests.timings[count].networkNano = decodeStart - networkStart
+	requests.timings[count].decodeNano = decodeEnd - decodeStart
+	requests.timings[count].beforeNano = encodeStart - requests.lastNano
+	requests.timingCount = count + 1
+	requests.lastNano = decodeEnd
+}
+
+// MetricsText formats the round times for ++metrics at exit, in the form
+// codingbench reads: one round line each and a total line.
+func (requests *RequestManager) MetricsText() (text str) {
+	var now i64 = time.UnixNano()
+	text = ""
+	var count i32 = requests.timingCount
+	for roundIndex := 0; roundIndex < count; roundIndex++ {
+		text = textJoin([]str{text, "round\t", i32.str(roundIndex + 1), "\t", i64.str(requests.timings[roundIndex].encodeNano), "\t", i64.str(requests.timings[roundIndex].networkNano), "\t", i64.str(requests.timings[roundIndex].decodeNano), "\t", i64.str(requests.timings[roundIndex].beforeNano), "\n"})
+	}
+	text = textJoin([]str{text, "total\t", i64.str(now - requests.startNano), "\t", i64.str(now - requests.lastNano), "\n"})
+}
+
+// AssistantTextWire is a final assistant reply of text.
+func (requests *RequestManager) AssistantTextWire(text str) (wire str) {
+	wire = textJoin([]str{"{\"role\":\"assistant\",\"content\":", requests.JsonQuote(text), "}"})
+}
