@@ -568,3 +568,28 @@ func (c *Client) CheckShow(check string) (Check, error) {
 	var out Check
 	return out, c.call(RouteCheckShow, []string{check}, nil, nil, &out)
 }
+
+var (
+	RouteRunExport = Route{"GET", "/v1/runs/{run}/export"}
+	RouteRunImport = Route{"POST", "/v1/runs/import"}
+)
+
+// RunExport opens the tar export of a run. The caller closes it.
+func (c *Client) RunExport(run string) (io.ReadCloser, error) {
+	response, err := c.Send(Request{Route: RouteRunExport, Values: []string{run}})
+	if err != nil {
+		return nil, err
+	}
+	return response.Body, nil
+}
+
+// RunImport makes a new run, state imported, from an export.
+func (c *Client) RunImport(archive io.Reader) (Run, error) {
+	var out Run
+	response, err := c.Send(Request{Route: RouteRunImport, Body: archive, ContentType: "application/x-tar"})
+	if err != nil {
+		return out, err
+	}
+	defer response.Body.Close()
+	return out, json.NewDecoder(response.Body).Decode(&out)
+}

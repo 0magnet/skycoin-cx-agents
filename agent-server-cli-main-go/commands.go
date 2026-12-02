@@ -35,6 +35,8 @@ var commands = []command{
 	{"replay", "RUN [-executor auto|old|vm|wasm]", api.RouteRunReplay, replay},
 	{"check", "RUN [-executors old,vm,wasm] [-repeats 2]", api.RouteRunCheck, check},
 	{"check show", "CHECK", api.RouteCheckShow, checkShow},
+	{"export", "RUN -o FILE.tar", api.RouteRunExport, runExport},
+	{"import", "FILE.tar", api.RouteRunImport, runImport},
 	{"cache show", "", api.RouteCacheShow, cacheShow},
 	{"cache clear", "[-older DAYS] [-backend NAME]", api.RouteCacheClear, cacheClear},
 	{"run stop", "RUN [-force]", api.RouteRunStop, runStop},

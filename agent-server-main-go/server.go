@@ -313,6 +313,8 @@ func (s *server) mux() *http.ServeMux {
 		api.RouteRunReplay:        s.runReplay,
 		api.RouteRunCheck:         s.runCheck,
 		api.RouteCheckShow:        s.checkShow,
+		api.RouteRunExport:        s.runExport,
+		api.RouteRunImport:        s.runImport,
 		api.RouteRunClientPost:    s.runClientPost,
 		api.RouteRunClientTool:    s.runClientTool,
 		api.RouteRunClientHead:    s.runClientHead,

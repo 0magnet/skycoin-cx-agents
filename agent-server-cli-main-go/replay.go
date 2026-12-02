@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
@@ -80,4 +81,54 @@ func checkPrint(c *cli, answer api.Check) error {
 			fmt.Fprintf(w, "%s\t%d\t%d\t%d\t%s\t%s\t%s\t%s\t%v\t%.2f\n", v.Executor, v.Repeat, v.Turn, v.ExitCode, tape, shortHash(v.StdoutHash), shortHash(v.TreeHash), shortHash(v.ChainHash), v.Same || v.Executor == "original", v.Seconds)
 		}
 	})
+}
+
+// runExport writes the export of a run to a tar file.
+func runExport(c *cli, args []string) error {
+	flags := flag.NewFlagSet("export", flag.ContinueOnError)
+	output := flags.String("o", "", "tar file to write")
+	positional, err := flagsParse(flags, args)
+	if err != nil {
+		return err
+	}
+	if err := positionalWant(positional, "RUN"); err != nil {
+		return err
+	}
+	if *output == "" {
+		return fmt.Errorf("give -o FILE.tar")
+	}
+	body, err := c.client.RunExport(positional[0])
+	if err != nil {
+		return err
+	}
+	defer body.Close()
+	file, err := os.OpenFile(*output, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(file, body); err != nil {
+		file.Close()
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "agent-server-cli: %s holds every model request and reply and every file the agent read; share it with care\n", *output)
+	return nil
+}
+
+func runImport(c *cli, args []string) error {
+	if err := positionalWant(args, "FILE.tar"); err != nil {
+		return err
+	}
+	file, err := os.Open(args[0])
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	answer, err := c.client.RunImport(file)
+	if err != nil {
+		return err
+	}
+	return runPrint(c, answer)
 }
