@@ -54,6 +54,8 @@ type server struct {
 	stampsMu sync.Mutex
 	stamps   map[string]map[string]fileStamp
 	// logs are the open logs of runs with a turn in its process.
+	// checks are the determinism checks started since the server started.
+	checks   map[string]*api.Check
 	logsMu   sync.Mutex
 	logs     map[string]*runLog
 	cachesMu sync.Mutex
@@ -61,7 +63,7 @@ type server struct {
 }
 
 func serverOpen(options serverOptions) (*server, error) {
-	s := &server{options: options, sandboxRuns: map[string]string{}, runs: map[string]*run{}, caches: map[string]*modelCache{}, stamps: map[string]map[string]fileStamp{}, logs: map[string]*runLog{}, allowOrigins: map[string]bool{}}
+	s := &server{options: options, sandboxRuns: map[string]string{}, runs: map[string]*run{}, caches: map[string]*modelCache{}, stamps: map[string]map[string]fileStamp{}, logs: map[string]*runLog{}, checks: map[string]*api.Check{}, allowOrigins: map[string]bool{}}
 	var err error
 	if s.dataDir, err = filepath.Abs(options.dataDir); err != nil {
 		return nil, err
@@ -308,6 +310,9 @@ func (s *server) mux() *http.ServeMux {
 		api.RouteRunOperationDiff: s.runOperationDiff,
 		api.RouteRunDiff:          s.runDiff,
 		api.RouteRunRevert:        s.runRevert,
+		api.RouteRunReplay:        s.runReplay,
+		api.RouteRunCheck:         s.runCheck,
+		api.RouteCheckShow:        s.checkShow,
 		api.RouteRunClientPost:    s.runClientPost,
 		api.RouteRunClientTool:    s.runClientTool,
 		api.RouteRunClientHead:    s.runClientHead,

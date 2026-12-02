@@ -495,3 +495,76 @@ func (c *Client) RunRevert(run string, in RevertRequest) (RevertResult, error) {
 	var out RevertResult
 	return out, c.call(RouteRunRevert, []string{run}, nil, in, &out)
 }
+
+// ReplayStart is the request of replay.
+type ReplayStart struct {
+	Executor string `json:"executor,omitempty"`
+}
+
+// CheckStart is the request of a determinism check.
+type CheckStart struct {
+	Executors []string `json:"executors,omitempty"`
+	Repeats   int      `json:"repeats,omitempty"`
+}
+
+// CheckValues are the values one replay of one turn gives.
+type CheckValues struct {
+	Executor    string  `json:"executor"`
+	Repeat      int     `json:"repeat"`
+	Turn        int     `json:"turn"`
+	ExitCode    int     `json:"exit_code"`
+	StdoutHash  string  `json:"stdout_hash"`
+	ReadThrough bool    `json:"read_through"`
+	TreeHash    string  `json:"tree_hash,omitempty"`
+	ChainHash   string  `json:"chain_hash,omitempty"`
+	RecordHead  string  `json:"record_head,omitempty"`
+	Same        bool    `json:"same"`
+	Message     string  `json:"message,omitempty"`
+	Seconds     float64 `json:"seconds"`
+}
+
+// Check is a determinism check of a run: every turn replayed on each
+// executor, repeats times, from its start snapshot in a scratch folder.
+type Check struct {
+	ID        string        `json:"id"`
+	Run       string        `json:"run"`
+	State     string        `json:"state"`
+	Executors []string      `json:"executors"`
+	Repeats   int           `json:"repeats"`
+	Verdict   string        `json:"verdict,omitempty"`
+	Original  []CheckValues `json:"original"`
+	Results   []CheckValues `json:"results"`
+	First     *ReplayDiffer `json:"first_difference,omitempty"`
+	Created   time.Time     `json:"created"`
+	Ended     time.Time     `json:"ended,omitzero"`
+}
+
+// Check states and verdicts.
+const (
+	CheckStateRunning = "running"
+	CheckStateDone    = "done"
+	CheckStateFailed  = "failed"
+	VerdictSame       = "same"
+	VerdictDiffers    = "differs"
+)
+
+var (
+	RouteRunReplay = Route{"POST", "/v1/runs/{run}/replay"}
+	RouteRunCheck  = Route{"POST", "/v1/runs/{run}/checks"}
+	RouteCheckShow = Route{"GET", "/v1/checks/{check}"}
+)
+
+func (c *Client) RunReplay(run, executor string) (Run, error) {
+	var out Run
+	return out, c.call(RouteRunReplay, []string{run}, nil, ReplayStart{Executor: executor}, &out)
+}
+
+func (c *Client) RunCheck(run string, in CheckStart) (Check, error) {
+	var out Check
+	return out, c.call(RouteRunCheck, []string{run}, nil, in, &out)
+}
+
+func (c *Client) CheckShow(check string) (Check, error) {
+	var out Check
+	return out, c.call(RouteCheckShow, []string{check}, nil, nil, &out)
+}

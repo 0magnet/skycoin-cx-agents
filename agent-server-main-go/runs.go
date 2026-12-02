@@ -235,6 +235,9 @@ func (s *server) runRead(id string) (api.Run, error) {
 	if i.Turns == nil {
 		i.Turns = []api.Turn{}
 	}
+	if i.Mode == api.ModeReplay {
+		i.Replay = s.replayRead(id)
+	}
 	return i, nil
 }
 

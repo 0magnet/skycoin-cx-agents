@@ -87,6 +87,11 @@ func settingsRead(path string) (*settings, error) {
 	if err != nil {
 		return nil, err
 	}
+	return settingsParse(content)
+}
+
+// settingsParse reads "key value" lines.
+func settingsParse(content []byte) (*settings, error) {
 	s := settingsMake()
 	scanner := bufio.NewScanner(bytes.NewReader(content))
 	scanner.Buffer(make([]byte, 64<<10), 16<<20)
