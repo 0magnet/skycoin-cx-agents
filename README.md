@@ -1,7 +1,8 @@
 # skycoin-cx-agents
 
-CX ports of three micro agents written in C for microcontrollers, with their
-tests, tools, a coding benchmark and a terminal UI.
+CX ports of three micro agents written in C for microcontrollers, cx-agent,
+an agent of our own written in CX, and their tests, tools, a coding benchmark
+and a terminal UI.
 
 - femtoclaw, a port of manjunathshiva/femtoclaw
 - mimiclaw, a port of memovai/mimiclaw
@@ -48,6 +49,7 @@ codingbench-cx.test/     scripted stub runs, replayed by the tests
 codingbench-cx.results/  live model runs, outside the Go module download
 agenttrace-go/           the NDJSON trace of a run and its line diff (Go)
 modelstub-go/            the deterministic stub model of backendstore stub (Go)
+cx-agent-cx/ cx-agent-cx.test/ cx-agent-cx.tools/
 cxtui-cx/ cxtui-cx.*/    the terminal UI that drives an agent
 agent-server-main-go/     the agent server: HTTP API, runs, keys, sandboxes
 agent-server-cli-main-go/ its CLI, every operation one API call
@@ -64,6 +66,54 @@ needs the agent folders can require it and find them with
 This history was split out of skycoin/skycoin-cx-playground-android.
 References such as `(skycoin/skycoin-cx-playground-android#62)` in commit
 messages point at pull requests there.
+
+## cx-agent
+
+cx-agent is a coding agent of our own in CX. It uses the three ports as a
+reference but not as a model for its structure. It takes the arguments of
+femtoclaw (`++p`, `++mode=live|record|replay`, `++tape`, `++backend`,
+`++client`, `++code-tools`, `++tool-command`, `++transcript`, `++metrics`,
+`++apply`) and writes the same tape, so codingbench, the record and replay
+wrappers and the TUI run it unchanged. Its tools are `get_current_time`,
+`read_file`, `write_file`, `edit_file`, `list_dir`, and `run_cx` and `check`
+with `++code-tools`.
+
+```
+cx --enable=file,net,osproc cx-agent-cx ++p="Write /spiffs/hello.cx" ++backend=http://127.0.0.1:18080 ++client=build/microagents/backendstore
+codingbench -mode record -scripted -run NAME -agents cx-agent ...
+sh cxtui-cx.tools/run.sh cx-agent
+```
+
+One `AgentState` holds the settings and the managers, and each manager holds
+fixed arrays of plain records, sized once:
+
+| Manager | Records |
+|---|---|
+| `TapeManager` | `TapeRecord`, each tape line with its kind parsed once |
+| `ClockManager` | the `++clock` values |
+| `FileManager` | `FileOperation`, a log of reads, writes and listings |
+| `InboundManager` | `InboundMessage`, the messages to the agent |
+| `MessageManager` | `MessageRecord`, the conversation as typed records |
+| `ToolManager` | `ToolDefinition` and `ToolCall`, arguments decoded once |
+| `RequestManager` | the request prefix and one fragment per message, encoded once, and `RoundTiming` |
+| `OutboundManager` | `OutboundMessage`, the replies |
+
+`main` in `agent-main.cx` runs one loop like a game loop: poll input, send a
+model request, run the tools, queue the reply, render, in that order on every
+pass until the messages run out. Each step acts only in its own phase. There
+is no recursion, no callback and no interface; tools are dispatched on an
+integer kind.
+
+JSON exists only in `RequestManager`, the path to the model. The system
+prompt and the tool schemas are escaped once at start, each message once when
+it is added, and a reply is read in one pass that keeps the assistant's
+content blocks as sent and decodes tool arguments into typed fields.
+
+`cx-agent-cx.test` holds the manager tests and a recorded tape that the runner
+replays twice, on the old loop and on vm, and once changed by a byte.
+`cx-agent-cx.tools/steps-compare.sh RUN` prints the operations cx-agent and
+femtoclaw run to replay each task of a scripted stub run, from a cx built with
+`make cx-opcount`.
 
 ## License
 

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: cx cx-wasm tools webgui server vet test-go test test-wasm test-tui replay replay-results check help
+.PHONY: cx cx-opcount cx-wasm tools webgui server vet test-go test test-wasm test-tui replay replay-results check help
 
 export GOWORK := off
 BUILD := build/microagents
@@ -7,6 +7,9 @@ CX_PACKAGE := github.com/skycoin/skycoin-cx/t11-cx-command-cx
 
 cx: ## Build cx at the skycoin-cx version go.mod pins into build/microagents/cx
 	go build -o $(BUILD)/cx $(CX_PACKAGE)
+
+cx-opcount: ## Build cx with -tags cxopcount, which prints the operations each loop ran, into build/microagents/cx-opcount
+	go build -tags cxopcount -o $(BUILD)/cx-opcount $(CX_PACKAGE)
 
 cx-wasm: ## Build cx for js/wasm at the pinned version into build/microagents/cx.wasm
 	GOOS=js GOARCH=wasm go build -o $(BUILD)/cx.wasm $(CX_PACKAGE)
