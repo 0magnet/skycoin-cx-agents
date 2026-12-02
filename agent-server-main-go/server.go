@@ -50,12 +50,15 @@ type server struct {
 	// clientBinary is this program, the run client of every run.
 	clientBinary string
 	// caches are the open model caches by file path.
+	// stamps are the file stamps of the last snapshot of each sandbox.
+	stampsMu sync.Mutex
+	stamps   map[string]map[string]fileStamp
 	cachesMu sync.Mutex
 	caches   map[string]*modelCache
 }
 
 func serverOpen(options serverOptions) (*server, error) {
-	s := &server{options: options, sandboxRuns: map[string]string{}, runs: map[string]*run{}, caches: map[string]*modelCache{}, allowOrigins: map[string]bool{}}
+	s := &server{options: options, sandboxRuns: map[string]string{}, runs: map[string]*run{}, caches: map[string]*modelCache{}, stamps: map[string]map[string]fileStamp{}, allowOrigins: map[string]bool{}}
 	var err error
 	if s.dataDir, err = filepath.Abs(options.dataDir); err != nil {
 		return nil, err
@@ -292,6 +295,7 @@ func (s *server) mux() *http.ServeMux {
 		api.RouteRunDelete:     s.runDelete,
 		api.RouteRunSend:       s.runSend,
 		api.RouteRunStop:       s.runStop,
+		api.RouteRunPause:      s.runPause,
 		api.RouteRunResume:     s.runResume,
 		api.RouteCacheShow:     s.cacheShow,
 		api.RouteCacheClear:    s.cacheClear,

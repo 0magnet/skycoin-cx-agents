@@ -23,9 +23,10 @@ func (s *server) runStop(w http.ResponseWriter, r *http.Request) error {
 	live := found.turn
 	if live == nil {
 		switch found.info.State {
-		case api.RunStateIdle, api.RunStateCheckpointed, api.RunStateFailed:
+		case api.RunStateIdle, api.RunStateCheckpointed, api.RunStateFailed, api.RunStatePaused:
 			found.info.State = api.RunStateStopped
 			found.info.Reason = api.ReasonUser
+			found.info.Boundary = ""
 			found.changeSignal()
 			err = s.runSave(found)
 		default:
@@ -38,9 +39,23 @@ func (s *server) runStop(w http.ResponseWriter, r *http.Request) error {
 		}
 		return jsonWrite(w, http.StatusOK, answer)
 	}
+	// Without -force a stop acts like a pause, then ends the turn at the
+	// boundary; a turn already held there ends now.
+	held := found.release != nil
+	if !request.Force && !held {
+		found.stopAsked = true
+		found.info.State = api.RunStateStopping
+		found.changeSignal()
+		s.runSave(found)
+	}
 	s.mu.Unlock()
-	s.turnInterrupt(found, api.ReasonUser)
-	<-live.done
+	if request.Force || held {
+		s.turnInterrupt(found, api.ReasonUser)
+	}
+	select {
+	case <-live.done:
+	case <-time.After(30 * time.Second):
+	}
 	s.mu.Lock()
 	answer := runCopy(found)
 	s.mu.Unlock()

@@ -233,3 +233,14 @@ func cacheClear(c *cli, args []string) error {
 		fmt.Fprintf(w, "removed\t%d\n", answer.Removed)
 	})
 }
+
+func runPause(c *cli, args []string) error {
+	if err := positionalWant(args, "RUN"); err != nil {
+		return err
+	}
+	answer, err := c.client.RunPause(args[0])
+	if err != nil {
+		return err
+	}
+	return runPrint(c, answer)
+}

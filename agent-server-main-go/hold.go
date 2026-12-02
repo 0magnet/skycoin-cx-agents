@@ -66,7 +66,12 @@ func (s *server) holdRelease(r *run) {
 func (s *server) boundaryWait(ctx context.Context, r *run, boundary string) error {
 	s.mu.Lock()
 	asked := r.pauseAsked
+	stop := r.stopAsked
 	s.mu.Unlock()
+	if stop {
+		s.turnInterrupt(r, api.ReasonUser)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s was stopped", r.info.ID)
+	}
 	if !asked {
 		return nil
 	}
@@ -148,10 +153,56 @@ func (s *server) runResumeLocked(found *run) (func(), error) {
 }
 
 // checkpointResumeLocked reruns the interrupted turn of a checkpointed run
-// (T58e).
+// from its start snapshot (design 3.2). Its model requests are answered from
+// the cache while they repeat the ones made before.
 func (s *server) checkpointResumeLocked(found *run) (func(), error) {
-	return nil, api.ErrorMake(api.CodeRunStateInvalid, "run %s is checkpointed, resume of a checkpoint comes with T58e", found.info.ID)
+	n := len(found.info.Turns)
+	if n == 0 || !found.info.Turns[n-1].Interrupted {
+		found.info.State = api.RunStateIdle
+		found.info.Reason = ""
+		found.changeSignal()
+		return nil, s.runSave(found)
+	}
+	if err := s.runSlotTakeLocked(found.info.Sandbox, found.info.ID); err != nil {
+		return nil, err
+	}
+	if err := s.turnRerunLocked(found, n); err != nil {
+		return nil, err
+	}
+	return func() { go s.turnRun(found, n) }, nil
 }
 
 // stateEvent writes a state event to the run's log (T58c).
 func (s *server) stateEvent(r *run, state, detail string) {}
+
+// runPause asks a running run to hold at its next host boundary. An idle
+// run is paused at once, at the turn boundary.
+func (s *server) runPause(w http.ResponseWriter, r *http.Request) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	found, err := s.runFindLocked(r.PathValue("run"))
+	if err != nil {
+		return err
+	}
+	if found.info.Mode == api.ModeReplay {
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is a replay, it reads its tape and needs no pause", found.info.ID)
+	}
+	switch found.info.State {
+	case api.RunStateRunning:
+		found.pauseAsked = true
+		found.info.State = api.RunStatePausing
+	case api.RunStatePausing, api.RunStatePaused:
+		found.pauseAsked = found.turn != nil
+	case api.RunStateIdle:
+		found.info.State = api.RunStatePaused
+		found.info.Boundary = api.BoundaryTurn
+		found.info.Reason = api.ReasonUser
+	default:
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, nothing to pause", found.info.ID, found.info.State)
+	}
+	found.changeSignal()
+	if err := s.runSave(found); err != nil {
+		return err
+	}
+	return jsonWrite(w, http.StatusOK, runCopy(found))
+}

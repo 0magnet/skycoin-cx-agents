@@ -26,6 +26,7 @@ var commands = []command{
 	{"agent show", "NAME", api.RouteAgentShow, agentShow},
 	{"run start", "-sandbox S -agent A -message M [-mode record|live] [-backend NAME] [-model M] [-code-tools run_cx] [-executor auto|old|vm] [-cache use|refresh|off] [-max-cost-usd D] [-max-reply-tokens N] [-reasoning off|low|default] [-wall-seconds N] [-clock EPOCH,...]", api.RouteRunStart, runStart},
 	{"run send", "RUN MESSAGE", api.RouteRunSend, runSend},
+	{"run pause", "RUN", api.RouteRunPause, runPause},
 	{"run resume", "RUN [-max-cost-usd D]", api.RouteRunResume, runResume},
 	{"cache show", "", api.RouteCacheShow, cacheShow},
 	{"cache clear", "[-older DAYS] [-backend NAME]", api.RouteCacheClear, cacheClear},

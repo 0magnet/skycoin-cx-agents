@@ -26,6 +26,8 @@ type turnLive struct {
 	done chan struct{}
 	// startSnapshot is the snapshot of spiffs/ before the turn.
 	startSnapshot string
+	// clockFile says the turn has a clock values file.
+	clockFile bool
 }
 
 // processOutputMost caps what a turn's process may print on each stream.
@@ -69,47 +71,68 @@ func runLiveDir(id string) string {
 // run running. The caller has taken the sandbox slot.
 func (s *server) turnBeginLocked(r *run, message string) (int, error) {
 	n := len(r.info.Turns) + 1
+	t := api.Turn{N: n, Message: message, Start: time.Now()}
+	r.info.Turns = append(r.info.Turns, t)
+	return n, s.turnPrepareLocked(r, n, r.info.Clock)
+}
+
+// turnRerunLocked makes turn n of a checkpointed run run again from its
+// start, with the same message and arguments. With no clock of its own the
+// rerun reads the second the turn first started (question 11), so its
+// model requests match the cached ones.
+func (s *server) turnRerunLocked(r *run, n int) error {
+	t := &r.info.Turns[n-1]
+	clock := r.info.Clock
+	if len(clock) == 0 {
+		clock = []int64{t.Start.Unix()}
+	}
+	*t = api.Turn{N: n, Message: t.Message, Start: time.Now(), StartSnapshot: t.StartSnapshot}
+	return s.turnPrepareLocked(r, n, clock)
+}
+
+// turnPrepareLocked writes the run token and the clock values of turn n
+// and marks the run running. On an error it frees the sandbox slot.
+func (s *server) turnPrepareLocked(r *run, n int, clock []int64) error {
+	fail := func(err error) error {
+		s.runSlotFreeLocked(r.info.Sandbox)
+		return err
+	}
 	token, err := randomHex(32)
 	if err != nil {
-		s.runSlotFreeLocked(r.info.Sandbox)
-		return 0, err
+		return fail(err)
 	}
 	liveDir := filepath.Join(s.sandboxFolder(r.info.Sandbox), runLiveDir(r.info.ID))
 	if err := os.MkdirAll(liveDir, 0o700); err != nil {
-		s.runSlotFreeLocked(r.info.Sandbox)
-		return 0, err
+		return fail(err)
 	}
 	if err := os.WriteFile(filepath.Join(liveDir, "client.token"), []byte(token), 0o600); err != nil {
-		s.runSlotFreeLocked(r.info.Sandbox)
-		return 0, err
+		return fail(err)
 	}
-	if len(r.info.Clock) > 0 {
-		clock := strings.ReplaceAll(int64sJoin(r.info.Clock), ",", "\n") + "\n"
-		if err := os.WriteFile(filepath.Join(liveDir, fmt.Sprintf("turn-%d.clock", len(r.info.Turns)+1)), []byte(clock), 0o600); err != nil {
-			s.runSlotFreeLocked(r.info.Sandbox)
-			return 0, err
+	if len(clock) > 0 {
+		text := strings.ReplaceAll(int64sJoin(clock), ",", "\n") + "\n"
+		if err := os.WriteFile(filepath.Join(liveDir, fmt.Sprintf("turn-%d.clock", n)), []byte(text), 0o600); err != nil {
+			return fail(err)
 		}
 	}
-	now := time.Now()
-	t := api.Turn{N: n, Message: message, Start: now}
-	r.info.Turns = append(r.info.Turns, t)
 	r.info.State = api.RunStateRunning
 	r.info.Reason = ""
 	r.info.Boundary = ""
 	if r.info.Started.IsZero() {
-		r.info.Started = now
+		r.info.Started = r.info.Turns[n-1].Start
 	}
 	r.token = token
-	r.turn = &turnLive{n: n, done: make(chan struct{})}
+	r.pauseAsked = false
+	r.stopAsked = false
+	r.turn = &turnLive{n: n, done: make(chan struct{}), clockFile: len(clock) > 0}
 	r.changeSignal()
-	if err := s.turnSave(r.info.ID, t); err != nil {
-		return 0, err
+	if err := s.turnSave(r.info.ID, r.info.Turns[n-1]); err != nil {
+		return err
 	}
-	return n, s.runSave(r)
+	return s.runSave(r)
 }
 
 // turnArguments are the cx arguments of turn n of a record or live run.
-func (s *server) turnArguments(info api.Run, n int) []string {
+func (s *server) turnArguments(info api.Run, n int, clockFile bool) []string {
 	liveDir := runLiveDir(info.ID)
 	client := fmt.Sprintf("'%s' client -server http://%s -run %s -token-file %s/client.token", s.clientBinary, s.listen, info.ID, liveDir)
 	args := []string{
@@ -125,7 +148,7 @@ func (s *server) turnArguments(info api.Run, n int) []string {
 	if info.Mode == api.ModeRecord {
 		args = append(args, fmt.Sprintf("++tape=%s/turn-%d.tape", liveDir, n))
 	}
-	if len(info.Clock) > 0 {
+	if clockFile {
 		args = append(args, fmt.Sprintf("++clock=%s/turn-%d.clock", liveDir, n))
 	}
 	if len(info.CodeTools) > 0 {
@@ -149,7 +172,7 @@ func (s *server) turnRun(r *run, n int) {
 	}
 	stdout := &outputCapped{limit: processOutputMost}
 	stderr := &outputCapped{limit: processOutputMost}
-	cmd := exec.Command(s.cxPath, s.turnArguments(info, n)...)
+	cmd := exec.Command(s.cxPath, s.turnArguments(info, n, live.clockFile)...)
 	cmd.Dir = folder
 	cmd.Env = childEnvironment()
 	cmd.Stdout = stdout
@@ -255,6 +278,9 @@ func (s *server) turnEnd(r *run, n int, cmd *exec.Cmd, runErr error, stdout, std
 	case interrupt == api.ReasonUser:
 		r.info.State = api.RunStateStopped
 		r.info.Reason = api.ReasonUser
+	case r.stopAsked:
+		r.info.State = api.RunStateStopped
+		r.info.Reason = api.ReasonUser
 	case interrupt == api.ReasonWallLimit:
 		r.info.State = api.RunStateFailed
 		r.info.Reason = api.ReasonWallLimit
@@ -282,18 +308,3 @@ func isExitError(err error) bool {
 
 // turnFilesCollect keeps the other live files of a turn beside the run.
 func (s *server) turnFilesCollect(info api.Run, n int, liveDir, suffix string) {}
-
-// historyTurnStart takes the snapshot of spiffs/ before turn n (T58f).
-func (s *server) historyTurnStart(info api.Run, n int) (string, error) {
-	return "", nil
-}
-
-// historyTurnEnd takes the snapshot of spiffs/ after turn n (T58f).
-func (s *server) historyTurnEnd(info api.Run, n int, startSnapshot string) (string, error) {
-	return "", nil
-}
-
-// snapshotRestore writes a snapshot back to the sandbox's spiffs/ (T58f).
-func (s *server) snapshotRestore(sandbox, snapshot string) error {
-	return nil
-}

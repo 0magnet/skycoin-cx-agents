@@ -29,6 +29,8 @@ type run struct {
 	changed chan struct{}
 	// pauseAsked makes the next host boundary of the turn hold.
 	pauseAsked bool
+	// stopAsked ends the turn at its next host boundary.
+	stopAsked bool
 	// release is open while a request of the turn is held, closed to let
 	// it go.
 	release chan struct{}
@@ -272,6 +274,9 @@ func runCopy(r *run) api.Run {
 	info.Turns = append([]api.Turn{}, r.info.Turns...)
 	info.CodeTools = append([]string{}, r.info.CodeTools...)
 	info.Checks = append([]string{}, r.info.Checks...)
+	if r.turn != nil && r.turn.n <= len(info.Turns) {
+		info.Turns[r.turn.n-1].Totals = r.turn.totals
+	}
 	return info
 }
 
