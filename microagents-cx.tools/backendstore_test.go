@@ -9,19 +9,21 @@ import (
 	"time"
 
 	bolt "go.etcd.io/bbolt"
+
+	modelstub "github.com/skycoin/skycoin-cx-agents/modelstub-go"
 )
 
-func stubCalls(t *testing.T, body string) (string, []stubContentBlock) {
+func stubCalls(t *testing.T, body string) (string, []modelstub.ContentBlock) {
 	t.Helper()
-	status, data, err := StubReplyFor([]byte(body))
+	status, data, err := modelstub.ReplyFor([]byte(body))
 	if err != nil || status != 200 {
 		t.Fatalf("status %d, err %v", status, err)
 	}
-	var reply stubReply
+	var reply modelstub.Reply
 	if err := json.Unmarshal(data, &reply); err != nil {
 		t.Fatal(err)
 	}
-	var calls []stubContentBlock
+	var calls []modelstub.ContentBlock
 	for _, block := range reply.Content {
 		if block.Type == "tool_use" {
 			calls = append(calls, block)
@@ -58,13 +60,13 @@ func TestStubSteps(t *testing.T) {
 
 func TestStubRawReply(t *testing.T) {
 	prompt := `{"role":"user","content":"Bad [[raw 200 {\"content\":[}]] [[then]] [[raw 503 oops ]] ]]"}`
-	status, reply, err := StubReplyFor([]byte(`{"model":"m","messages":[` + prompt + `]}`))
+	status, reply, err := modelstub.ReplyFor([]byte(`{"model":"m","messages":[` + prompt + `]}`))
 	if err != nil || status != 200 || string(reply) != `{"content":[}` {
 		t.Fatalf("step 1: %d %q %v", status, reply, err)
 	}
 	after := `{"model":"m","messages":[` + prompt + `,{"role":"assistant","content":[]},` +
 		`{"role":"user","content":[{"type":"tool_result","tool_use_id":"x","content":"r"}]}]}`
-	status, reply, err = StubReplyFor([]byte(after))
+	status, reply, err = modelstub.ReplyFor([]byte(after))
 	if err != nil || status != 503 || string(reply) != "oops ]] " {
 		t.Fatalf("step 2: %d %q %v", status, reply, err)
 	}
@@ -75,11 +77,11 @@ func TestStubHeadDirective(t *testing.T) {
 		`"a [[head error]] b [[head ok Sun, 23 Nov 2026 02:09:49]]"`: "ok\nSun, 23 Nov 2026 02:09:49",
 		`"[[head error]]"`: "error\n",
 	} {
-		if got, found := stubHeadDirective([]byte(body)); !found || got != want {
+		if got, found := modelstub.HeadDirective([]byte(body)); !found || got != want {
 			t.Errorf("%s: %q %v", body, got, found)
 		}
 	}
-	if _, found := stubHeadDirective([]byte(`"[[head maybe]]"`)); found {
+	if _, found := modelstub.HeadDirective([]byte(`"[[head maybe]]"`)); found {
 		t.Error("an unknown outcome was taken")
 	}
 }

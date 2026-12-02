@@ -6,11 +6,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	modelstub "github.com/skycoin/skycoin-cx-agents/modelstub-go"
 )
 
 func TestStubUsageIsEstimated(t *testing.T) {
 	body := `{"model":"m","messages":[{"role":"user","content":"hello"}]}`
-	status, data, err := StubReplyFor([]byte(body))
+	status, data, err := modelstub.ReplyFor([]byte(body))
 	if err != nil || status != 200 {
 		t.Fatal(status, err)
 	}

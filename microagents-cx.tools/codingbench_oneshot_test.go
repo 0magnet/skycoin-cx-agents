@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	modelstub "github.com/skycoin/skycoin-cx-agents/modelstub-go"
 )
 
 // TestReportVerify checks the report lines against the files a run changed
@@ -173,7 +175,7 @@ func TestModelPricesOpenRouterParse(t *testing.T) {
 // of text blocks, as pi sends it, with a tool result of text blocks.
 func TestStubSayAndTextBlocks(t *testing.T) {
 	first := `{"model":"m","messages":[{"role":"user","content":[{"type":"text","text":"Fix. [[tool edit {\"path\":\"/spiffs/a\"}]] [[then]] [[say CHANGED: a\nRESULT: pass]]"}]}]}`
-	_, reply, err := StubReplyFor([]byte(first))
+	_, reply, err := modelstub.ReplyFor([]byte(first))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,11 +183,11 @@ func TestStubSayAndTextBlocks(t *testing.T) {
 		t.Fatalf("first reply has no edit call: %s", reply)
 	}
 	second := `{"model":"m","messages":[{"role":"user","content":[{"type":"text","text":"Fix. [[tool edit {\"path\":\"/spiffs/a\"}]] [[then]] [[say CHANGED: a\nRESULT: pass]]"}]},{"role":"assistant","content":[]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"x","content":[{"type":"text","text":"ok"}]}]}]}`
-	_, reply, err = StubReplyFor([]byte(second))
+	_, reply, err = modelstub.ReplyFor([]byte(second))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var decoded stubReply
+	var decoded modelstub.Reply
 	if err := json.Unmarshal(reply, &decoded); err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+
+	modelstub "github.com/skycoin/skycoin-cx-agents/modelstub-go"
 )
 
 // The ports send Anthropic Messages requests and read Anthropic replies.
@@ -289,25 +291,6 @@ func anthropicBlocks(content json.RawMessage) ([]anthropicBlock, error) {
 	return blocks, err
 }
 
-// toolResultText is the text of a tool_result content, a string or text
-// blocks.
-func toolResultText(content json.RawMessage) string {
-	if len(content) == 0 {
-		return ""
-	}
-	var text string
-	if json.Unmarshal(content, &text) == nil {
-		return text
-	}
-	var blocks []anthropicBlock
-	json.Unmarshal(content, &blocks)
-	var b bytes.Buffer
-	for _, block := range blocks {
-		b.WriteString(block.Text)
-	}
-	return b.String()
-}
-
 // OpenAIRequestFromAnthropic translates an Anthropic Messages request into
 // an OpenAI chat completions request. The system prompt becomes the first
 // message, a tool_use block a tool call of the assistant message and a
@@ -338,7 +321,7 @@ func OpenAIRequestFromAnthropic(body []byte) ([]byte, error) {
 				call.Function.Arguments = string(b.Input)
 				message.ToolCalls = append(message.ToolCalls, call)
 			case "tool_result":
-				result := toolResultText(b.Content)
+				result := modelstub.ToolResultText(b.Content)
 				if b.IsError {
 					result = "error: " + result
 				}
@@ -388,7 +371,7 @@ func AnthropicReplyFromOpenAI(status int, body []byte) (int, []byte, error) {
 		if status == http.StatusOK {
 			status = http.StatusBadGateway
 		}
-		reply, err := json.Marshal(stubError{Type: "error", Error: stubErrorDetail{Type: kind, Message: message}})
+		reply, err := json.Marshal(modelstub.ErrorReply{Type: "error", Error: modelstub.ErrorDetail{Type: kind, Message: message}})
 		return status, reply, err
 	}
 	choice := in.Choices[0]
@@ -475,7 +458,7 @@ func AnthropicRequestFromOpenAI(body []byte) ([]byte, error) {
 // into an OpenAI chat completions reply, for the stub in the OpenAI format.
 func OpenAIReplyFromAnthropic(status int, body []byte) (int, []byte, error) {
 	if status != http.StatusOK {
-		var e stubError
+		var e modelstub.ErrorReply
 		json.Unmarshal(body, &e)
 		reply, err := json.Marshal(map[string]any{"error": map[string]string{"message": e.Error.Message, "type": e.Error.Type}})
 		return status, reply, err
@@ -518,13 +501,13 @@ func OpenAIReplyFromAnthropic(status int, body []byte) (int, []byte, error) {
 // the stub's reply back to an OpenAI reply.
 func StubReplyInFormat(format string, body []byte) (int, []byte, error) {
 	if !providerOpenAIFormat(format) {
-		return StubReplyFor(body)
+		return modelstub.ReplyFor(body)
 	}
 	request, err := AnthropicRequestFromOpenAI(body)
 	if err != nil {
 		return 0, nil, err
 	}
-	status, reply, err := StubReplyFor(request)
+	status, reply, err := modelstub.ReplyFor(request)
 	if err != nil {
 		return 0, nil, err
 	}

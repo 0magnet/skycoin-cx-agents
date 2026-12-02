@@ -182,6 +182,33 @@ mimiclaw clock. `backendstore listdir` lists the files below a folder as
 the flat SPIFFS namespace, for the `dir-list` wrapper and the harness, and
 `backendstore import` fills a store from the model records of a tape.
 
+## Trace of a run
+
+A trace shows what one run of an agent did: its model calls, the tool
+calls in them, its file commands with the diff of each write, and its
+osproc runs. It is NDJSON, one event per line, and is made on the host,
+so no JSON passes through a CX program. `agenttrace-go` holds the format,
+the writer, the readers and the line diff.
+
+- `backendstore serve -trace FILE` and `backendstore stub -trace FILE`
+  write an `llm` event per request and a `tool` event per `tool_use`
+  block of a reply, with the result the next request carries.
+- `cx --trace=FILE` (skycoin-cx #725, not yet in the cx that go.mod
+  pins) writes the file commands and osproc runs in a text form.
+- `backendstore trace -o run.ndjson model.ndjson cx-trace.txt` joins them
+  by time into one NDJSON trace. It also reads a tape, see
+  `agenttrace.TapeEventsRead`.
+
+Every event has `seq`, `kind` (`run`, `llm`, `tool`, `file` or `proc`),
+`source` and, when the source has a clock, `start_ns` and `duration_ns`.
+`llm` adds `url`, `model`, `status`, `tokens_in`, `tokens_out`, `request`
+and `reply`. `tool` adds `tool`, `tool_id`, `input`, `result` and
+`failed`. `file` adds `op` (`read`, `write`, `append`, `open`, `close`,
+`delete`, `list`, `mkdir`, `rmdir`, `seek`, `sync`, `cwd`), `path`,
+`bytes`, `code`, `before_found` and `delta`, a unified line diff. `proc`
+adds `command`, `dir`, `run_error`, `exit_code`, `output` and `stderr`.
+`run` adds `agent`, `mode`, `task` and `output`.
+
 ## Model providers and memoizing
 
 The ports always send Anthropic Messages requests and read Anthropic

@@ -16,8 +16,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -35,6 +33,8 @@ import (
 	"time"
 
 	bolt "go.etcd.io/bbolt"
+
+	modelstub "github.com/skycoin/skycoin-cx-agents/modelstub-go"
 )
 
 var (
@@ -69,6 +69,8 @@ func backendstoreMain() {
 		err = runImport(os.Args[2:])
 	case "tool":
 		err = runTool(os.Args[2:])
+	case "trace":
+		err = runTrace(os.Args[2:])
 	default:
 		usage()
 	}
@@ -79,15 +81,8 @@ func backendstoreMain() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: backendstore serve|stub|post|head|list|stop|listdir|import|tool [flags]")
+	fmt.Fprintln(os.Stderr, "usage: backendstore serve|stub|post|head|list|stop|listdir|import|tool|trace [flags]")
 	os.Exit(2)
-}
-
-// RequestHash is the hex SHA-256 of a request's bytes, the tag of the stub's
-// replies.
-func RequestHash(body []byte) string {
-	sum := sha256.Sum256(body)
-	return hex.EncodeToString(sum[:])
 }
 
 // memoServer answers the model requests of a port. With memo it keeps each
@@ -109,6 +104,7 @@ type memoServer struct {
 	missedKeys  []string
 	stopChannel chan struct{}
 	log         *serveLog
+	trace       *serveTrace
 }
 
 // forward sends a request to the provider, with the model of -model when
@@ -164,6 +160,10 @@ func (s *memoServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	status, response, errStatus, err := s.answer(body)
 	if err != nil {
 		http.Error(w, err.Error(), errStatus)
+		return
+	}
+	if err := s.trace.exchangeWrite("http://"+r.Host+r.URL.Path, body, status, response, arrival); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if err := s.log.roundWrite("http://"+r.Host+r.URL.Path, body, status, response, arrival); err != nil {
@@ -303,6 +303,7 @@ func runServe(args []string) error {
 	apiKeyFile := flags.String("api-key-file", "", "file holding the provider's API key, read once at start instead of -api-key-env; keep it mode 0600")
 	allowOrigin := flags.String("allow-origin", "", "comma separated origins of browser pages that may use this serve, such as https://skycoin.github.io, or * for any; a request from any other origin is refused")
 	apiVersion := flags.String("api-version", "2023-06-01", "anthropic-version header sent to the anthropic provider")
+	tracePath := flags.String("trace", "", "file that receives an llm event and its tool events per request, the NDJSON trace of skycoin-cx-agents agenttrace-go")
 	tapePath := flags.String("tape", "", "file that receives a net-request and a net-reply tape record per request, for a client that writes no tape")
 	metricsPath := flags.String("metrics", "", "file that receives the round times of the requests in the codingbench metrics format")
 	flags.Parse(args)
@@ -338,6 +339,9 @@ func runServe(args []string) error {
 		stopChannel: make(chan struct{}),
 		log:         serveLogStart(*tapePath, *metricsPath),
 	}
+	if server.trace, err = serveTraceStart(*tracePath); err != nil {
+		return err
+	}
 	if *memo {
 		if *storePath == "" {
 			return errors.New("serve needs -store, or -memo=false")
@@ -369,6 +373,9 @@ func runServe(args []string) error {
 		return err
 	}
 	if err := serveUntilStop(ln, gate, server.stopChannel); err != nil {
+		return err
+	}
+	if err := server.trace.finish(); err != nil {
 		return err
 	}
 	if err := server.log.finish(); err != nil {
@@ -444,215 +451,11 @@ func runList(args []string) error {
 	})
 }
 
-// The stub is a deterministic stand in for a real model. Its reply depends
-// only on the request bytes, so a recording made against it is repeatable.
-
-type stubContentBlock struct {
-	Type  string          `json:"type"`
-	Text  string          `json:"text,omitempty"`
-	ID    string          `json:"id,omitempty"`
-	Name  string          `json:"name,omitempty"`
-	Input json.RawMessage `json:"input,omitempty"`
-}
-
-type stubReply struct {
-	ID         string             `json:"id"`
-	Type       string             `json:"type"`
-	Role       string             `json:"role"`
-	Model      string             `json:"model"`
-	Content    []stubContentBlock `json:"content"`
-	StopReason string             `json:"stop_reason"`
-	Usage      *anthropicUsage    `json:"usage,omitempty"`
-}
-
-type stubRequest struct {
-	Model    string `json:"model"`
-	Messages []struct {
-		Role    string          `json:"role"`
-		Content json.RawMessage `json:"content"`
-	} `json:"messages"`
-}
-
-// StubReplyFor builds the stub reply to an Anthropic Messages request body
-// and its HTTP status.
-func StubReplyFor(body []byte) (int, []byte, error) {
-	var req stubRequest
-	if err := json.Unmarshal(body, &req); err != nil {
-		return 0, nil, err
-	}
-	if len(req.Messages) == 0 {
-		return 0, nil, errors.New("no messages")
-	}
-	tag := RequestHash(body)[:12]
-	reply := stubReply{ID: "msg_stub_" + tag, Type: "message", Role: "assistant", Model: req.Model, StopReason: "end_turn"}
-	last := req.Messages[len(req.Messages)-1]
-
-	text, found := stubUserText(last.Content)
-	if !found {
-		results, err := toolResults(last.Content)
-		if err != nil {
-			return 0, nil, err
-		}
-		directives := stubNextStep(req.Messages, results)
-		if status, raw, found := stubRawDirective(directives); found {
-			return status, raw, nil
-		}
-		if calls := stubToolDirectives(directives, tag); len(calls) > 0 {
-			reply.StopReason = "tool_use"
-			reply.Content = append([]stubContentBlock{{Type: "text", Text: "Next step."}}, calls...)
-			return stubReplyMarshal(body, reply)
-		}
-		if say, found := stubSayDirective(directives); found {
-			reply.Content = []stubContentBlock{{Type: "text", Text: say}}
-			return stubReplyMarshal(body, reply)
-		}
-		reply.Content = []stubContentBlock{{Type: "text", Text: fmt.Sprintf(
-			"Stub %s: the tools returned %d result(s):\n%s", tag, len(results), strings.Join(results, "\n---\n"))}}
-		return stubReplyMarshal(body, reply)
-	}
-	text, _, _ = strings.Cut(text, stepSeparator)
-
-	if status, raw, found := stubRawDirective(text); found {
-		return status, raw, nil
-	}
-
-	if say, found := stubSayDirective(text); found {
-		reply.Content = []stubContentBlock{{Type: "text", Text: say}}
-		return stubReplyMarshal(body, reply)
-	}
-
-	if status, found := stubStatusDirective(text); found {
-		return marshalStub(status, stubError{Type: "error", Error: stubErrorDetail{Type: "overloaded_error", Message: fmt.Sprintf("Stub %s: status %d", tag, status)}})
-	}
-	calls := stubToolDirectives(text, tag)
-	if len(calls) > 0 {
-		reply.StopReason = "tool_use"
-		reply.Content = append([]stubContentBlock{{Type: "text", Text: "Let me check."}}, calls...)
-		return stubReplyMarshal(body, reply)
-	}
-
-	lower := strings.ToLower(text)
-	if strings.Contains(lower, "time") {
-		calls = append(calls, stubContentBlock{Type: "tool_use", ID: "toolu_" + tag + "_time", Name: "get_current_time", Input: json.RawMessage(`{}`)})
-	}
-	if i := strings.Index(text, "/spiffs/"); i >= 0 {
-		path := strings.FieldsFunc(text[i:], func(r rune) bool { return r == ' ' || r == '\n' || r == '?' || r == ',' })[0]
-		calls = append(calls, stubContentBlock{Type: "tool_use", ID: "toolu_" + tag + "_read", Name: "read_file", Input: pathInput(path)})
-	}
-	if len(calls) > 0 {
-		reply.StopReason = "tool_use"
-		reply.Content = append([]stubContentBlock{{Type: "text", Text: "Let me check."}}, calls...)
-		return stubReplyMarshal(body, reply)
-	}
-	reply.Content = []stubContentBlock{{Type: "text", Text: fmt.Sprintf(
-		"Stub %s: you said \"%s\". I see %d message(s) in this conversation.", tag, text, len(req.Messages))}}
-	return stubReplyMarshal(body, reply)
-}
-
-// stepSeparator splits the directives of a message into model steps. The
-// stub answers the message with the tools of step 1, the results of those
-// tools with the tools of step 2, and so on, then with its summary text.
-const stepSeparator = "[[then]]"
-
-func toolResults(content json.RawMessage) ([]string, error) {
-	var blocks []struct {
-		Type    string          `json:"type"`
-		Content json.RawMessage `json:"content"`
-	}
-	if err := json.Unmarshal(content, &blocks); err != nil {
-		return nil, err
-	}
-	var results []string
-	for _, b := range blocks {
-		if b.Type == "tool_result" {
-			results = append(results, toolResultText(b.Content))
-		}
-	}
-	return results, nil
-}
-
-// stubUserText is the text of a user message whose content is a string, or
-// only text blocks as pi sends it. A message with tool results has none.
-func stubUserText(content json.RawMessage) (string, bool) {
-	var text string
-	if json.Unmarshal(content, &text) == nil {
-		return text, true
-	}
-	var blocks []anthropicBlock
-	if json.Unmarshal(content, &blocks) != nil || len(blocks) == 0 {
-		return "", false
-	}
-	var parts []string
-	for _, b := range blocks {
-		if b.Type != "text" {
-			return "", false
-		}
-		parts = append(parts, b.Text)
-	}
-	return strings.Join(parts, "\n"), true
-}
-
-// stubSayDirective finds "[[say TEXT]]" in the directives of a step. The
-// stub then answers with TEXT as its final reply. TEXT runs to the last "]]".
-func stubSayDirective(text string) (string, bool) {
-	i := strings.Index(text, "[[say ")
-	if i < 0 {
-		return "", false
-	}
-	rest := text[i+len("[[say "):]
-	end := strings.LastIndex(rest, "]]")
-	if end < 0 {
-		return "", false
-	}
-	return rest[:end], true
-}
-
-// stubNextStep returns the directives of the next step of the last user
-// text message, or "" when that message has no further step. In a step,
-// "{{result N}}" is replaced by result N of the previous step, escaped for
-// use inside a JSON string, so a later step can depend on an earlier one.
-func stubNextStep(messages []struct {
-	Role    string          `json:"role"`
-	Content json.RawMessage `json:"content"`
-}, results []string) string {
-	step := 0
-	for i := len(messages) - 1; i >= 0; i-- {
-		if messages[i].Role != "user" {
-			continue
-		}
-		text, found := stubUserText(messages[i].Content)
-		if !found {
-			step++
-			continue
-		}
-		steps := strings.Split(text, stepSeparator)
-		if step >= len(steps) {
-			return ""
-		}
-		directives := steps[step]
-		for n := len(results); n >= 1; n-- {
-			escaped, _ := json.Marshal(results[n-1])
-			directives = strings.ReplaceAll(directives, fmt.Sprintf("{{result %d}}", n), string(escaped[1:len(escaped)-1]))
-		}
-		return directives
-	}
-	return ""
-}
-
-func pathInput(path string) json.RawMessage {
-	input, _ := json.Marshal(map[string]string{"path": path})
-	return input
-}
-
-func marshalStub(status int, reply any) (int, []byte, error) {
-	encoded, err := json.Marshal(reply)
-	return status, encoded, err
-}
-
 // stubServer serves the stub in the request and reply format of a provider.
 type stubServer struct {
 	format      string
 	headFile    string
+	trace       *serveTrace
 	stopChannel chan struct{}
 }
 
@@ -662,12 +465,13 @@ func (s *stubServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		close(s.stopChannel)
 		return
 	}
+	arrival := time.Now()
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if reply, found := stubHeadDirective(body); found && s.headFile != "" {
+	if reply, found := modelstub.HeadDirective(body); found && s.headFile != "" {
 		if err := os.WriteFile(s.headFile, []byte(reply), 0o644); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -676,6 +480,10 @@ func (s *stubServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	status, reply, err := StubReplyInFormat(s.format, body)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := s.trace.exchangeWrite("http://"+r.Host+r.URL.Path, body, status, reply, arrival); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -689,6 +497,7 @@ func runStub(args []string) error {
 	addressFile := flags.String("address-file", "", "file that receives the server URL once it listens")
 	format := flags.String("format", ProviderAnthropic, "request and reply format of the stub: anthropic or openai")
 	headFile := flags.String("head-file", "", "file that receives what backendstore head prints for a [[head ...]] directive")
+	tracePath := flags.String("trace", "", "file that receives an llm event and its tool events per request, as serve -trace")
 	flags.Parse(args)
 	ln, err := listenAndWrite(*address, *addressFile)
 	if err != nil {
@@ -698,7 +507,13 @@ func runStub(args []string) error {
 		return fmt.Errorf("unknown format %q", *format)
 	}
 	server := &stubServer{format: *format, headFile: *headFile, stopChannel: make(chan struct{})}
-	return serveUntilStop(ln, server, server.stopChannel)
+	if server.trace, err = serveTraceStart(*tracePath); err != nil {
+		return err
+	}
+	if err := serveUntilStop(ln, server, server.stopChannel); err != nil {
+		return err
+	}
+	return server.trace.finish()
 }
 
 // runHead sends a HEAD request and prints "ok" and the Date header on two
@@ -723,64 +538,6 @@ func runHead(args []string) error {
 	resp.Body.Close()
 	fmt.Printf("ok\n%s", resp.Header.Get("Date"))
 	return nil
-}
-
-type stubErrorDetail struct {
-	Type    string `json:"type"`
-	Message string `json:"message"`
-}
-
-type stubError struct {
-	Type  string          `json:"type"`
-	Error stubErrorDetail `json:"error"`
-}
-
-// stubStatusDirective finds "[[status N]]" in a message. The stub then
-// answers with HTTP status N and an Anthropic error body.
-func stubStatusDirective(text string) (int, bool) {
-	i := strings.Index(text, "[[status ")
-	if i < 0 {
-		return 0, false
-	}
-	rest := text[i+len("[[status "):]
-	end := strings.Index(rest, "]]")
-	if end < 0 {
-		return 0, false
-	}
-	status, err := strconv.Atoi(rest[:end])
-	if err != nil || status < 100 || status > 599 {
-		return 0, false
-	}
-	return status, true
-}
-
-// stubToolDirectives turns each "[[tool NAME JSON]]" in a message into a
-// tool_use block, so a test can make the stub call any tool of any agent.
-func stubToolDirectives(text, tag string) []stubContentBlock {
-	var calls []stubContentBlock
-	rest := text
-	for {
-		i := strings.Index(rest, "[[tool ")
-		if i < 0 {
-			return calls
-		}
-		rest = rest[i+len("[[tool "):]
-		end := strings.Index(rest, "]]")
-		if end < 0 {
-			return calls
-		}
-		directive := rest[:end]
-		rest = rest[end+2:]
-		name, input, _ := strings.Cut(directive, " ")
-		if input == "" {
-			input = "{}"
-		}
-		var compact bytes.Buffer
-		if json.Compact(&compact, []byte(input)) != nil {
-			continue
-		}
-		calls = append(calls, stubContentBlock{Type: "tool_use", ID: fmt.Sprintf("toolu_%s_%d", tag, len(calls)+1), Name: name, Input: json.RawMessage(compact.Bytes())})
-	}
 }
 
 // runListDir prints the regular files under root, recursively, as paths
@@ -883,69 +640,6 @@ func TapeUnescape(s string) string {
 	return b.String()
 }
 
-// stubRawDirective finds "[[raw N BODY]]" in the directives of a step. The
-// stub then answers with HTTP status N and BODY as it is, which need not be
-// valid JSON. BODY runs to the last "]]" of the step.
-func stubRawDirective(text string) (int, []byte, bool) {
-	i := strings.Index(text, "[[raw ")
-	if i < 0 {
-		return 0, nil, false
-	}
-	rest := text[i+len("[[raw "):]
-	end := strings.LastIndex(rest, "]]")
-	if end < 0 {
-		return 0, nil, false
-	}
-	code, body, _ := strings.Cut(rest[:end], " ")
-	status, err := strconv.Atoi(code)
-	if err != nil || status < 100 || status > 599 {
-		return 0, nil, false
-	}
-	return status, []byte(body), true
-}
-
 // headReplyFile is the file in the working folder that backendstore head
 // answers from when it exists, instead of sending the request.
 const headReplyFile = "head-reply.txt"
-
-// stubHeadDirective finds the last "[[head ok DATE]]" or "[[head error]]"
-// in a request body and returns what backendstore head prints for it. DATE
-// must hold no quote or backslash, since it is read from the JSON text.
-func stubHeadDirective(body []byte) (string, bool) {
-	text := string(body)
-	i := strings.LastIndex(text, "[[head ")
-	if i < 0 {
-		return "", false
-	}
-	rest := text[i+len("[[head "):]
-	end := strings.Index(rest, "]]")
-	if end < 0 {
-		return "", false
-	}
-	outcome, date, _ := strings.Cut(rest[:end], " ")
-	switch outcome {
-	case "ok":
-		return "ok\n" + date, true
-	case "error":
-		return "error\n", true
-	}
-	return "", false
-}
-
-// stubReplyMarshal encodes a 200 reply of the stub with a usage field. The
-// stub has no model and no tokenizer, so the counts are an estimate: input
-// tokens are ceil(request body bytes / 4) and output tokens are ceil(bytes
-// of the reply's content array as JSON / 4). Reports mark them estimated.
-func stubReplyMarshal(request []byte, reply stubReply) (int, []byte, error) {
-	content, err := json.Marshal(reply.Content)
-	if err != nil {
-		return 0, nil, err
-	}
-	reply.Usage = &anthropicUsage{InputTokens: StubTokenEstimate(len(request)), OutputTokens: StubTokenEstimate(len(content))}
-	return marshalStub(http.StatusOK, reply)
-}
-
-// StubTokenEstimate is the token estimate of the stub, ceil(bytes / 4).
-func StubTokenEstimate(bytes int) int {
-	return (bytes + 3) / 4
-}

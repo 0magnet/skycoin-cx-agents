@@ -46,6 +46,8 @@ microagents-cx.tools/    run-tests.sh, the CX test runner, backendstore and codi
 codingbench-cx/          the coding benchmark tasks
 codingbench-cx.test/     scripted stub runs, replayed by the tests
 codingbench-cx.results/  live model runs, outside the Go module download
+agenttrace-go/           the NDJSON trace of a run and its line diff (Go)
+modelstub-go/            the deterministic stub model of backendstore stub (Go)
 cxtui-cx/ cxtui-cx.*/    the terminal UI that drives an agent
 agent-server-main-go/     the agent server: HTTP API, runs, keys, sandboxes
 agent-server-cli-main-go/ its CLI, every operation one API call

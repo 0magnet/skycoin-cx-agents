@@ -1,0 +1,10 @@
+# cx host trace 1
+file	1	1796222815645672763	62276	FileOpen	0	0	2	0	notes.md
+file	2	1796222815645762730	16046	FileWrite	0	0	0	14	notes.md
+file	3	1796222815645783697	65706	FileClose	0	0	0	0	notes.md	true	one\n2\nthree\nfour\n	one\ntwo\nthree\n
+file	4	1796222815645907114	16661	FileRead	0	-	0	14	notes.md
+file	5	1796222815645946649	29510	FileOpen	0	0	2	0	notes.md
+file	6	1796222815645984878	8837	FileWrite	0	0	0	17	notes.md
+file	7	1796222815645997912	24376	FileClose	0	0	0	0	notes.md	true	one\ntwo\nthree\n	one\n2\nthree\nfour\n
+file	8	1796222815646060132	52851	DirectoryEntriesRead	0	-	0	0	.
+proc	9	1796222815646121674	3150065	0	3	sh -c 'echo hi; exit 3'	.	hi\n	
