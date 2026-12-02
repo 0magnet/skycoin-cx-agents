@@ -60,6 +60,7 @@ const (
 	TapeKindNetRequest
 	TapeKindNetReply
 	TapeKindToolRun
+	TapeKindNetImage
 	TapeKindUnknown
 )
 

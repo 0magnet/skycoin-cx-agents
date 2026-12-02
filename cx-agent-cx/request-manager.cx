@@ -90,6 +90,27 @@ func (requests *RequestManager) UserTextWire(text str) (wire str) {
 	wire = textJoin([]str{"{\"role\":\"user\",\"content\":", requests.JsonQuote(text), "}"})
 }
 
+// UserMessageWire is a user message of text with the images of ++image
+// before it, as references: the client that posts the request reads each
+// file and puts its bytes in. With no images it is UserTextWire.
+func (requests *RequestManager) UserMessageWire(text str, images str) (wire str) {
+	if string.ByteLength(images) == 0 {
+		wire = requests.UserTextWire(text)
+		return
+	}
+	wire = "{\"role\":\"user\",\"content\":["
+	var rest str = string.Concatenation(images, ",")
+	var comma i32 = string.ByteIndexOfFirstSubstring(rest, ",")
+	for comma >= 0 {
+		if comma > 0 {
+			wire = textJoin([]str{wire, "{\"type\":\"image\",\"source\":{\"type\":\"spiffs\",\"path\":", requests.JsonQuote(string.SubstringByByteRange(rest, 0, comma)), "}},"})
+		}
+		rest = string.SubstringByByteRange(rest, comma + 1, string.ByteLength(rest))
+		comma = string.ByteIndexOfFirstSubstring(rest, ",")
+	}
+	wire = textJoin([]str{wire, "{\"type\":\"text\",\"text\":", requests.JsonQuote(text), "}]}"})
+}
+
 // AssistantWire is the assistant message of the last reply: its content
 // blocks as the model sent them.
 func (requests *RequestManager) AssistantWire() (wire str) {
@@ -139,6 +160,7 @@ func (requests *RequestManager) NetPost(tape *TapeManager, settings *AgentSettin
 	status = 0
 	reply = ""
 	if mode == AgentModeReplay {
+		tape.SkipKind(TapeKindNetImage)
 		var unmatched str = tape.Take(TapeKindNetRequest, string.Concatenation(requests.netRequestPrefixTape, bodyTape))
 		if string.ByteLength(unmatched) > 0 {
 			agentFatalStop(textJoin([]str{"net-request body of ", i32.str(string.ByteLength(bodyTape)), " escaped bytes is shorter than the recorded one"}))
@@ -156,13 +178,50 @@ func (requests *RequestManager) NetPost(tape *TapeManager, settings *AgentSettin
 		runError, exitCode, output := osproc.Run(textJoin([]str{settings.clientCommand, " post -url ", settings.modelUrl, " -body net-request.json"}), 0, 300000, ".")
 		var newline i32 = string.ByteIndexOfFirstSubstring(output, "\n")
 		if runError == 0 && exitCode == 0 && newline >= 0 {
-			status = string.ParseDecimalI32(string.SubstringByByteRange(output, 0, newline))
+			var statusLine str = string.SubstringByByteRange(output, 0, newline)
+			var tab i32 = string.ByteIndexOfFirstSubstring(statusLine, "\t")
+			if tab >= 0 {
+				requests.ImageRecordsAppend(tape, mode, string.SubstringByByteRange(statusLine, tab + 1, string.ByteLength(statusLine)))
+				statusLine = string.SubstringByByteRange(statusLine, 0, tab)
+			}
+			status = string.ParseDecimalI32(statusLine)
 			reply = string.SubstringByByteRange(output, newline + 1, string.ByteLength(output))
 		}
 	}
 	if mode == AgentModeRecord {
 		tape.Append(TapeKindNetRequest, requests.netRequestPrefixTape, bodyTape)
 		tape.Append(TapeKindNetReply, tape.Prefix(TapeKindNetReply), textJoin([]str{i32.str(status), "\t", tapeTextEscape(reply)}))
+	}
+}
+
+// ImageRecordsAppend keeps a net-image record per image the client
+// attached, from the groups after the status: "net-image", path, SHA-256,
+// size and media type, tab separated. Only a recording keeps them.
+func (requests *RequestManager) ImageRecordsAppend(tape *TapeManager, mode i32, groups str) {
+	if mode != AgentModeRecord {
+		return
+	}
+	var prefix str = tape.Prefix(TapeKindNetImage)
+	var rest str = string.Concatenation(groups, "\t")
+	var fields str = ""
+	var fieldCount i32 = 0
+	var tab i32 = string.ByteIndexOfFirstSubstring(rest, "\t")
+	for tab >= 0 {
+		var field str = string.SubstringByByteRange(rest, 0, tab)
+		rest = string.SubstringByByteRange(rest, tab + 1, string.ByteLength(rest))
+		if fieldCount > 0 {
+			if fieldCount > 1 {
+				fields = string.Concatenation(fields, "\t")
+			}
+			fields = string.Concatenation(fields, field)
+		}
+		fieldCount++
+		if fieldCount == 5 {
+			tape.Append(TapeKindNetImage, prefix, fields)
+			fields = ""
+			fieldCount = 0
+		}
+		tab = string.ByteIndexOfFirstSubstring(rest, "\t")
 	}
 }
 

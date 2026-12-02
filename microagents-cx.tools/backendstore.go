@@ -72,6 +72,8 @@ func backendstoreMain() {
 		err = runTool(os.Args[2:])
 	case "trace":
 		err = runTrace(os.Args[2:])
+	case "image-check":
+		err = runImageCheck(os.Args[2:])
 	default:
 		usage()
 	}
@@ -82,7 +84,7 @@ func backendstoreMain() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: backendstore serve|stub|post|head|list|stop|listdir|import|tool|trace [flags]")
+	fmt.Fprintln(os.Stderr, "usage: backendstore serve|stub|post|head|list|stop|listdir|import|tool|trace|image-check [flags]")
 	os.Exit(2)
 }
 
@@ -392,10 +394,21 @@ func runPost(args []string) error {
 	flags := flag.NewFlagSet("post", flag.ExitOnError)
 	url := flags.String("url", "", "URL to post to")
 	bodyPath := flags.String("body", "", "file holding the request body")
+	root := flags.String("root", ".", "folder holding the spiffs/ folder the image references of the request name")
 	flags.Parse(args)
 	body, err := os.ReadFile(*bodyPath)
 	if err != nil {
 		return err
+	}
+	var images []modelbackend.Image
+	if modelbackend.ImageReferenceHas(body) {
+		resolved, found, err := modelbackend.ImageReferencesResolve(body, *root)
+		if err != nil {
+			fmt.Printf("%d\n", http.StatusBadRequest)
+			os.Stdout.Write(modelbackend.ImageErrorReply(err))
+			return nil
+		}
+		body, images = resolved, found
 	}
 	resp, err := http.Post(*url, "application/json", bytes.NewReader(body))
 	if err != nil {
@@ -406,9 +419,23 @@ func runPost(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%d\n", resp.StatusCode)
+	fmt.Println(modelbackend.ImageStatusLine(resp.StatusCode, images))
 	os.Stdout.Write(response)
 	return nil
+}
+
+// runImageCheck checks the net-image records of a tape against the images
+// below -root before a replay, which never reads them itself.
+func runImageCheck(args []string) error {
+	flags := flag.NewFlagSet("image-check", flag.ExitOnError)
+	tapePath := flags.String("tape", "tape.txt", "the tape to check")
+	root := flags.String("root", ".", "folder holding spiffs/")
+	flags.Parse(args)
+	tape, err := os.ReadFile(*tapePath)
+	if err != nil {
+		return err
+	}
+	return modelbackend.ImageTapeCheck(tape, *root)
 }
 
 func runStop(args []string) error {

@@ -22,4 +22,5 @@ type WrapperState struct {
 	oneShotFailed bool
 	transcriptPath str
 	transcriptText str
+	images str
 }

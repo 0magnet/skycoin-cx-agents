@@ -63,7 +63,7 @@ func agentInputPoll(state *AgentState) {
 	state.turnFailed = false
 	var content str = state.inbound.current.content
 	var index i32 = state.messages.RecordAppend(MessageRoleUser, MessageKindText, content, 0, 0)
-	state.requests.FragmentSet(index, state.requests.UserTextWire(content), state.settings.mode)
+	state.requests.FragmentSet(index, state.requests.UserMessageWire(content, state.settings.images), state.settings.mode)
 	state.phase = AgentPhaseModelRequest
 }
 

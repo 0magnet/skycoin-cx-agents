@@ -18,6 +18,7 @@ import "sys/os"
 //	++transcript=FILE   every reply of a one-shot run
 //	++metrics=FILE      the time of each model round
 //	++apply=1           a replay also writes the recorded files
+//	++image=PATH,...    images below /spiffs/ attached to each user message
 func settingsRead(settings *AgentSettings) { global os.Args
 	var mode str = ""
 	var codeTools str = ""
@@ -60,6 +61,8 @@ func settingsRead(settings *AgentSettings) { global os.Args
 				settings.metricsPath = value
 			} else if string.EqualityByByteValue(name, "apply") {
 				settings.applyWrites = string.EqualityByByteValue(value, "1")
+			} else if string.EqualityByByteValue(name, "image") {
+				settings.images = value
 			}
 		}
 	}

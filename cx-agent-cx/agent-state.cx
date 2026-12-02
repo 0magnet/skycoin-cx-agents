@@ -23,6 +23,7 @@ type AgentSettings struct {
 	applyWrites bool
 	codeToolRunCx bool
 	codeToolCheck bool
+	images str
 }
 
 const TapeRecordCapacity = 4096
@@ -40,7 +41,7 @@ type TapeManager struct {
 	records [4096]TapeRecord
 	recordCount i32
 	position i32
-	kindNames [11]str
+	kindNames [12]str
 }
 
 const ClockValueCapacity = 256

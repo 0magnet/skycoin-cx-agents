@@ -3,7 +3,9 @@ package main
 import (
 	"errors"
 	"flag"
+	"io"
 	"os"
+	"strings"
 	"time"
 
 	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
@@ -47,7 +49,8 @@ func (t *serveTrace) finish() error {
 }
 
 // runTrace joins the traces of one run, the NDJSON of serve -trace and the
-// text trace of cx --trace, into one NDJSON trace ordered by time.
+// text trace of cx --trace, into one NDJSON trace ordered by time. A file
+// named *.tape.txt or *.tape is read as the tape of a run.
 func runTrace(args []string) error {
 	flags := flag.NewFlagSet("trace", flag.ExitOnError)
 	output := flags.String("o", "", "file that receives the joined trace, standard output when empty")
@@ -61,7 +64,11 @@ func runTrace(args []string) error {
 		if err != nil {
 			return err
 		}
-		events, err := agenttrace.EventsRead(file)
+		read := agenttrace.EventsRead
+		if strings.HasSuffix(path, ".tape.txt") || strings.HasSuffix(path, ".tape") {
+			read = func(r io.Reader) ([]agenttrace.Event, error) { return agenttrace.TapeEventsRead(r, "") }
+		}
+		events, err := read(file)
 		file.Close()
 		if err != nil {
 			return errors.Join(errors.New(path), err)

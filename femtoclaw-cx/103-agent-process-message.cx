@@ -3,13 +3,29 @@ package main
 import "sys/string"
 
 // One pass of the while loop of agent_loop_task of agent/agent_loop.c.
-func agentProcessMessage(message InboundMessage, toolsJsonText str) { global FemtoAgentMaxHistory, FemtoAgentMaxToolIterations, FemtoChannelSystem
+func agentProcessMessage(message InboundMessage, toolsJsonText str) { global gWrapperState, FemtoAgentMaxHistory, FemtoAgentMaxToolIterations, FemtoChannelSystem
 	var systemPrompt str = contextBuildSystemPrompt()
 	systemPrompt = agentTurnContext(systemPrompt, message)
 	var messages []str = sessionHistoryMessages(message.chatId, FemtoAgentMaxHistory)
+	// ++image attaches images to the message as references; the client
+	// that posts the request puts the bytes in.
+	var content str = jsonEscapeString(message.content)
+	if string.ByteLength(gWrapperState.images) > 0 {
+		content = "["
+		var rest str = string.Concatenation(gWrapperState.images, ",")
+		var comma i32 = string.ByteIndexOfFirstSubstring(rest, ",")
+		for comma >= 0 {
+			if comma > 0 {
+				content = joinStrings([]str{content, "{\"type\":\"image\",\"source\":{\"type\":\"spiffs\",\"path\":", jsonEscapeString(string.SubstringByByteRange(rest, 0, comma)), "}},"})
+			}
+			rest = string.SubstringByByteRange(rest, comma + 1, string.ByteLength(rest))
+			comma = string.ByteIndexOfFirstSubstring(rest, ",")
+		}
+		content = joinStrings([]str{content, "{\"type\":\"text\",\"text\":", jsonEscapeString(message.content), "}]"})
+	}
 	// JSON outside the LLM path: the conversation is kept as JSON text between rounds; keep typed message records
 	// and print JSON only in llmRequestBody
-	messages = append(messages, joinStrings([]str{"{\"role\":\"user\",\"content\":", jsonEscapeString(message.content), "}"}))
+	messages = append(messages, joinStrings([]str{"{\"role\":\"user\",\"content\":", content, "}"}))
 
 	var finalText str = ""
 	var iteration i32 = 0

@@ -19,6 +19,7 @@ func (tape *TapeManager) KindNamesSet() {
 	tape.kindNames[TapeKindNetRequest] = "net-request"
 	tape.kindNames[TapeKindNetReply] = "net-reply"
 	tape.kindNames[TapeKindToolRun] = "tool-run"
+	tape.kindNames[TapeKindNetImage] = "net-image"
 	tape.kindNames[TapeKindUnknown] = "unknown"
 }
 
@@ -126,6 +127,15 @@ func (tape *TapeManager) Write(path str) (written bool) {
 	}
 	var closed bool = os.Close(handle)
 	written = written && closed
+}
+
+// SkipKind passes over the records of kind at the replay position. The
+// net-image records are skipped so: the client wrote them, and the host
+// checks them against the images before a replay starts.
+func (tape *TapeManager) SkipKind(kind i32) {
+	for tape.PeekKind() == kind {
+		tape.position = tape.position + 1
+	}
 }
 
 // FinishCheck stops a replay that did not read every record.

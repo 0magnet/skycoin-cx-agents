@@ -6,9 +6,29 @@ import "sys/string"
 // cJSON_PrintUnformatted prints it. The user message is already in the
 // history. The user tools of the host mock follow the built-in tools. A tool_use input that cJSON_Parse
 // rejects, because history_add cut it, is sent as {}.
-func jsonBuildRequest(systemPrompt str, history []ConversationMessage, tools []ToolDefinition) (request str) { global ZclawModel, ZclawMaxTokens, gAgentState
+// ++image attaches its images, as references, to the last user message
+// that is not a tool result: the message of the turn.
+func jsonBuildRequest(systemPrompt str, history []ConversationMessage, tools []ToolDefinition) (request str) { global ZclawModel, ZclawMaxTokens, gAgentState, gWrapperState
 	request = joinStrings([]str{"{\"model\":", jsonEscapeString(ZclawModel), ",\"max_tokens\":", i32.str(ZclawMaxTokens), ",\"system\":", jsonEscapeString(systemPrompt), ",\"messages\":["})
 	var written i32 = 0
+	var imageIndex i32 = -1
+	var imageBlocks str = ""
+	if string.ByteLength(gWrapperState.images) > 0 {
+		for i := 0; i < len(history); i++ {
+			if !history[i].toolUse && !history[i].toolResult && string.EqualityByByteValue(history[i].role, "user") {
+				imageIndex = i
+			}
+		}
+		var rest str = string.Concatenation(gWrapperState.images, ",")
+		var comma i32 = string.ByteIndexOfFirstSubstring(rest, ",")
+		for comma >= 0 {
+			if comma > 0 {
+				imageBlocks = joinStrings([]str{imageBlocks, "{\"type\":\"image\",\"source\":{\"type\":\"spiffs\",\"path\":", jsonEscapeString(string.SubstringByByteRange(rest, 0, comma)), "}},"})
+			}
+			rest = string.SubstringByByteRange(rest, comma + 1, string.ByteLength(rest))
+			comma = string.ByteIndexOfFirstSubstring(rest, ",")
+		}
+	}
 	for i := 0; i < len(history); i++ {
 		var message ConversationMessage = history[i]
 		var text str = ""
@@ -26,6 +46,8 @@ func jsonBuildRequest(systemPrompt str, history []ConversationMessage, tools []T
 			if historyHasPriorToolUse(history, i, message.toolId) {
 				text = joinStrings([]str{"{\"role\":", jsonEscapeString(message.role), ",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":", jsonEscapeString(message.toolId), ",\"content\":", jsonEscapeString(message.content), "}]}"})
 			}
+		} else if i == imageIndex {
+			text = joinStrings([]str{"{\"role\":", jsonEscapeString(message.role), ",\"content\":[", imageBlocks, "{\"type\":\"text\",\"text\":", jsonEscapeString(message.content), "}]}"})
 		} else {
 			text = joinStrings([]str{"{\"role\":", jsonEscapeString(message.role), ",\"content\":", jsonEscapeString(message.content), "}"})
 		}

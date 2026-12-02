@@ -30,4 +30,5 @@ type WrapperState struct {
 	transcriptText str
 	codeTools str
 	toolCommand str
+	images str
 }

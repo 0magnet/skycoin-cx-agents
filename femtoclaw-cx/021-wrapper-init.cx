@@ -25,6 +25,7 @@ func wrapperInit() { global gWrapperState, WrapperModeReplay, WrapperModeRecord,
 	gWrapperState.metricsText = ""
 	gWrapperState.byteStrings = byteTable()
 	gWrapperState.oneShotTask = wrapperArgument("p", "")
+	gWrapperState.images = wrapperArgument("image", "")
 	gWrapperState.oneShot = string.ByteLength(gWrapperState.oneShotTask) > 0
 	gWrapperState.oneShotReport = ""
 	gWrapperState.oneShotFailed = false
