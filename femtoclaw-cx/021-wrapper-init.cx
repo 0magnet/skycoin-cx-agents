@@ -5,7 +5,7 @@ import "sys/os"
 import "sys/time"
 
 // wrapperInit chooses the wrapper implementation from the command line:
-// ++mode=live|record|replay, ++tape=FILE, ++inbound=FILE, ++client=COMMAND
+// ++mode=live|record|replay|resume, ++tape=FILE, ++inbound=FILE, ++client=COMMAND
 // and ++backend=URL. In record and live mode ++clock=FILE gives the clock
 // values, one per line, read in turn and the last one again when used up,
 // so a test can set the clock. ++apply=1 makes a replay also apply the recorded file
@@ -15,6 +15,9 @@ import "sys/time"
 // defaults to live, and only the final reply is printed (see wrapperFinish).
 // ++code-tools=run_cx,check adds the code tools, and live and record mode
 // run them with ++tool-command plus -name NAME -input FILE.
+// ++mode=resume replays ++tape while it has records, applying its file
+// writes, then goes on in record mode after them. ++tape-sync=1 writes
+// each record to ++tape as it is made.
 func wrapperInit() { global gWrapperState, WrapperModeReplay, WrapperModeRecord, WrapperModeLive, FemtoChannelTelegram
 	gWrapperState.metricsStartNano = time.UnixNano()
 	gWrapperState.metricsLastNano = gWrapperState.metricsStartNano
@@ -39,6 +42,27 @@ func wrapperInit() { global gWrapperState, WrapperModeReplay, WrapperModeRecord,
 	gWrapperState.backendUrl = wrapperArgument("backend", "http://127.0.0.1:18080")
 	gWrapperState.recordedTape = ""
 	gWrapperState.applyWrites = string.EqualityByByteValue(wrapperArgument("apply", "0"), "1")
+	gWrapperState.tapeSync = string.EqualityByByteValue(wrapperArgument("tape-sync", "0"), "1")
+	gWrapperState.resuming = string.EqualityByByteValue(mode, "resume")
+	if gWrapperState.resuming {
+		tapeText, tapeFound := os.ReadAllText(gWrapperState.tapePath)
+		if !tapeFound {
+			tapeText = ""
+		}
+		gWrapperState.tapeLines = splitLines(tapeText)
+		gWrapperState.recordedTape = tapeText
+		gWrapperState.applyWrites = true
+		mode = "record"
+	}
+	if gWrapperState.tapeSync && string.EqualityByByteValue(mode, "record") {
+		gWrapperState.tapeHandle = os.Create(gWrapperState.tapePath)
+		if gWrapperState.tapeHandle < 0 {
+			fatalStop(joinStrings([]str{"cannot write tape ", gWrapperState.tapePath}))
+		}
+		if string.ByteLength(gWrapperState.recordedTape) > 0 && !os.WriteUI8Slice(gWrapperState.tapeHandle, stringToBytes(gWrapperState.recordedTape)) {
+			fatalStop(joinStrings([]str{"cannot write tape ", gWrapperState.tapePath}))
+		}
+	}
 	if string.EqualityByByteValue(mode, "replay") {
 		gWrapperState.mode = WrapperModeReplay
 		tapeText, tapeFound := os.ReadAllText(gWrapperState.tapePath)

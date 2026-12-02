@@ -6,7 +6,7 @@ import "sys/time"
 // clockNow is the clock wrapper, the port of time(NULL). The ++clock values stand in for
 // the clock when given.
 func clockNow() (epoch i64) { global gWrapperState, WrapperModeReplay, WrapperModeRecord
-	if gWrapperState.mode == WrapperModeReplay {
+	if gWrapperState.mode == WrapperModeReplay || (gWrapperState.resuming && gWrapperState.tapePosition < len(gWrapperState.tapeLines)) {
 		var fields []str = tapeNext("clock", 2)
 		epoch = string.ParseDecimalI64(fields[1])
 		return

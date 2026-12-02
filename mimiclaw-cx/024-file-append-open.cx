@@ -8,7 +8,7 @@ import "sys/os"
 // the record nextKind only when the open worked, so a replay reads the
 // outcome from the kind of the next record.
 func fileAppendOpen(path str, nextKind str) (opened bool) { global gWrapperState, WrapperModeReplay
-	if gWrapperState.mode == WrapperModeReplay {
+	if gWrapperState.mode == WrapperModeReplay || (gWrapperState.resuming && gWrapperState.tapePosition < len(gWrapperState.tapeLines)) {
 		opened = string.EqualityByByteValue(tapePeekKind(), nextKind)
 		return
 	}

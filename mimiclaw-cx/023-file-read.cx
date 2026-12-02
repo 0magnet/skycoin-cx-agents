@@ -7,7 +7,7 @@ import "sys/os"
 func fileRead(path str) (content str, found bool) { global gWrapperState, WrapperModeReplay, WrapperModeRecord
 	content = ""
 	found = false
-	if gWrapperState.mode == WrapperModeReplay {
+	if gWrapperState.mode == WrapperModeReplay || (gWrapperState.resuming && gWrapperState.tapePosition < len(gWrapperState.tapeLines)) {
 		var fields []str = tapeNext("file-read", 4)
 		if !string.EqualityByByteValue(fields[1], path) {
 			fatalStop(joinStrings([]str{"file-read of '", path, "', the tape has '", fields[1], "'"}))

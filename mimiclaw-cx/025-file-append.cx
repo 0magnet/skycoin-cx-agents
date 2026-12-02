@@ -8,7 +8,7 @@ import "sys/os"
 // ++apply=1.
 func fileAppend(path str, content str) (appended bool) { global gWrapperState, WrapperModeReplay, WrapperModeRecord
 	appended = true
-	if gWrapperState.mode == WrapperModeReplay {
+	if gWrapperState.mode == WrapperModeReplay || (gWrapperState.resuming && gWrapperState.tapePosition < len(gWrapperState.tapeLines)) {
 		var fields []str = tapeNext("file-append", 3)
 		if !string.EqualityByByteValue(fields[1], path) {
 			fatalStop(joinStrings([]str{"file-append to '", path, "', the tape has '", fields[1], "'"}))

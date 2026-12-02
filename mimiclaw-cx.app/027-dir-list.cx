@@ -10,7 +10,7 @@ import "sys/os"
 // the paths the way listdir does.
 func dirList() (names []str, found bool) { global gWrapperState, WrapperModeReplay, WrapperModeRecord
 	var listing str = ""
-	if gWrapperState.mode == WrapperModeReplay {
+	if gWrapperState.mode == WrapperModeReplay || (gWrapperState.resuming && gWrapperState.tapePosition < len(gWrapperState.tapeLines)) {
 		var fields []str = tapeNext("dir-list", 4)
 		found = string.EqualityByByteValue(fields[2], "ok")
 		listing = fields[3]

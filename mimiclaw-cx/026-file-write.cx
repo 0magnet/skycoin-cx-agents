@@ -6,7 +6,7 @@ import "sys/string"
 // of fopen with "w" and fwrite. A replay checks the write against the tape
 // and returns the recorded result; with ++apply=1 it also writes the file.
 func fileWrite(path str, content str) (written bool) { global gWrapperState, WrapperModeReplay, WrapperModeRecord
-	if gWrapperState.mode == WrapperModeReplay {
+	if gWrapperState.mode == WrapperModeReplay || (gWrapperState.resuming && gWrapperState.tapePosition < len(gWrapperState.tapeLines)) {
 		var fields []str = tapeNext("file-write", 4)
 		if !string.EqualityByByteValue(fields[1], path) {
 			fatalStop(joinStrings([]str{"file-write to '", path, "', the tape has '", fields[1], "'"}))

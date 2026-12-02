@@ -7,6 +7,9 @@ type WrapperState struct {
 	tapeLines []str
 	tapePosition i32
 	recordedTape str
+	tapeSync bool
+	tapeHandle i32
+	resuming bool
 	inboundLines []str
 	inboundPosition i32
 	clientCommand str

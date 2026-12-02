@@ -10,7 +10,11 @@ import "sys/time"
 // reply and exits with 1 when the agent ended its turn with an error.
 func wrapperFinish() { global gWrapperState, WrapperModeRecord, WrapperModeReplay
 	if gWrapperState.mode == WrapperModeRecord {
-		if !liveFileWrite(gWrapperState.tapePath, gWrapperState.recordedTape) {
+		if gWrapperState.tapeSync {
+			if !os.Close(gWrapperState.tapeHandle) {
+				fatalStop(joinStrings([]str{"cannot write tape ", gWrapperState.tapePath}))
+			}
+		} else if !liveFileWrite(gWrapperState.tapePath, gWrapperState.recordedTape) {
 			fatalStop(joinStrings([]str{"cannot write tape ", gWrapperState.tapePath}))
 		}
 	}

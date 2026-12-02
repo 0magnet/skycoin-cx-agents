@@ -6,7 +6,7 @@ import "sys/string"
 // header the agent reads. The tape record holds the URL, "ok" or "error",
 // and the Date value.
 func netHead(url str) (succeeded bool, date str) { global gWrapperState, WrapperModeReplay, WrapperModeRecord
-	if gWrapperState.mode == WrapperModeReplay {
+	if gWrapperState.mode == WrapperModeReplay || (gWrapperState.resuming && gWrapperState.tapePosition < len(gWrapperState.tapeLines)) {
 		var fields []str = tapeNext("net-head", 4)
 		if !string.EqualityByByteValue(fields[1], url) {
 			fatalStop(joinStrings([]str{"net-head to '", url, "', the tape has '", fields[1], "'"}))

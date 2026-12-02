@@ -7,7 +7,7 @@ import "sys/string"
 // per line as channel, chat id and content separated by tabs.
 func inboundNext() (message InboundMessage, found bool) { global gWrapperState, WrapperModeReplay, WrapperModeRecord
 	found = false
-	if gWrapperState.mode == WrapperModeReplay {
+	if gWrapperState.mode == WrapperModeReplay || (gWrapperState.resuming && gWrapperState.tapePosition < len(gWrapperState.tapeLines)) {
 		var kind str = tapePeekKind()
 		if string.EqualityByByteValue(kind, "inbound-end") {
 			var end []str = tapeNext("inbound-end", 1)
@@ -18,6 +18,7 @@ func inboundNext() (message InboundMessage, found bool) { global gWrapperState, 
 			fatalStop("the tape's inbound message differs from ++p")
 		}
 		message = InboundMessage{channel: fields[1], chatId: fields[2], content: fields[3]}
+		gWrapperState.inboundPosition = gWrapperState.inboundPosition + 1
 		found = true
 		return
 	}
