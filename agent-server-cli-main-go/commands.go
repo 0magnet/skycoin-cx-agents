@@ -30,6 +30,8 @@ var commands = []command{
 	{"run resume", "RUN [-max-cost-usd D]", api.RouteRunResume, runResume},
 	{"log", "RUN [-kind llm,tool,file,proc,state] [-turn N] [-after SEQ] [-follow]", api.RouteRunEvents, logShow},
 	{"ops", "RUN [SEQ] [-kind K] [-turn N]", api.RouteRunOperations, operationsShow},
+	{"diff", "RUN [-op SEQ] [-turn N] [-path P]", api.RouteRunDiff, diffShow},
+	{"revert", "RUN -before run|turn:N|op:SEQ|snapshot:ID [-path P]... [-dry-run] [-force]", api.RouteRunRevert, revert},
 	{"cache show", "", api.RouteCacheShow, cacheShow},
 	{"cache clear", "[-older DAYS] [-backend NAME]", api.RouteCacheClear, cacheClear},
 	{"run stop", "RUN [-force]", api.RouteRunStop, runStop},

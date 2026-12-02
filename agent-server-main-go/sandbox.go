@@ -227,7 +227,7 @@ func (s *server) sandboxCreate(w http.ResponseWriter, r *http.Request) error {
 			os.RemoveAll(dir)
 		}
 	}()
-	for _, sub := range []string{"folder/spiffs", "snapshots"} {
+	for _, sub := range []string{"folder/spiffs"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o700); err != nil {
 			return err
 		}
@@ -503,17 +503,6 @@ func (s *server) fileDelete(w http.ResponseWriter, r *http.Request) error {
 	return jsonWrite(w, http.StatusOK, api.Deleted{Deleted: true})
 }
 
-// sandboxUserChange makes a change to an idle sandbox. The history of
-// T58f records it as a user change.
-func (s *server) sandboxUserChange(name string, change func() error) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if run := s.sandboxRuns[name]; run != "" {
-		return api.ErrorMake(api.CodeSandboxBusy, "sandbox %q has the active run %s", name, run)
-	}
-	return change()
-}
-
 // sandboxRunIDs lists the runs made in a sandbox, oldest first.
 func (s *server) sandboxRunIDs(name string) []string {
 	runs := []string{}
@@ -532,14 +521,4 @@ func (s *server) sandboxRunIDs(name string) []string {
 
 func (s *server) runDir(run string) string {
 	return filepath.Join(s.dataDir, "runs", run)
-}
-
-// historyBytesUsed is the size of the sandbox history kept (T58f).
-func (s *server) historyBytesUsed(name string) int64 {
-	return 0
-}
-
-// sandboxFillFromRun copies a run's snapshot into a new sandbox (T58f).
-func (s *server) sandboxFillFromRun(name, run string, turn int) error {
-	return api.ErrorMake(api.CodeHistoryOff, "sandbox create from a run needs the file history (T58f)")
 }

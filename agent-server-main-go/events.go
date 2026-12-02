@@ -227,10 +227,6 @@ func (s *server) fileEventsWrite(r *run, events []agenttrace.Event, keep bool) {
 	}
 }
 
-// fileOpsRecord adds the file events of a turn to the run's file ops for
-// revert before an op (T58f).
-func (s *server) fileOpsRecord(r *run, events []agenttrace.Event) {}
-
 // eventsRead reads the log of a run, filtered.
 func (s *server) eventsRead(id string, filter eventsFilter) ([]agenttrace.Event, error) {
 	file, err := os.Open(filepath.Join(s.runDir(id), "events.ndjson"))

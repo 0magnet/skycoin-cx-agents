@@ -144,6 +144,9 @@ type Run struct {
 	ReplayOf       string    `json:"replay_of,omitempty"`
 	Replay         *Replay   `json:"replay,omitempty"`
 	Checks         []string  `json:"checks"`
+	// HistoryPruned is operations or snapshots when the cap of the sandbox
+	// history removed that much of the run's file versions.
+	HistoryPruned string `json:"history_pruned,omitempty"`
 }
 
 // RunSummary is one row of run list.
@@ -426,4 +429,69 @@ func (c *Client) RunOperations(run string, filter EventsFilter) ([]Operation, er
 func (c *Client) RunOperationShow(run string, seq int) (json.RawMessage, error) {
 	var out json.RawMessage
 	return out, c.call(RouteRunOperationShow, []string{run, strconv.Itoa(seq)}, nil, nil, &out)
+}
+
+// RevertRequest is the request of revert: before is run, turn:N or op:SEQ.
+type RevertRequest struct {
+	Before string   `json:"before"`
+	Paths  []string `json:"paths,omitempty"`
+	DryRun bool     `json:"dry_run,omitempty"`
+	Force  bool     `json:"force,omitempty"`
+}
+
+// RevertChange is one file a revert writes or deletes, with its hash
+// before and after ("absent" for no file).
+type RevertChange struct {
+	Path   string `json:"path"`
+	Action string `json:"action"`
+	Before string `json:"before"`
+	After  string `json:"after"`
+}
+
+// RevertResult is the answer of revert. HistoryEntry is the snapshot of
+// the folder before the revert, so a revert is undone by reverting to it.
+type RevertResult struct {
+	Changes      []RevertChange `json:"changes"`
+	DryRun       bool           `json:"dry_run"`
+	TreeHash     string         `json:"tree_hash"`
+	HistoryEntry string         `json:"history_entry"`
+}
+
+var (
+	RouteRunOperationDiff = Route{"GET", "/v1/runs/{run}/operations/{seq}/diff"}
+	RouteRunDiff          = Route{"GET", "/v1/runs/{run}/diff"}
+	RouteRunRevert        = Route{"POST", "/v1/runs/{run}/revert"}
+)
+
+func (c *Client) textGet(route Route, values []string, query url.Values) (string, error) {
+	response, err := c.Send(Request{Route: route, Values: values, Query: query})
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(response.Body)
+	return string(body), err
+}
+
+// RunOperationDiff is the unified diff of one file op.
+func (c *Client) RunOperationDiff(run string, seq int) (string, error) {
+	return c.textGet(RouteRunOperationDiff, []string{run, strconv.Itoa(seq)}, nil)
+}
+
+// RunDiff is the unified diff of a run, or of turn when it is not 0, for
+// the paths below path ("" for all).
+func (c *Client) RunDiff(run string, turn int, path string) (string, error) {
+	query := url.Values{}
+	if turn > 0 {
+		query.Set("turn", strconv.Itoa(turn))
+	}
+	if path != "" {
+		query.Set("path", path)
+	}
+	return c.textGet(RouteRunDiff, []string{run}, query)
+}
+
+func (c *Client) RunRevert(run string, in RevertRequest) (RevertResult, error) {
+	var out RevertResult
+	return out, c.call(RouteRunRevert, []string{run}, nil, in, &out)
 }

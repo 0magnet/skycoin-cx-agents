@@ -111,6 +111,7 @@ func (s *server) runSave(r *run) error {
 		setTime("ended", i.Ended).
 		set("replay_of", i.ReplayOf).
 		set("clock", int64sJoin(i.Clock)).
+		set("history_pruned", i.HistoryPruned).
 		set("checks", strings.Join(i.Checks, ","))
 	totalsSet(record, "total_", i.Totals)
 	return settingsWrite(filepath.Join(s.runDir(i.ID), "run.txt"), record)
@@ -220,6 +221,7 @@ func (s *server) runRead(id string) (api.Run, error) {
 		Ended:          record.getTime("ended"),
 		ReplayOf:       record.get("replay_of"),
 		Checks:         listSplit(record.get("checks")),
+		HistoryPruned:  record.get("history_pruned"),
 		Clock:          int64sSplit(record.get("clock")),
 		Totals:         totalsGet(record, "total_"),
 	}

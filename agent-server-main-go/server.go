@@ -112,7 +112,7 @@ func (s *server) dataDirPrepare() error {
 	if err := os.Chmod(s.dataDir, 0o700); err != nil {
 		return err
 	}
-	for _, dir := range []string{"objects", "cache", "sandboxes", "runs", "checks"} {
+	for _, dir := range []string{"objects", "snapshots", "cache", "sandboxes", "runs", "checks"} {
 		if err := os.MkdirAll(filepath.Join(s.dataDir, dir), 0o700); err != nil {
 			return err
 		}
@@ -305,6 +305,9 @@ func (s *server) mux() *http.ServeMux {
 		api.RouteRunEvents:        s.runEvents,
 		api.RouteRunOperations:    s.runOperations,
 		api.RouteRunOperationShow: s.runOperationShow,
+		api.RouteRunOperationDiff: s.runOperationDiff,
+		api.RouteRunDiff:          s.runDiff,
+		api.RouteRunRevert:        s.runRevert,
 		api.RouteRunClientPost:    s.runClientPost,
 		api.RouteRunClientTool:    s.runClientTool,
 		api.RouteRunClientHead:    s.runClientHead,

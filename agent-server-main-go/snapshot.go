@@ -51,8 +51,10 @@ func (s *server) objectRead(hash string) ([]byte, error) {
 	return content, nil
 }
 
-func (s *server) snapshotPath(sandbox, id string) string {
-	return filepath.Join(s.sandboxDir(sandbox), "snapshots", id+".txt")
+// snapshotPath is the file of a snapshot. Snapshots are content addressed
+// and shared, so a run's snapshots outlive a deleted sandbox.
+func (s *server) snapshotPath(id string) string {
+	return filepath.Join(s.dataDir, "snapshots", id+".txt")
 }
 
 // fileStamp is the size and modification time of a file at its last
@@ -111,7 +113,7 @@ func (s *server) snapshotTake(sandbox string) (string, error) {
 	sort.Slice(entries, func(i, j int) bool { return entries[i].path < entries[j].path })
 	text := treeText(entries)
 	id := hashHex(text)
-	path := s.snapshotPath(sandbox, id)
+	path := s.snapshotPath(id)
 	if _, err := os.Stat(path); err != nil {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return "", err
@@ -134,9 +136,9 @@ func (s *server) objectExists(hash string) bool {
 	return err == nil
 }
 
-// snapshotRead reads a snapshot of a sandbox.
-func (s *server) snapshotRead(sandbox, id string) ([]treeEntry, error) {
-	content, err := os.ReadFile(s.snapshotPath(sandbox, id))
+// snapshotRead reads a snapshot.
+func (s *server) snapshotRead(id string) ([]treeEntry, error) {
+	content, err := os.ReadFile(s.snapshotPath(id))
 	if err != nil {
 		return nil, err
 	}
@@ -207,7 +209,7 @@ func (s *server) treeWrite(root string, entries []treeEntry) error {
 
 // snapshotRestore writes a snapshot back to the sandbox's spiffs/.
 func (s *server) snapshotRestore(sandbox, id string) error {
-	entries, err := s.snapshotRead(sandbox, id)
+	entries, err := s.snapshotRead(id)
 	if err != nil {
 		return err
 	}
