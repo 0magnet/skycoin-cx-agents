@@ -121,6 +121,7 @@ type Server struct {
 	CX         string   `json:"cx"`
 	CXVersion  string   `json:"cx_version"`
 	Executors  []string `json:"executors"`
+	CXFeatures []string `json:"cx_features"`
 	DataDir    string   `json:"data_dir"`
 	Listen     string   `json:"listen"`
 	RunsActive int      `json:"runs_active"`

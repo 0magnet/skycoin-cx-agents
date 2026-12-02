@@ -155,7 +155,6 @@ func (s *server) turnArguments(info api.Run, n int, clockFile, resume bool) []st
 	liveDir := runLiveDir(info.ID)
 	client := fmt.Sprintf("'%s' client -server http://%s -run %s -token-file %s/client.token", s.clientBinary, s.listen, info.ID, liveDir)
 	args := []string{
-		"--enable=file,net,osproc",
 		"--sandbox=" + s.sandboxFolder(info.Sandbox),
 		"--executor=" + info.Executor,
 		fmt.Sprintf("--trace=%s/turn-%d.cxtrace", liveDir, n),
@@ -165,6 +164,7 @@ func (s *server) turnArguments(info api.Run, n int, clockFile, resume bool) []st
 		"++backend=" + api.BackendURLName,
 		"++client=" + client,
 	}
+	args = append(s.cxProfileArguments(info, liveDir, n), args...)
 	if info.Mode == api.ModeRecord {
 		args = append(args, fmt.Sprintf("++tape=%s/turn-%d.tape", liveDir, n), "++tape-sync=1")
 	}
@@ -297,6 +297,7 @@ func (s *server) turnEnd(r *run, n int, cmd *exec.Cmd, runErr error, stdout, std
 	os.RemoveAll(liveDir)
 	os.Remove(filepath.Join(folder, "net-request.json"))
 	os.Remove(filepath.Join(folder, "tool-input.json"))
+	t.RecordHead = recordHeadRead(filepath.Join(dir, fmt.Sprintf("turn-%d%s.cxrecord", n, suffix)))
 	t.StartSnapshot = live.startSnapshot
 	if interrupt != "" && live.startSnapshot != "" {
 		if err := s.snapshotRestore(info.Sandbox, live.startSnapshot); err != nil {
@@ -354,7 +355,7 @@ func isExitError(err error) bool {
 // tape of an interrupted turn, which ++tape-sync wrote up to the point it
 // ended, for a resume.
 func (s *server) turnFilesCollect(info api.Run, n int, liveDir, suffix string) {
-	keep := []string{"cxtrace"}
+	keep := []string{"cxtrace", "cxrecord"}
 	if suffix != "" {
 		keep = append(keep, "tape")
 	}

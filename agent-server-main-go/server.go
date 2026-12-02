@@ -24,12 +24,14 @@ import (
 const dataFormat = "1"
 
 type server struct {
-	options      serverOptions
-	dataDir      string
-	agentsDir    string
-	cxPath       string
-	cxVersion    string
-	cxWasm       string
+	options   serverOptions
+	dataDir   string
+	agentsDir string
+	cxPath    string
+	cxVersion string
+	cxWasm    string
+	// cxFeatures are the T55 and trace flags cx has (T58k).
+	cxFeatures   map[string]bool
 	listen       string
 	listenHost   string
 	token        string
@@ -212,6 +214,7 @@ func (s *server) cxFind() error {
 		return fmt.Errorf("%s --version: %v", s.cxPath, err)
 	}
 	s.cxVersion = strings.TrimSpace(string(output))
+	s.cxFeatures = cxFeaturesRead(s.cxPath)
 	s.cxWasm = s.options.cxWasm
 	if s.cxWasm == "" {
 		built := filepath.Join(s.agentsDir, "build", "microagents", "cx.wasm")
@@ -336,6 +339,7 @@ func (s *server) serverShow(w http.ResponseWriter, r *http.Request) error {
 		CX:         s.cxPath,
 		CXVersion:  s.cxVersion,
 		Executors:  s.executors(),
+		CXFeatures: s.cxFeatureList(),
 		DataDir:    s.dataDir,
 		Listen:     s.listen,
 		RunsActive: active,
