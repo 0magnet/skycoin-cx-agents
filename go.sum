@@ -50,6 +50,8 @@ github.com/skycoin/skycoin v0.28.9-0.20261130032753-b1d88e4d3789 h1:j5z3YmuaU0Lg
 github.com/skycoin/skycoin v0.28.9-0.20261130032753-b1d88e4d3789/go.mod h1:IwdsuTlJMi73J55v3kO450zqJd8R22moxhyoinjkeV8=
 github.com/skycoin/skycoin-cx v0.9.0-alpha2 h1:BZy4+DnFcJpQCj1msZ76TWKoi4YZu1XhUyhNqO2RGwQ=
 github.com/skycoin/skycoin-cx v0.9.0-alpha2/go.mod h1:1wHi/ym48BJiashbEphy1ZQwUQn71ddTTsZsltNRaFM=
+github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261202145435-b2503ce27d1d h1:qL+23ZIRn12F/53nvYVHzyS2rbpf5c/gbu7GgoWCkoA=
+github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261202145435-b2503ce27d1d/go.mod h1:1wHi/ym48BJiashbEphy1ZQwUQn71ddTTsZsltNRaFM=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 go.etcd.io/bbolt v1.5.0 h1:S7GAl7Fxv12yohbwFfIbQCGDWbQbtDGPET4P/bD4lxU=
