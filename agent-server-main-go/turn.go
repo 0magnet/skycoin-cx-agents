@@ -139,6 +139,7 @@ func (s *server) turnArguments(info api.Run, n int, clockFile bool) []string {
 		"--enable=file,net,osproc",
 		"--sandbox=" + s.sandboxFolder(info.Sandbox),
 		"--executor=" + info.Executor,
+		fmt.Sprintf("--trace=%s/turn-%d.cxtrace", liveDir, n),
 		s.agentFolder(info.Agent),
 		"++p=" + info.Turns[n-1].Message,
 		"++mode=" + info.Mode,
@@ -178,6 +179,9 @@ func (s *server) turnRun(r *run, n int) {
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	processGroupSet(cmd)
+	s.stateEvent(r, "turn_start", fmt.Sprintf("turn %d", n))
+	traceKeep := s.historyLevel(info.Sandbox) == api.HistoryOperations
+	follower := &traceFollower{path: filepath.Join(folder, runLiveDir(info.ID), fmt.Sprintf("turn-%d.cxtrace", n))}
 	var runErr error
 	if snapshotErr != nil {
 		runErr = snapshotErr
@@ -196,9 +200,25 @@ func (s *server) turnRun(r *run, n int) {
 		wall := time.AfterFunc(time.Duration(info.WallSeconds)*time.Second, func() {
 			s.turnInterrupt(r, api.ReasonWallLimit)
 		})
+		pollDone := make(chan struct{})
+		pollEnded := make(chan struct{})
+		go func() {
+			defer close(pollEnded)
+			for {
+				select {
+				case <-pollDone:
+					return
+				case <-time.After(200 * time.Millisecond):
+				}
+				s.fileEventsWrite(r, follower.traceRead(false), traceKeep)
+			}
+		}()
 		runErr = cmd.Wait()
 		wall.Stop()
 		processGroupEnd(cmd)
+		close(pollDone)
+		<-pollEnded
+		s.fileEventsWrite(r, follower.traceRead(true), traceKeep)
 	}
 	s.turnEnd(r, n, cmd, runErr, stdout.text.Bytes(), stderr.text.Bytes())
 }
@@ -225,6 +245,9 @@ func (s *server) turnEnd(r *run, n int, cmd *exec.Cmd, runErr error, stdout, std
 	live := r.turn
 	interrupt := live.interrupt
 	s.mu.Unlock()
+	if l, err := s.runLogOpen(r); err == nil {
+		s.eventsWrite(r, l.tracer.ExchangeFinish()...)
+	}
 	dir := s.runDir(info.ID)
 	folder := s.sandboxFolder(info.Sandbox)
 	liveDir := filepath.Join(folder, runLiveDir(info.ID))
@@ -264,6 +287,8 @@ func (s *server) turnEnd(r *run, n int, cmd *exec.Cmd, runErr error, stdout, std
 	if interrupt == "" {
 		t.EndSnapshot, _ = s.historyTurnEnd(info, n, live.startSnapshot)
 	}
+	s.stateEvent(r, "turn_end", fmt.Sprintf("turn %d exit %d", n, t.ExitCode))
+	defer s.runLogClose(info.ID)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	t.Totals = live.totals

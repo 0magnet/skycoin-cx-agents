@@ -152,6 +152,3 @@ func textCut(s string, limit int) string {
 	}
 	return fmt.Sprintf("%s\n[%d more bytes not shown]", s[:cut], len(s)-cut)
 }
-
-// toolEvent writes the proc event of a tool run to the run's log (T58c).
-func (s *server) toolEvent(r *run, result toolResult) {}

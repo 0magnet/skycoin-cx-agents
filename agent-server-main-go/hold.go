@@ -172,9 +172,6 @@ func (s *server) checkpointResumeLocked(found *run) (func(), error) {
 	return func() { go s.turnRun(found, n) }, nil
 }
 
-// stateEvent writes a state event to the run's log (T58c).
-func (s *server) stateEvent(r *run, state, detail string) {}
-
 // runPause asks a running run to hold at its next host boundary. An idle
 // run is paused at once, at the turn boundary.
 func (s *server) runPause(w http.ResponseWriter, r *http.Request) error {

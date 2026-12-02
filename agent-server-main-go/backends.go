@@ -345,6 +345,3 @@ const (
 	cacheMiss = "miss"
 	cacheOff  = "off"
 )
-
-// llmEvent writes the llm and tool events of an exchange to the log (T58c).
-func (s *server) llmEvent(r *run, e exchange) {}

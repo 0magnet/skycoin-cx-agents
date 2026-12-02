@@ -25,6 +25,7 @@ func runStart(c *cli, args []string) error {
 	maxCost := flags.Float64("max-cost-usd", -1, "cost limit in US dollars, 0 for none (default 1)")
 	flags.IntVar(&request.MaxReplyTokens, "max-reply-tokens", 0, "reply limit of the forwarded requests")
 	flags.StringVar(&request.Reasoning, "reasoning", "", "off, low or default (openrouter)")
+	follow := flags.Bool("follow", false, "print the log until the turn is done")
 	flags.IntVar(&request.WallSeconds, "wall-seconds", 0, "wall time limit of a turn (default 600)")
 	clock := flags.String("clock", "", "comma separated epoch seconds the agent's clock reads, for a repeatable run")
 	positional, err := flagsParse(flags, args)
@@ -53,6 +54,9 @@ func runStart(c *cli, args []string) error {
 	answer, err := c.client.RunStart(request)
 	if err != nil {
 		return err
+	}
+	if *follow {
+		return c.logStream(answer.ID, api.EventsFilter{}, true)
 	}
 	return runPrint(c, answer)
 }
@@ -107,12 +111,21 @@ func oneLine(text string) string {
 }
 
 func runSend(c *cli, args []string) error {
-	if err := positionalWant(args, "RUN", "MESSAGE"); err != nil {
-		return err
-	}
-	answer, err := c.client.RunSend(args[0], args[1])
+	flags := flag.NewFlagSet("run send", flag.ContinueOnError)
+	follow := flags.Bool("follow", false, "print the log of the turn until it is done")
+	positional, err := flagsParse(flags, args)
 	if err != nil {
 		return err
+	}
+	if err := positionalWant(positional, "RUN", "MESSAGE"); err != nil {
+		return err
+	}
+	answer, err := c.client.RunSend(positional[0], positional[1])
+	if err != nil {
+		return err
+	}
+	if *follow {
+		return c.logStream(positional[0], api.EventsFilter{Turn: answer.Turn}, true)
 	}
 	if c.json {
 		return c.answerPrint(answer, nil)

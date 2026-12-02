@@ -53,12 +53,15 @@ type server struct {
 	// stamps are the file stamps of the last snapshot of each sandbox.
 	stampsMu sync.Mutex
 	stamps   map[string]map[string]fileStamp
+	// logs are the open logs of runs with a turn in its process.
+	logsMu   sync.Mutex
+	logs     map[string]*runLog
 	cachesMu sync.Mutex
 	caches   map[string]*modelCache
 }
 
 func serverOpen(options serverOptions) (*server, error) {
-	s := &server{options: options, sandboxRuns: map[string]string{}, runs: map[string]*run{}, caches: map[string]*modelCache{}, stamps: map[string]map[string]fileStamp{}, allowOrigins: map[string]bool{}}
+	s := &server{options: options, sandboxRuns: map[string]string{}, runs: map[string]*run{}, caches: map[string]*modelCache{}, stamps: map[string]map[string]fileStamp{}, logs: map[string]*runLog{}, allowOrigins: map[string]bool{}}
 	var err error
 	if s.dataDir, err = filepath.Abs(options.dataDir); err != nil {
 		return nil, err
@@ -277,31 +280,34 @@ func jsonRead(r *http.Request, value any) error {
 func (s *server) mux() *http.ServeMux {
 	mux := http.NewServeMux()
 	routes := map[api.Route]apiHandler{
-		api.RouteServerShow:    s.serverShow,
-		api.RouteBackendList:   s.backendList,
-		api.RouteSandboxCreate: s.sandboxCreate,
-		api.RouteSandboxList:   s.sandboxList,
-		api.RouteSandboxShow:   s.sandboxShow,
-		api.RouteSandboxDelete: s.sandboxDelete,
-		api.RouteFileList:      s.fileList,
-		api.RouteFileRead:      s.fileRead,
-		api.RouteFileWrite:     s.fileWrite,
-		api.RouteFileDelete:    s.fileDelete,
-		api.RouteAgentList:     s.agentList,
-		api.RouteAgentShow:     s.agentShow,
-		api.RouteRunStart:      s.runStart,
-		api.RouteRunList:       s.runList,
-		api.RouteRunShow:       s.runShow,
-		api.RouteRunDelete:     s.runDelete,
-		api.RouteRunSend:       s.runSend,
-		api.RouteRunStop:       s.runStop,
-		api.RouteRunPause:      s.runPause,
-		api.RouteRunResume:     s.runResume,
-		api.RouteCacheShow:     s.cacheShow,
-		api.RouteCacheClear:    s.cacheClear,
-		api.RouteRunClientPost: s.runClientPost,
-		api.RouteRunClientTool: s.runClientTool,
-		api.RouteRunClientHead: s.runClientHead,
+		api.RouteServerShow:       s.serverShow,
+		api.RouteBackendList:      s.backendList,
+		api.RouteSandboxCreate:    s.sandboxCreate,
+		api.RouteSandboxList:      s.sandboxList,
+		api.RouteSandboxShow:      s.sandboxShow,
+		api.RouteSandboxDelete:    s.sandboxDelete,
+		api.RouteFileList:         s.fileList,
+		api.RouteFileRead:         s.fileRead,
+		api.RouteFileWrite:        s.fileWrite,
+		api.RouteFileDelete:       s.fileDelete,
+		api.RouteAgentList:        s.agentList,
+		api.RouteAgentShow:        s.agentShow,
+		api.RouteRunStart:         s.runStart,
+		api.RouteRunList:          s.runList,
+		api.RouteRunShow:          s.runShow,
+		api.RouteRunDelete:        s.runDelete,
+		api.RouteRunSend:          s.runSend,
+		api.RouteRunStop:          s.runStop,
+		api.RouteRunPause:         s.runPause,
+		api.RouteRunResume:        s.runResume,
+		api.RouteCacheShow:        s.cacheShow,
+		api.RouteCacheClear:       s.cacheClear,
+		api.RouteRunEvents:        s.runEvents,
+		api.RouteRunOperations:    s.runOperations,
+		api.RouteRunOperationShow: s.runOperationShow,
+		api.RouteRunClientPost:    s.runClientPost,
+		api.RouteRunClientTool:    s.runClientTool,
+		api.RouteRunClientHead:    s.runClientHead,
 	}
 	for route, handler := range routes {
 		mux.Handle(route.Pattern(), handler)

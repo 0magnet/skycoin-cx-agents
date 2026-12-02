@@ -1,9 +1,11 @@
 package agentserverapi
 
 import (
+	"encoding/json"
 	"io"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -338,4 +340,90 @@ func (c *Client) CacheClear(olderDays float64, backend string) (CacheCleared, er
 	}
 	var out CacheCleared
 	return out, c.call(RouteCacheClear, nil, query, nil, &out)
+}
+
+// Operation is one row of the operations list: a model round, a tool call,
+// a file operation or a process run of a run.
+type Operation struct {
+	Sequence    int       `json:"seq"`
+	Turn        int       `json:"turn"`
+	Kind        string    `json:"kind"`
+	Start       time.Time `json:"start"`
+	DurationNS  int64     `json:"duration_ns"`
+	Model       string    `json:"model,omitempty"`
+	Status      int       `json:"status,omitempty"`
+	TokensIn    int       `json:"tokens_in,omitempty"`
+	TokensOut   int       `json:"tokens_out,omitempty"`
+	CostUSD     float64   `json:"cost_usd,omitempty"`
+	Cache       string    `json:"cache,omitempty"`
+	Tool        string    `json:"tool,omitempty"`
+	Failed      bool      `json:"failed,omitempty"`
+	FileOp      string    `json:"op,omitempty"`
+	Path        string    `json:"path,omitempty"`
+	Bytes       int64     `json:"bytes,omitempty"`
+	Code        int       `json:"code,omitempty"`
+	Command     string    `json:"command,omitempty"`
+	ExitCode    int       `json:"exit_code,omitempty"`
+	State       string    `json:"state,omitempty"`
+	BeforeHash  string    `json:"before_hash,omitempty"`
+	AfterHash   string    `json:"after_hash,omitempty"`
+	DiffPresent bool      `json:"diff_available"`
+	Revertible  bool      `json:"revertible"`
+}
+
+// EventsFilter narrows the log and the operations of a run.
+type EventsFilter struct {
+	After int
+	Kinds []string
+	Turn  int
+	Limit int
+}
+
+func (f EventsFilter) query() url.Values {
+	query := url.Values{}
+	if f.After > 0 {
+		query.Set("after", strconv.Itoa(f.After))
+	}
+	if len(f.Kinds) > 0 {
+		query.Set("kind", strings.Join(f.Kinds, ","))
+	}
+	if f.Turn > 0 {
+		query.Set("turn", strconv.Itoa(f.Turn))
+	}
+	if f.Limit > 0 {
+		query.Set("limit", strconv.Itoa(f.Limit))
+	}
+	return query
+}
+
+var (
+	RouteRunEvents        = Route{"GET", "/v1/runs/{run}/events"}
+	RouteRunOperations    = Route{"GET", "/v1/runs/{run}/operations"}
+	RouteRunOperationShow = Route{"GET", "/v1/runs/{run}/operations/{seq}"}
+)
+
+// RunEvents opens the log of a run as an NDJSON stream of agenttrace
+// events. With follow the stream stays open until the run is done. The
+// caller closes the body.
+func (c *Client) RunEvents(run string, filter EventsFilter, follow bool) (io.ReadCloser, error) {
+	query := filter.query()
+	if follow {
+		query.Set("follow", "1")
+	}
+	response, err := c.Send(Request{Route: RouteRunEvents, Values: []string{run}, Query: query})
+	if err != nil {
+		return nil, err
+	}
+	return response.Body, nil
+}
+
+func (c *Client) RunOperations(run string, filter EventsFilter) ([]Operation, error) {
+	var out []Operation
+	return out, c.call(RouteRunOperations, []string{run}, filter.query(), nil, &out)
+}
+
+// RunOperationShow is the full event of one operation, as raw JSON.
+func (c *Client) RunOperationShow(run string, seq int) (json.RawMessage, error) {
+	var out json.RawMessage
+	return out, c.call(RouteRunOperationShow, []string{run, strconv.Itoa(seq)}, nil, nil, &out)
 }
