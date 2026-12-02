@@ -29,6 +29,9 @@ const (
 	KindTool = "tool"
 	KindFile = "file"
 	KindProc = "proc"
+	// KindState is a change of a run's state that a host made, such as a
+	// pause, a resume or the start and end of a turn.
+	KindState = "state"
 )
 
 // The sources of an Event: who captured it.
@@ -36,6 +39,9 @@ const (
 	SourceModel = "model"
 	SourceCx    = "cx"
 	SourceTape  = "tape"
+	// SourceServer is the agent server, for the tool runs and state changes
+	// it makes.
+	SourceServer = "server"
 )
 
 // The file operations of a file Event.
@@ -63,6 +69,8 @@ type Event struct {
 	Source       string `json:"source,omitempty"`
 	StartNano    int64  `json:"start_ns,omitempty"`
 	DurationNano int64  `json:"duration_ns,omitempty"`
+	// Turn is the turn of a run of several turns, one cx process each.
+	Turn int `json:"turn,omitempty"`
 
 	// run: the agent, its mode, the task it was given and its output.
 	Agent  string `json:"agent,omitempty"`
@@ -78,6 +86,13 @@ type Event struct {
 	TokensOut int    `json:"tokens_out,omitempty"`
 	Request   string `json:"request,omitempty"`
 	Reply     string `json:"reply,omitempty"`
+	// Cache is hit, miss or off when a host answered from a reply cache, and
+	// the costs are in US dollars: spent, or saved by a cache hit.
+	Cache            string  `json:"cache,omitempty"`
+	CostUSD          float64 `json:"cost_usd,omitempty"`
+	CostSavedUSD     float64 `json:"cost_saved_usd,omitempty"`
+	TokensCacheRead  int     `json:"tokens_cache_read,omitempty"`
+	TokensCacheWrite int     `json:"tokens_cache_write,omitempty"`
 
 	// tool: a tool_use block of a reply and the tool_result block of the
 	// next request that answers it. The time runs from the reply to that
@@ -96,6 +111,14 @@ type Event struct {
 	Code        int    `json:"code,omitempty"`
 	BeforeFound bool   `json:"before_found,omitempty"`
 	Delta       string `json:"delta,omitempty"`
+	// BeforeHash and AfterHash are the SHA-256 of the content before and
+	// after a write when a host keeps the versions. ContentBefore and
+	// ContentAfter are the content itself as read from the text trace of
+	// cx; they are never written to a trace.
+	BeforeHash    string `json:"before_hash,omitempty"`
+	AfterHash     string `json:"after_hash,omitempty"`
+	ContentBefore string `json:"-"`
+	ContentAfter  string `json:"-"`
 
 	// proc: an osproc run, its command line, folder, codes and output.
 	Command   string `json:"command,omitempty"`
@@ -103,6 +126,9 @@ type Event struct {
 	RunError  int    `json:"run_error,omitempty"`
 	ExitCode  int    `json:"exit_code,omitempty"`
 	Stderr    string `json:"stderr,omitempty"`
+
+	// state: the new state of the run, with a word on why in Output.
+	State string `json:"state,omitempty"`
 }
 
 // EventsWrite writes events as NDJSON, one line each.
@@ -181,6 +207,14 @@ func StreamWriterMake(w io.Writer) *StreamWriter {
 	encoder := json.NewEncoder(w)
 	encoder.SetEscapeHTML(false)
 	return &StreamWriter{encoder: encoder}
+}
+
+// StreamSequenceSet makes the next event number n+1, to go on appending to
+// a trace of n events.
+func (writer *StreamWriter) StreamSequenceSet(n int) {
+	writer.mutex.Lock()
+	defer writer.mutex.Unlock()
+	writer.sequence = n
 }
 
 // StreamEventsWrite numbers events and writes them.

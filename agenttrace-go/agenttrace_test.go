@@ -177,3 +177,36 @@ func TestTapeEventsReadCountsEveryTape(t *testing.T) {
 		}
 	}
 }
+
+func TestTextEventsReadKeepsWriteContent(t *testing.T) {
+	file, err := os.Open(filepath.Join("testdata", "cx-trace.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	events, err := TextEventsRead(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := events[0]
+	if write.Operation != FileOperationWrite || write.ContentBefore != "one\n2\nthree\nfour\n" || write.ContentAfter != "one\ntwo\nthree\n" {
+		t.Fatalf("first write %+v", write)
+	}
+	var out bytes.Buffer
+	if err := EventsWrite(&out, events[:1]); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "three\\nfour") {
+		t.Fatalf("the content reached the trace: %s", out.String())
+	}
+}
+
+func TestStreamWriterGoesOnFromASequence(t *testing.T) {
+	var out bytes.Buffer
+	writer := StreamWriterMake(&out)
+	writer.StreamSequenceSet(7)
+	writer.StreamEventsWrite(Event{Kind: KindState, State: "paused"})
+	if !strings.HasPrefix(out.String(), `{"seq":8,"kind":"state"`) {
+		t.Fatalf("got %s", out.String())
+	}
+}

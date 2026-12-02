@@ -94,6 +94,7 @@ func TextEventsRead(r io.Reader) ([]Event, error) {
 					folded.Operation, folded.Bytes = FileOperationWrite, file.written
 					folded.BeforeFound = fields[10] == "true"
 					folded.Delta = Delta(fields[11], fields[12])
+					folded.ContentBefore, folded.ContentAfter = fields[11], fields[12]
 				case file.read > 0 || file.mode == textOpenModeRead:
 					folded.Operation, folded.Bytes = FileOperationRead, file.read
 				default:
