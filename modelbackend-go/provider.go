@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	modelstub "github.com/skycoin/skycoin-cx-agents/modelstub-go"
 )
@@ -168,14 +169,22 @@ func Forward(provider, upstream, apiKey, apiVersion string, body []byte) (int, [
 }
 
 type anthropicBlock struct {
-	Type      string          `json:"type"`
-	Text      string          `json:"text,omitempty"`
-	ID        string          `json:"id,omitempty"`
-	Name      string          `json:"name,omitempty"`
-	Input     json.RawMessage `json:"input,omitempty"`
-	ToolUseID string          `json:"tool_use_id,omitempty"`
-	Content   json.RawMessage `json:"content,omitempty"`
-	IsError   bool            `json:"is_error,omitempty"`
+	Type      string                `json:"type"`
+	Text      string                `json:"text,omitempty"`
+	ID        string                `json:"id,omitempty"`
+	Name      string                `json:"name,omitempty"`
+	Input     json.RawMessage       `json:"input,omitempty"`
+	ToolUseID string                `json:"tool_use_id,omitempty"`
+	Content   json.RawMessage       `json:"content,omitempty"`
+	IsError   bool                  `json:"is_error,omitempty"`
+	Source    *anthropicImageSource `json:"source,omitempty"`
+}
+
+// anthropicImageSource is the base64 source of an image block.
+type anthropicImageSource struct {
+	Type      string `json:"type"`
+	MediaType string `json:"media_type,omitempty"`
+	Data      string `json:"data,omitempty"`
 }
 
 type anthropicMessage struct {
@@ -252,6 +261,55 @@ type openAIMessage struct {
 	Content    *string          `json:"content"`
 	ToolCalls  []openAIToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string           `json:"tool_call_id,omitempty"`
+	// Parts is the content as a list of parts, which a message with images
+	// needs. It is sent in place of Content when set.
+	Parts []openAIPart `json:"-"`
+}
+
+// openAIPart is a part of a message content given as a list: text or an
+// image as a data URL.
+type openAIPart struct {
+	Type     string `json:"type"`
+	Text     string `json:"text,omitempty"`
+	ImageURL *struct {
+		URL string `json:"url"`
+	} `json:"image_url,omitempty"`
+}
+
+// openAIMessagePlain is openAIMessage without its JSON methods.
+type openAIMessagePlain openAIMessage
+
+func (m openAIMessage) MarshalJSON() ([]byte, error) {
+	if len(m.Parts) == 0 {
+		return json.Marshal(openAIMessagePlain(m))
+	}
+	return json.Marshal(struct {
+		openAIMessagePlain
+		Content []openAIPart `json:"content"`
+	}{openAIMessagePlain(m), m.Parts})
+}
+
+func (m *openAIMessage) UnmarshalJSON(data []byte) error {
+	var probe struct {
+		Content json.RawMessage `json:"content"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	if !bytes.HasPrefix(bytes.TrimSpace(probe.Content), []byte("[")) {
+		return json.Unmarshal(data, (*openAIMessagePlain)(m))
+	}
+	var withParts struct {
+		Role       string           `json:"role"`
+		Content    []openAIPart     `json:"content"`
+		ToolCalls  []openAIToolCall `json:"tool_calls"`
+		ToolCallID string           `json:"tool_call_id"`
+	}
+	if err := json.Unmarshal(data, &withParts); err != nil {
+		return err
+	}
+	*m = openAIMessage{Role: withParts.Role, ToolCalls: withParts.ToolCalls, ToolCallID: withParts.ToolCallID, Parts: withParts.Content}
+	return nil
 }
 
 type openAITool struct {
@@ -321,10 +379,19 @@ func OpenAIRequestFromAnthropic(body []byte) ([]byte, error) {
 		}
 		message := openAIMessage{Role: m.Role}
 		var text bytes.Buffer
+		var parts []openAIPart
+		images := false
 		for _, b := range blocks {
 			switch b.Type {
 			case "text":
 				text.WriteString(b.Text)
+				parts = append(parts, openAIPart{Type: "text", Text: b.Text})
+			case "image":
+				part, err := openAIImagePart(b.Source)
+				if err != nil {
+					return nil, err
+				}
+				parts, images = append(parts, part), true
 			case "tool_use":
 				call := openAIToolCall{ID: b.ID, Type: "function"}
 				call.Function.Name = b.Name
@@ -339,6 +406,14 @@ func OpenAIRequestFromAnthropic(body []byte) ([]byte, error) {
 			default:
 				return nil, fmt.Errorf("content block of type %q has no translation", b.Type)
 			}
+		}
+		if images {
+			if m.Role != "user" || len(message.ToolCalls) > 0 {
+				return nil, fmt.Errorf("an image in a %s message has no translation", m.Role)
+			}
+			message.Parts = parts
+			out.Messages = append(out.Messages, message)
+			continue
 		}
 		if text.Len() > 0 || len(message.ToolCalls) > 0 {
 			if text.Len() > 0 || m.Role != "assistant" {
@@ -355,6 +430,23 @@ func OpenAIRequestFromAnthropic(body []byte) ([]byte, error) {
 		out.Tools = append(out.Tools, tool)
 	}
 	return json.Marshal(out)
+}
+
+// openAIImagePart is an Anthropic base64 image source as an OpenAI image part
+// with a data URL. A reference the client did not resolve has none.
+func openAIImagePart(source *anthropicImageSource) (openAIPart, error) {
+	if source == nil || source.Type != "base64" {
+		kind := ""
+		if source != nil {
+			kind = source.Type
+		}
+		return openAIPart{}, fmt.Errorf("an image block with source %q has no translation, only base64 images do", kind)
+	}
+	part := openAIPart{Type: "image_url"}
+	part.ImageURL = &struct {
+		URL string `json:"url"`
+	}{URL: "data:" + source.MediaType + ";base64," + source.Data}
+	return part, nil
 }
 
 // openAIStopReasons maps an OpenAI finish reason to an Anthropic stop
@@ -432,6 +524,16 @@ func AnthropicRequestFromOpenAI(body []byte) ([]byte, error) {
 		if m.Content != nil {
 			text = *m.Content
 		}
+		if len(m.Parts) > 0 {
+			flush()
+			blocks, err := anthropicBlocksFromParts(m.Parts)
+			if err != nil {
+				return nil, err
+			}
+			content, _ := json.Marshal(blocks)
+			out.Messages = append(out.Messages, anthropicMessage{Role: m.Role, Content: content})
+			continue
+		}
 		if m.Role == "tool" {
 			content, _ := json.Marshal(text)
 			results = append(results, anthropicBlock{Type: "tool_result", ToolUseID: m.ToolCallID, Content: content})
@@ -462,6 +564,27 @@ func AnthropicRequestFromOpenAI(body []byte) ([]byte, error) {
 		out.Tools = append(out.Tools, anthropicTool{Name: t.Function.Name, Description: t.Function.Description, InputSchema: t.Function.Parameters})
 	}
 	return json.Marshal(out)
+}
+
+// anthropicBlocksFromParts turns the text and data URL image parts of an
+// OpenAI message into Anthropic blocks.
+func anthropicBlocksFromParts(parts []openAIPart) ([]anthropicBlock, error) {
+	var blocks []anthropicBlock
+	for _, part := range parts {
+		switch {
+		case part.Type == "text":
+			blocks = append(blocks, anthropicBlock{Type: "text", Text: part.Text})
+		case part.Type == "image_url" && part.ImageURL != nil:
+			mediaType, data, found := strings.Cut(strings.TrimPrefix(part.ImageURL.URL, "data:"), ";base64,")
+			if !found || !strings.HasPrefix(part.ImageURL.URL, "data:") {
+				return nil, errors.New("an image part that is not a base64 data URL has no translation")
+			}
+			blocks = append(blocks, anthropicBlock{Type: "image", Source: &anthropicImageSource{Type: "base64", MediaType: mediaType, Data: data}})
+		default:
+			return nil, fmt.Errorf("a content part of type %q has no translation", part.Type)
+		}
+	}
+	return blocks, nil
 }
 
 // OpenAIReplyFromAnthropic translates an Anthropic reply and its status

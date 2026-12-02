@@ -156,7 +156,8 @@ func toolResults(content json.RawMessage) ([]string, error) {
 }
 
 // userText is the text of a user message whose content is a string, or
-// only text blocks as pi sends it. A message with tool results has none.
+// only text and image blocks, as pi and an agent with images send it. The
+// images are left out. A message with tool results has none.
 func userText(content json.RawMessage) (string, bool) {
 	var text string
 	if json.Unmarshal(content, &text) == nil {
@@ -168,10 +169,14 @@ func userText(content json.RawMessage) (string, bool) {
 	}
 	var parts []string
 	for _, b := range blocks {
-		if b.Type != "text" {
+		switch b.Type {
+		case "image":
+			continue
+		case "text":
+			parts = append(parts, b.Text)
+		default:
 			return "", false
 		}
-		parts = append(parts, b.Text)
 	}
 	return strings.Join(parts, "\n"), true
 }

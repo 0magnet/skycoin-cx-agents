@@ -86,6 +86,9 @@ type Event struct {
 	TokensOut int    `json:"tokens_out,omitempty"`
 	Request   string `json:"request,omitempty"`
 	Reply     string `json:"reply,omitempty"`
+	// Images are the images of the request, by hash and size; the
+	// request names them, and holds no image bytes.
+	Images []Image `json:"images,omitempty"`
 	// Cache is hit, miss or off when a host answered from a reply cache, and
 	// the costs are in US dollars: spent, or saved by a cache hit.
 	Cache            string  `json:"cache,omitempty"`

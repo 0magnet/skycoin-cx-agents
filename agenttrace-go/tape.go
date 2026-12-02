@@ -23,6 +23,7 @@ func TapeEventsRead(r io.Reader, agent string) ([]Event, error) {
 	contents := map[string]string{}
 	found := map[string]bool{}
 	var request []string
+	var images []Image
 	for scanner.Scan() {
 		fields := strings.Split(scanner.Text(), "\t")
 		for i := range fields {
@@ -31,6 +32,11 @@ func TapeEventsRead(r io.Reader, agent string) ([]Event, error) {
 		switch fields[0] {
 		case "inbound":
 			events = append(events, Event{Kind: KindRun, Source: SourceTape, Agent: agent, Mode: "replay", Task: fields[len(fields)-1]})
+		case "net-image":
+			if len(fields) == 5 {
+				size, _ := strconv.Atoi(fields[3])
+				images = append(images, Image{Path: fields[1], SHA256: fields[2], Bytes: size, MediaType: fields[4]})
+			}
 		case "net-request":
 			if len(fields) == 3 {
 				request = fields
@@ -40,8 +46,8 @@ func TapeEventsRead(r io.Reader, agent string) ([]Event, error) {
 				continue
 			}
 			status, _ := strconv.Atoi(fields[1])
-			events = append(events, tracer.ExchangeEvents(Exchange{URL: request[1], Request: []byte(request[2]), Status: status, Reply: []byte(fields[2])})...)
-			request = nil
+			events = append(events, tracer.ExchangeEvents(Exchange{URL: request[1], Request: []byte(request[2]), Status: status, Reply: []byte(fields[2]), Images: images})...)
+			request, images = nil, nil
 		case "tool-run":
 			if len(fields) == 4 {
 				events = append(events, Event{Kind: KindProc, Source: SourceTape, Command: "tool " + fields[1] + " " + fields[2], Output: fields[3]})

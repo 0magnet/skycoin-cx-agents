@@ -14,6 +14,9 @@ type Exchange struct {
 	Reply     []byte
 	StartNano int64
 	EndNano   int64
+	// Images are the images the request carried, from the net-image
+	// records of a tape or the client that attached them.
+	Images []Image
 }
 
 // ExchangeTracer turns the model exchanges of one run, in order, into llm
@@ -49,7 +52,10 @@ func (tracer *ExchangeTracer) ExchangeEvents(exchange Exchange) []Event {
 	}
 	tracer.pending = nil
 
+	redactedRequest, redacted := ImagesRedact(exchange.Request)
 	llm := Event{Kind: KindLLM, Source: tracer.source, StartNano: exchange.StartNano, URL: exchange.URL, Status: exchange.Status, Request: string(exchange.Request), Reply: string(exchange.Reply)}
+	llm.Request = string(redactedRequest)
+	llm.Images = imagesJoin(exchange.Images, redacted)
 	if exchange.EndNano > exchange.StartNano {
 		llm.DurationNano = exchange.EndNano - exchange.StartNano
 	}
