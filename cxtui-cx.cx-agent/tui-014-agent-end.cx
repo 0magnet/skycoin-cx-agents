@@ -1,0 +1,12 @@
+package main
+
+// tuiAgentEnd ends the inbound queue the way the root loop does, so a
+// recorded tape ends in inbound-end and a replay reads it.
+func tuiAgentEnd() { global gAgentState
+	var state *AgentState = &gAgentState
+	state.inbound.messageCount = 0
+	state.inbound.position = 0
+	if state.phase != AgentPhaseDone {
+		agentInputPoll(state)
+	}
+}

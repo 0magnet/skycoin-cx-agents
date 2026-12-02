@@ -6,8 +6,8 @@
 # [override], plus the phone overrides of AGENT-cx.app.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
-agent=${1:?usage: compose.sh femtoclaw|mimiclaw|zclaw DIR}
-dir=${2:?usage: compose.sh femtoclaw|mimiclaw|zclaw DIR}
+agent=${1:?usage: compose.sh femtoclaw|mimiclaw|zclaw|cx-agent DIR}
+dir=${2:?usage: compose.sh femtoclaw|mimiclaw|zclaw|cx-agent DIR}
 [ -d "$root/cxtui-cx.$agent" ] || { echo "compose.sh: no agent $agent" >&2; exit 2; }
 mkdir -p "$dir"
 rm -f "$dir"/*.cx

@@ -1,0 +1,38 @@
+package main
+
+import "sys/string"
+
+// tuiRoundShow writes one line about the last model round from the typed
+// reply: its status, the reason the model stopped and each tool it asked
+// for. tuiAgentTurn calls it after every round, live or replayed.
+func tuiRoundShow(requests *RequestManager, tools *ToolManager) { global gTuiState, TuiCodeCyan
+	gTuiState.modelRounds = gTuiState.modelRounds + 1
+	gTuiState.turnModelRounds = gTuiState.turnModelRounds + 1
+	var line str = joinStrings([]str{"  . model round ", i32.str(gTuiState.turnModelRounds), ": status ", i32.str(requests.replyStatus)})
+	if requests.replyStatus != 200 {
+		tuiPrint(TuiCodeCyan, line)
+		return
+	}
+	var stop i32 = requests.replyStop
+	var reason str = "other"
+	if stop == ReplyStopEndTurn {
+		reason = "end_turn"
+	} else if stop == ReplyStopToolUse {
+		reason = "tool_use"
+	} else if stop == ReplyStopMaxTokens {
+		reason = "max_tokens"
+	}
+	tuiPrint(TuiCodeCyan, joinStrings([]str{line, ", ", reason}))
+	if stop != ReplyStopToolUse {
+		return
+	}
+	var count i32 = tools.pendingCount
+	for callOffset := 0; callOffset < count; callOffset++ {
+		var index i32 = tools.pendingStart + callOffset
+		var input str = tools.calls[index].inputJson
+		if string.ByteLength(input) > 120 {
+			input = joinStrings([]str{string.SubstringByByteRange(input, 0, 117), "..."})
+		}
+		tuiPrint(TuiCodeCyan, joinStrings([]str{"    tool ", tools.calls[index].name, " ", input}))
+	}
+}

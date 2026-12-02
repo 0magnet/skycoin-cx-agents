@@ -1,0 +1,10 @@
+package main
+
+// The main of the cx-tui build of cx-agent. The TUI reads each message from
+// the terminal and runs the steps of the root loop for it, see
+// tui-013-agent-turn.cx.
+func main() { global gAgentState
+	agentSetup(&gAgentState)
+	tuiRun("cx-agent")
+	agentFinish(&gAgentState)
+}

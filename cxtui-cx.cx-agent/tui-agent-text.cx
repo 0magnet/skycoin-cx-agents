@@ -1,0 +1,23 @@
+package main
+
+import "sys/string"
+
+// The text helpers the TUI files take from an agent, here from the text
+// functions of cx-agent.
+
+func joinStrings(parts []str) (joined str) {
+	joined = textJoin(parts)
+}
+
+// splitLines splits text at newlines and drops empty lines.
+func splitLines(text str) (lines []str) {
+	var length i32 = string.ByteLength(text)
+	var start i32 = 0
+	for start < length {
+		line, next := textLineAt(text, start)
+		start = next
+		if string.ByteLength(line) > 0 {
+			lines = append(lines, line)
+		}
+	}
+}
