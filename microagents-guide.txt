@@ -400,6 +400,24 @@ private folder, not a shared folder.
   ESP-IDF) it sets the pin. (the flash is not verified)
   Memory keys for zclaw must start with u_ ("key must start with 'u_'").
 
+3f. Images (desktop only)
+  Put the image below spiffs/ and name it with ++image (a comma list for
+  several). The agent sends only the path; backendstore post reads the
+  file, checks it (PNG, JPEG, GIF or WebP, up to 5 MB) and sends it to
+  the model. The tape keeps the path and the image's SHA-256.
+
+    cp photo.png WORK/spiffs/photo.png
+    $CX --enable=file,net,osproc $A/femtoclaw-cx \
+      ++p="Write a one sentence caption for this image." \
+      ++image=/spiffs/photo.png \
+      ++backend=http://localhost:18080 ++client=$BS
+
+  Same for mimiclaw, zclaw and cx-agent. (verified against the stub and
+  live with claude-haiku-5-5, for all four agents)
+  The image task set: build/microagents/codingbench -mode record
+  -task-set imagebench-cx ... (flags as in 3c, zclaw and cx-agent may be
+  in -agents). The Android app does not attach images yet.
+
 ======================================================================
 4. TROUBLESHOOTING
 ======================================================================

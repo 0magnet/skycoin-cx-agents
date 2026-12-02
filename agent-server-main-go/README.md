@@ -72,6 +72,11 @@ plain cx with `++mode=replay`.
   scratch folder and compare exit code, output, the tape read through, the
   rebuilt tree and the chain of file writes.
 - `export` writes a tar with a manifest of hashes; `import` checks it.
+- Images: `run start -image /spiffs/a.png,...` and `run send -image ...`
+  attach sandbox images to the message. The agent sends only the paths;
+  the server reads the files when it answers the model request, and the
+  tape and the trace name each image by its SHA-256. A replay is refused
+  when an image of the start snapshot differs from the tape.
 
 ## Data and security
 

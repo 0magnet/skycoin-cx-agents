@@ -1066,6 +1066,62 @@ tokens_in, tokens_out, tokens_cache_write, tokens_cache_read, then
 encode, network, decode, other, non-network and total time and wall time
 in microseconds. Non-network time is encode, decode and other together.
 
+## Images
+
+An agent can be given images with `++image=/spiffs/a.png,/spiffs/b.png`.
+They are attached to each user message the process receives, before its
+text, as reference blocks. The agent never reads the image itself.
+
+```
+{"type":"image","source":{"type":"spiffs","path":"/spiffs/a.png"}}
+```
+
+The client that posts the request turns each reference into an Anthropic
+base64 image block: `backendstore post` reads the file below the run
+folder (`-root`, default `.`), and the agent server reads it from the
+sandbox. A path outside `/spiffs/`, a missing file, a file over 5 MB or a
+type other than PNG, JPEG, GIF or WebP is answered with status 400 and an
+error reply, and nothing is sent. The OpenAI and OpenRouter translations
+send an image as an `image_url` part with a data URL.
+
+The client prints the hash of each image it attached after the status, and
+the agent records it on its tape before the request:
+
+```
+net-image	/spiffs/images/shapes.png	05ff8d69cf68ee0a766ff17dc4d5fab4dd39e41499cfd2088d523b1aec9d5144	274	image/png
+net-request	http://127.0.0.1:18080/v1/messages	{..."content":[{"type":"image","source":{"type":"spiffs","path":"/spiffs/images/shapes.png"}},{"type":"text","text":"..."}]...}
+```
+
+The tape keeps the request as the agent wrote it, so it holds no image
+bytes. A replay skips the net-image records, and the host checks them
+against the files before it starts (`backendstore image-check -tape T
+-root DIR`, codingbench replay and the agent server's replay), so a
+changed image fails the replay. A trace names each image by its SHA-256 and
+size: `serve -trace` replaces the base64 data of a request with them, and a
+trace read from a tape takes them from the net-image records
+(`backendstore trace RUN.tape.txt`).
+
+The image task set is `imagebench-cx`, run with
+`codingbench -task-set imagebench-cx`. Its five tasks attach images that
+`go run ./imagebench-cx.tools` draws (shapes, seven squares, the text
+`CX-7319`, stripes, and two images to compare), and their checks read the
+final reply: `answer-has` (a word, or `|` separated choices, in any case)
+and `answer-equals` (the exact text, for the count and the label). Every
+agent runs them, zclaw too, and no C reference replays beside them, since
+the C agents send no images.
+
+| Run | Model | Solved | Cost |
+|---|---|---|---|
+| codingbench-cx.test/scripted-stub-images | the scripted stub | 20 of 20 | free |
+| codingbench-cx.results/images-haiku-5-5 | claude-haiku-5-5 | 20 of 20 | $0.0026 |
+
+Both replay in `make test` and `make test-wasm`: run-tests replays the
+`images-*` runs of codingbench-cx.results with the scripted runs. Every
+replay of both runs is identical on the old loop, vm and cx.wasm.
+
+The Android app posts with `app.ModelRequest`, which does not read images
+yet, so `++image` works on the desktop only.
+
 ## Recording
 
 ```
