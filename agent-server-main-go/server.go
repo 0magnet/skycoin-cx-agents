@@ -42,10 +42,17 @@ type server struct {
 	mu sync.Mutex
 	// sandboxRuns names the active run of each busy sandbox.
 	sandboxRuns map[string]string
+	// runs holds every run loaded since start.
+	runs map[string]*run
+
+	backends     map[string]*backendConfig
+	backendNames []string
+	// clientBinary is this program, the run client of every run.
+	clientBinary string
 }
 
 func serverOpen(options serverOptions) (*server, error) {
-	s := &server{options: options, sandboxRuns: map[string]string{}, allowOrigins: map[string]bool{}}
+	s := &server{options: options, sandboxRuns: map[string]string{}, runs: map[string]*run{}, allowOrigins: map[string]bool{}}
 	var err error
 	if s.dataDir, err = filepath.Abs(options.dataDir); err != nil {
 		return nil, err
@@ -77,6 +84,15 @@ func serverOpen(options serverOptions) (*server, error) {
 		return nil, err
 	}
 	s.version = serverVersion()
+	if err := s.backendsLoad(); err != nil {
+		return nil, err
+	}
+	if s.clientBinary, err = os.Executable(); err != nil {
+		return nil, err
+	}
+	if err := s.runsRecover(); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -205,14 +221,6 @@ func (s *server) executors() []string {
 
 func (s *server) close() {}
 
-// shutdown is called on SIGINT and SIGTERM, before the HTTP server stops.
-func (s *server) shutdown() {}
-
-// runTokenValid accepts a run token on the run client paths of its run.
-func (s *server) runTokenValid(r *http.Request, token string) bool {
-	return false
-}
-
 // apiHandler is a handler that returns its error, which the wrapper
 // writes as the API error body.
 type apiHandler func(w http.ResponseWriter, r *http.Request) error
@@ -269,6 +277,15 @@ func (s *server) mux() *http.ServeMux {
 		api.RouteFileDelete:    s.fileDelete,
 		api.RouteAgentList:     s.agentList,
 		api.RouteAgentShow:     s.agentShow,
+		api.RouteRunStart:      s.runStart,
+		api.RouteRunList:       s.runList,
+		api.RouteRunShow:       s.runShow,
+		api.RouteRunDelete:     s.runDelete,
+		api.RouteRunSend:       s.runSend,
+		api.RouteRunStop:       s.runStop,
+		api.RouteRunClientPost: s.runClientPost,
+		api.RouteRunClientTool: s.runClientTool,
+		api.RouteRunClientHead: s.runClientHead,
 	}
 	for route, handler := range routes {
 		mux.Handle(route.Pattern(), handler)
@@ -290,8 +307,4 @@ func (s *server) serverShow(w http.ResponseWriter, r *http.Request) error {
 		Listen:     s.listen,
 		RunsActive: active,
 	})
-}
-
-func (s *server) backendList(w http.ResponseWriter, r *http.Request) error {
-	return jsonWrite(w, http.StatusOK, []api.Backend{{Name: "stub", Provider: "stub", Model: "stub", PricesKnown: true}})
 }

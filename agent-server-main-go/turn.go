@@ -1,0 +1,292 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
+)
+
+// turnLive is the live state of a turn whose cx process runs.
+type turnLive struct {
+	n   int
+	cmd *exec.Cmd
+	// totals sum the model rounds and tool runs of the turn so far.
+	totals api.Totals
+	// interrupt is why the server ended the process, "" when it ended on
+	// its own: stop, hold_limit, server_stop or wall_limit.
+	interrupt string
+	// done is closed when the turn has ended and the run is saved.
+	done chan struct{}
+	// startSnapshot is the snapshot of spiffs/ before the turn.
+	startSnapshot string
+}
+
+// processOutputMost caps what a turn's process may print on each stream.
+const processOutputMost = 4 << 20
+
+// outputCapped keeps the first limit bytes written to it.
+type outputCapped struct {
+	text  bytes.Buffer
+	limit int
+}
+
+func (o *outputCapped) Write(p []byte) (int, error) {
+	if room := o.limit - o.text.Len(); room > 0 {
+		o.text.Write(p[:min(len(p), room)])
+	}
+	return len(p), nil
+}
+
+// environmentAllowed are the only variables a child process gets, so no
+// key or other secret of the server's environment reaches it.
+var environmentAllowed = []string{"PATH", "HOME", "LANG", "TMPDIR"}
+
+func childEnvironment() []string {
+	var env []string
+	for _, name := range environmentAllowed {
+		if value, found := os.LookupEnv(name); found {
+			env = append(env, name+"="+value)
+		}
+	}
+	return env
+}
+
+// runLiveDir is the run's folder inside the sandbox folder, relative to
+// it. The agent's file tools only take /spiffs/ paths, so no tool of the
+// agent can reach it.
+func runLiveDir(id string) string {
+	return ".agent-run/" + id
+}
+
+// turnBeginLocked adds turn n to the run, makes its run token and marks the
+// run running. The caller has taken the sandbox slot.
+func (s *server) turnBeginLocked(r *run, message string) (int, error) {
+	n := len(r.info.Turns) + 1
+	token, err := randomHex(32)
+	if err != nil {
+		s.runSlotFreeLocked(r.info.Sandbox)
+		return 0, err
+	}
+	liveDir := filepath.Join(s.sandboxFolder(r.info.Sandbox), runLiveDir(r.info.ID))
+	if err := os.MkdirAll(liveDir, 0o700); err != nil {
+		s.runSlotFreeLocked(r.info.Sandbox)
+		return 0, err
+	}
+	if err := os.WriteFile(filepath.Join(liveDir, "client.token"), []byte(token), 0o600); err != nil {
+		s.runSlotFreeLocked(r.info.Sandbox)
+		return 0, err
+	}
+	now := time.Now()
+	t := api.Turn{N: n, Message: message, Start: now}
+	r.info.Turns = append(r.info.Turns, t)
+	r.info.State = api.RunStateRunning
+	r.info.Reason = ""
+	r.info.Boundary = ""
+	if r.info.Started.IsZero() {
+		r.info.Started = now
+	}
+	r.token = token
+	r.turn = &turnLive{n: n, done: make(chan struct{})}
+	r.changeSignal()
+	if err := s.turnSave(r.info.ID, t); err != nil {
+		return 0, err
+	}
+	return n, s.runSave(r)
+}
+
+// turnArguments are the cx arguments of turn n of a record or live run.
+func (s *server) turnArguments(info api.Run, n int) []string {
+	liveDir := runLiveDir(info.ID)
+	client := fmt.Sprintf("'%s' client -server http://%s -run %s -token-file %s/client.token", s.clientBinary, s.listen, info.ID, liveDir)
+	args := []string{
+		"--enable=file,net,osproc",
+		"--sandbox=" + s.sandboxFolder(info.Sandbox),
+		"--executor=" + info.Executor,
+		s.agentFolder(info.Agent),
+		"++p=" + info.Turns[n-1].Message,
+		"++mode=" + info.Mode,
+		"++backend=" + api.BackendURLName,
+		"++client=" + client,
+	}
+	if info.Mode == api.ModeRecord {
+		args = append(args, fmt.Sprintf("++tape=%s/turn-%d.tape", liveDir, n))
+	}
+	if len(info.CodeTools) > 0 {
+		args = append(args, "++code-tools="+strings.Join(info.CodeTools, ","), "++tool-command="+client+" tool")
+	}
+	return args
+}
+
+// turnRun runs the process of turn n and records its end. It runs in its
+// own goroutine and frees the sandbox when the turn ends.
+func (s *server) turnRun(r *run, n int) {
+	s.mu.Lock()
+	info := runCopy(r)
+	live := r.turn
+	s.mu.Unlock()
+	folder := s.sandboxFolder(info.Sandbox)
+	foldersErr := s.agentFoldersMake(info.Sandbox, info.Agent)
+	startSnapshot, snapshotErr := s.historyTurnStart(info, n)
+	if snapshotErr == nil {
+		snapshotErr = foldersErr
+	}
+	stdout := &outputCapped{limit: processOutputMost}
+	stderr := &outputCapped{limit: processOutputMost}
+	cmd := exec.Command(s.cxPath, s.turnArguments(info, n)...)
+	cmd.Dir = folder
+	cmd.Env = childEnvironment()
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	processGroupSet(cmd)
+	var runErr error
+	if snapshotErr != nil {
+		runErr = snapshotErr
+	} else {
+		s.mu.Lock()
+		live.cmd = cmd
+		live.startSnapshot = startSnapshot
+		if live.interrupt == "" {
+			runErr = cmd.Start()
+		} else {
+			runErr = errors.New("ended before it started")
+		}
+		s.mu.Unlock()
+	}
+	if runErr == nil {
+		wall := time.AfterFunc(time.Duration(info.WallSeconds)*time.Second, func() {
+			s.turnInterrupt(r, api.ReasonWallLimit)
+		})
+		runErr = cmd.Wait()
+		wall.Stop()
+		processGroupEnd(cmd)
+	}
+	s.turnEnd(r, n, cmd, runErr, stdout.text.Bytes(), stderr.text.Bytes())
+}
+
+// turnInterrupt ends the process of the run's turn for reason.
+func (s *server) turnInterrupt(r *run, reason string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r.turn == nil || r.turn.interrupt != "" {
+		return
+	}
+	r.turn.interrupt = reason
+	if r.turn.cmd != nil && r.turn.cmd.Process != nil {
+		processGroupEnd(r.turn.cmd)
+	}
+	s.holdRelease(r)
+}
+
+// turnEnd records the end of turn n: exit code, answer, tape, snapshots
+// and totals, and moves the run to its next state.
+func (s *server) turnEnd(r *run, n int, cmd *exec.Cmd, runErr error, stdout, stderr []byte) {
+	s.mu.Lock()
+	info := runCopy(r)
+	live := r.turn
+	interrupt := live.interrupt
+	s.mu.Unlock()
+	dir := s.runDir(info.ID)
+	folder := s.sandboxFolder(info.Sandbox)
+	liveDir := filepath.Join(folder, runLiveDir(info.ID))
+	t := info.Turns[n-1]
+	t.End = time.Now()
+	t.ExitCode = -1
+	if cmd.ProcessState != nil {
+		t.ExitCode = cmd.ProcessState.ExitCode()
+	}
+	t.Answer = strings.TrimSuffix(string(stdout), "\n")
+	os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d.stdout.txt", n)), stdout, 0o600)
+	if runErr != nil && !isExitError(runErr) {
+		stderr = append(stderr, []byte("agent-server: "+runErr.Error()+"\n")...)
+	}
+	os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d.stderr.txt", n)), stderr, 0o600)
+	suffix := ""
+	if interrupt != "" {
+		t.Interrupted = true
+		suffix = ".interrupted"
+	}
+	if tape, err := os.ReadFile(filepath.Join(liveDir, fmt.Sprintf("turn-%d.tape", n))); err == nil {
+		os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d%s.tape", n, suffix)), tape, 0o600)
+		if interrupt == "" {
+			t.TapeHash = hashHex(tape)
+		}
+	}
+	s.turnFilesCollect(info, n, liveDir, suffix)
+	os.RemoveAll(liveDir)
+	os.Remove(filepath.Join(folder, "net-request.json"))
+	os.Remove(filepath.Join(folder, "tool-input.json"))
+	t.StartSnapshot = live.startSnapshot
+	if interrupt != "" && live.startSnapshot != "" {
+		if err := s.snapshotRestore(info.Sandbox, live.startSnapshot); err != nil {
+			stderr = append(stderr, []byte("agent-server: restore of the turn start: "+err.Error()+"\n")...)
+		}
+	}
+	if interrupt == "" {
+		t.EndSnapshot, _ = s.historyTurnEnd(info, n, live.startSnapshot)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t.Totals = live.totals
+	t.Totals.WallSeconds = t.End.Sub(t.Start).Seconds()
+	r.info.Turns[n-1] = t
+	totalsAdd(&r.info.Totals, t.Totals)
+	r.info.Boundary = ""
+	switch {
+	case interrupt == api.ReasonHoldLimit || interrupt == api.ReasonServerStop:
+		r.info.State = api.RunStateCheckpointed
+		r.info.Reason = interrupt
+	case interrupt == api.ReasonUser:
+		r.info.State = api.RunStateStopped
+		r.info.Reason = api.ReasonUser
+	case interrupt == api.ReasonWallLimit:
+		r.info.State = api.RunStateFailed
+		r.info.Reason = api.ReasonWallLimit
+	case t.ExitCode == 0 || t.ExitCode == 1:
+		r.info.State = api.RunStateIdle
+		r.info.Reason = ""
+	default:
+		r.info.State = api.RunStateFailed
+		r.info.Reason = api.ReasonTurnFailed
+	}
+	r.info.Ended = t.End
+	r.token = ""
+	r.turn = nil
+	s.runSlotFreeLocked(info.Sandbox)
+	s.turnSave(info.ID, t)
+	s.runSave(r)
+	r.changeSignal()
+	close(live.done)
+}
+
+func isExitError(err error) bool {
+	var exit *exec.ExitError
+	return errors.As(err, &exit)
+}
+
+// turnFilesCollect keeps the other live files of a turn beside the run.
+func (s *server) turnFilesCollect(info api.Run, n int, liveDir, suffix string) {}
+
+// historyTurnStart takes the snapshot of spiffs/ before turn n (T58f).
+func (s *server) historyTurnStart(info api.Run, n int) (string, error) {
+	return "", nil
+}
+
+// historyTurnEnd takes the snapshot of spiffs/ after turn n (T58f).
+func (s *server) historyTurnEnd(info api.Run, n int, startSnapshot string) (string, error) {
+	return "", nil
+}
+
+// snapshotRestore writes a snapshot back to the sandbox's spiffs/ (T58f).
+func (s *server) snapshotRestore(sandbox, snapshot string) error {
+	return nil
+}
+
+// holdRelease wakes a request held at a boundary (T58e).
+func (s *server) holdRelease(r *run) {}

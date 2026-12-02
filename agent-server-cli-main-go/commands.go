@@ -24,6 +24,12 @@ var commands = []command{
 	{"file rm", "SANDBOX PATH", api.RouteFileDelete, fileRemove},
 	{"agent list", "", api.RouteAgentList, agentList},
 	{"agent show", "NAME", api.RouteAgentShow, agentShow},
+	{"run start", "-sandbox S -agent A -message M [-mode record|live] [-backend NAME] [-model M] [-code-tools run_cx] [-executor auto|old|vm] [-cache use|refresh|off] [-max-cost-usd D] [-max-reply-tokens N] [-reasoning off|low|default] [-wall-seconds N]", api.RouteRunStart, runStart},
+	{"run send", "RUN MESSAGE", api.RouteRunSend, runSend},
+	{"run stop", "RUN [-force]", api.RouteRunStop, runStop},
+	{"run list", "[-sandbox S] [-agent A] [-state S] [-limit N]", api.RouteRunList, runList},
+	{"run show", "RUN", api.RouteRunShow, runShow},
+	{"run rm", "RUN", api.RouteRunDelete, runRemove},
 }
 
 func serverShow(c *cli, args []string) error {

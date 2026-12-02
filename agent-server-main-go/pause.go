@@ -1,0 +1,129 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+
+	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
+)
+
+// boundaryWait holds a model request or tool run of a paused run until it
+// is resumed (T58e).
+func (s *server) boundaryWait(ctx context.Context, r *run, boundary string) error {
+	return nil
+}
+
+func (s *server) runStop(w http.ResponseWriter, r *http.Request) error {
+	var request api.RunStop
+	if err := jsonRead(r, &request); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	found, err := s.runFindLocked(r.PathValue("run"))
+	if err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	live := found.turn
+	if live == nil {
+		switch found.info.State {
+		case api.RunStateIdle, api.RunStateCheckpointed, api.RunStateFailed:
+			found.info.State = api.RunStateStopped
+			found.info.Reason = api.ReasonUser
+			found.changeSignal()
+			err = s.runSave(found)
+		default:
+			err = api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s", found.info.ID, found.info.State)
+		}
+		answer := runCopy(found)
+		s.mu.Unlock()
+		if err != nil {
+			return err
+		}
+		return jsonWrite(w, http.StatusOK, answer)
+	}
+	s.mu.Unlock()
+	s.turnInterrupt(found, api.ReasonUser)
+	<-live.done
+	s.mu.Lock()
+	answer := runCopy(found)
+	s.mu.Unlock()
+	return jsonWrite(w, http.StatusOK, answer)
+}
+
+// shutdown ends every turn in its process on SIGINT or SIGTERM. Each run
+// becomes checkpointed with its folder back at the turn start.
+func (s *server) shutdown() {
+	s.mu.Lock()
+	var waits []chan struct{}
+	var lives []*run
+	for _, r := range s.runs {
+		if r.turn != nil {
+			waits = append(waits, r.turn.done)
+			lives = append(lives, r)
+		}
+	}
+	s.mu.Unlock()
+	for _, r := range lives {
+		s.turnInterrupt(r, api.ReasonServerStop)
+	}
+	deadline := time.After(10 * time.Second)
+	for _, done := range waits {
+		select {
+		case <-done:
+		case <-deadline:
+			return
+		}
+	}
+}
+
+// runsRecover finds the runs that were active when the server last ended
+// and marks them checkpointed, reason server_stop, with the folder back at
+// the start of the interrupted turn. It never resumes a run on its own,
+// since that can spend money.
+func (s *server) runsRecover() error {
+	entries, err := os.ReadDir(filepath.Join(s.dataDir, "runs"))
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		info, err := s.runRead(e.Name())
+		if err != nil || !api.RunActive(info.State) {
+			continue
+		}
+		r := &run{info: info, changed: make(chan struct{}), updated: time.Now()}
+		if info.Mode == api.ModeReplay {
+			r.info.State = api.RunStateFailed
+		} else {
+			r.info.State = api.RunStateCheckpointed
+		}
+		r.info.Reason = api.ReasonServerStop
+		r.info.Boundary = ""
+		if n := len(info.Turns); n > 0 {
+			t := &r.info.Turns[n-1]
+			t.Interrupted = true
+			if t.StartSnapshot != "" {
+				if err := s.snapshotRestore(info.Sandbox, t.StartSnapshot); err != nil {
+					return err
+				}
+			}
+			liveDir := filepath.Join(s.sandboxFolder(info.Sandbox), runLiveDir(info.ID))
+			s.turnFilesCollect(info, n, liveDir, ".interrupted")
+			os.RemoveAll(liveDir)
+			if err := s.turnSave(info.ID, *t); err != nil {
+				return err
+			}
+		}
+		if err := s.runSave(r); err != nil {
+			return err
+		}
+		s.runs[info.ID] = r
+	}
+	return nil
+}

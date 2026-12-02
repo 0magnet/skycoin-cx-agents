@@ -1,0 +1,173 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"strings"
+
+	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
+)
+
+func runStart(c *cli, args []string) error {
+	flags := flag.NewFlagSet("run start", flag.ContinueOnError)
+	var request api.RunStart
+	flags.StringVar(&request.Sandbox, "sandbox", "", "sandbox to run in")
+	flags.StringVar(&request.Agent, "agent", "", "femtoclaw, mimiclaw or zclaw")
+	flags.StringVar(&request.Message, "message", "", "the first message")
+	flags.StringVar(&request.Mode, "mode", "", "record (default) or live")
+	flags.StringVar(&request.Backend, "backend", "", "backend name (default stub)")
+	flags.StringVar(&request.Model, "model", "", "model (default the backend's)")
+	codeTools := flags.String("code-tools", "", "code tools, run_cx")
+	flags.StringVar(&request.Executor, "executor", "", "auto, old or vm")
+	flags.StringVar(&request.Cache, "cache", "", "use, refresh or off")
+	maxCost := flags.Float64("max-cost-usd", -1, "cost limit in US dollars, 0 for none (default 1)")
+	flags.IntVar(&request.MaxReplyTokens, "max-reply-tokens", 0, "reply limit of the forwarded requests")
+	flags.StringVar(&request.Reasoning, "reasoning", "", "off, low or default (openrouter)")
+	flags.IntVar(&request.WallSeconds, "wall-seconds", 0, "wall time limit of a turn (default 600)")
+	positional, err := flagsParse(flags, args)
+	if err != nil {
+		return err
+	}
+	if err := positionalWant(positional); err != nil {
+		return err
+	}
+	if *codeTools != "" {
+		request.CodeTools = strings.Split(*codeTools, ",")
+	}
+	if *maxCost >= 0 {
+		request.MaxCostUSD = maxCost
+	}
+	answer, err := c.client.RunStart(request)
+	if err != nil {
+		return err
+	}
+	return runPrint(c, answer)
+}
+
+func runPrint(c *cli, answer api.Run) error {
+	return c.answerPrint(answer, func(w io.Writer) {
+		fmt.Fprintf(w, "run\t%s\nstate\t%s", answer.ID, answer.State)
+		if answer.Reason != "" {
+			fmt.Fprintf(w, " (%s)", answer.Reason)
+		}
+		if answer.Boundary != "" {
+			fmt.Fprintf(w, " at %s", answer.Boundary)
+		}
+		fmt.Fprintf(w, "\nsandbox\t%s\nagent\t%s %s\nmode\t%s, executor %s, cache %s\nbackend\t%s, model %s\n",
+			answer.Sandbox, answer.Agent, answer.AgentTreeHash, answer.Mode, answer.Executor, answer.Cache, answer.Backend, answer.Model)
+		if answer.ReplayOf != "" {
+			fmt.Fprintf(w, "replay of\t%s\n", answer.ReplayOf)
+		}
+		totalsPrint(w, answer.Totals)
+		for _, t := range answer.Turns {
+			fmt.Fprintf(w, "turn %d\texit %d, %d rounds, %d tool runs, tokens %d in %d out, $%.6f", t.N, t.ExitCode, t.Totals.Rounds, t.Totals.ToolRuns, t.Totals.TokensIn, t.Totals.TokensOut, t.Totals.CostUSD)
+			if t.Interrupted {
+				fmt.Fprint(w, ", interrupted")
+			}
+			fmt.Fprintf(w, "\n  message\t%s\n  answer\t%s\n", oneLine(t.Message), oneLine(t.Answer))
+		}
+		if answer.Replay != nil {
+			fmt.Fprintf(w, "replay same\t%v\n", answer.Replay.Same)
+			if answer.Replay.First != nil {
+				fmt.Fprintf(w, "first difference\tturn %d %s: %s\n", answer.Replay.First.Turn, answer.Replay.First.Value, answer.Replay.First.Message)
+			}
+		}
+	})
+}
+
+func totalsPrint(w io.Writer, t api.Totals) {
+	cost := fmt.Sprintf("$%.6f", t.CostUSD)
+	if t.CostUnknown {
+		cost += " and unknown"
+	}
+	fmt.Fprintf(w, "totals\t%d rounds, %d tool runs, tokens %d in %d out (cache read %d write %d), cost %s, saved $%.6f, cache %d hits %d misses\n",
+		t.Rounds, t.ToolRuns, t.TokensIn, t.TokensOut, t.CacheRead, t.CacheWrite, cost, t.CostSavedUSD, t.CacheHits, t.CacheMisses)
+}
+
+// oneLine shows a message on one line, cut at 200 bytes.
+func oneLine(text string) string {
+	text = strings.ReplaceAll(text, "\n", " / ")
+	if len(text) > 200 {
+		text = text[:200] + "..."
+	}
+	return text
+}
+
+func runSend(c *cli, args []string) error {
+	if err := positionalWant(args, "RUN", "MESSAGE"); err != nil {
+		return err
+	}
+	answer, err := c.client.RunSend(args[0], args[1])
+	if err != nil {
+		return err
+	}
+	if c.json {
+		return c.answerPrint(answer, nil)
+	}
+	fmt.Fprintf(c.out, "turn %d\n", answer.Turn)
+	return runPrint(c, answer.Run)
+}
+
+func runStop(c *cli, args []string) error {
+	flags := flag.NewFlagSet("run stop", flag.ContinueOnError)
+	force := flags.Bool("force", false, "end the process now instead of at the next boundary")
+	positional, err := flagsParse(flags, args)
+	if err != nil {
+		return err
+	}
+	if err := positionalWant(positional, "RUN"); err != nil {
+		return err
+	}
+	answer, err := c.client.RunStop(positional[0], *force)
+	if err != nil {
+		return err
+	}
+	return runPrint(c, answer)
+}
+
+func runList(c *cli, args []string) error {
+	flags := flag.NewFlagSet("run list", flag.ContinueOnError)
+	var filter api.RunListFilter
+	flags.StringVar(&filter.Sandbox, "sandbox", "", "only runs of this sandbox")
+	flags.StringVar(&filter.Agent, "agent", "", "only runs of this agent")
+	flags.StringVar(&filter.State, "state", "", "only runs in this state")
+	flags.IntVar(&filter.Limit, "limit", 0, "at most this many")
+	if _, err := flagsParse(flags, args); err != nil {
+		return err
+	}
+	answer, err := c.client.RunList(filter)
+	if err != nil {
+		return err
+	}
+	return c.answerPrint(answer, func(w io.Writer) {
+		fmt.Fprintln(w, "RUN\tSANDBOX\tAGENT\tMODE\tSTATE\tTURNS\tTOKENS IN\tOUT\tCOST")
+		for _, r := range answer {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t$%.6f\n", r.ID, r.Sandbox, r.Agent, r.Mode, r.State, r.Turns, r.TokensIn, r.TokensOut, r.CostUSD)
+		}
+	})
+}
+
+func runShow(c *cli, args []string) error {
+	if err := positionalWant(args, "RUN"); err != nil {
+		return err
+	}
+	answer, err := c.client.RunShow(args[0])
+	if err != nil {
+		return err
+	}
+	return runPrint(c, answer)
+}
+
+func runRemove(c *cli, args []string) error {
+	if err := positionalWant(args, "RUN"); err != nil {
+		return err
+	}
+	answer, err := c.client.RunDelete(args[0])
+	if err != nil {
+		return err
+	}
+	return c.answerPrint(answer, func(w io.Writer) {
+		fmt.Fprintf(w, "deleted\t%s\n", args[0])
+	})
+}

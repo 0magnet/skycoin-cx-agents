@@ -24,6 +24,13 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "client" {
+		if err := clientMain(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "agent-server client:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := serverMain(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "agent-server:", err)
 		os.Exit(1)

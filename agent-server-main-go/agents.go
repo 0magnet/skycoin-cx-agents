@@ -114,3 +114,20 @@ func (s *server) agentShow(w http.ResponseWriter, r *http.Request) error {
 	}
 	return jsonWrite(w, http.StatusOK, agent)
 }
+
+// agentFoldersNeeded are the spiffs/ folders an agent writes into without
+// making them, as on the device's flat file system.
+var agentFoldersNeeded = map[string][]string{
+	"femtoclaw": {"config", "memory", "sessions", "skills"},
+	"mimiclaw":  {"config", "memory", "sessions", "skills"},
+}
+
+// agentFoldersMake makes the folders the agent needs in a sandbox.
+func (s *server) agentFoldersMake(sandbox, agent string) error {
+	for _, folder := range agentFoldersNeeded[agent] {
+		if err := os.MkdirAll(filepath.Join(s.sandboxSpiffs(sandbox), folder), 0o700); err != nil {
+			return err
+		}
+	}
+	return nil
+}
