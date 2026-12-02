@@ -1,0 +1,3 @@
+--- outbound channel=cli chat_id=1 bytes=91
+Stub 58a88eb1c1d9: the tools returned 1 result(s):
+OK: wrote 868 bytes to /spiffs/unique.cx

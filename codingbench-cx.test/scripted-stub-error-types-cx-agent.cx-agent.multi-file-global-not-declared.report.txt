@@ -1,0 +1,2 @@
+Stub 049eb0ae734a: the tools returned 1 result(s):
+OK: wrote 284 bytes to /spiffs/receipt.cx

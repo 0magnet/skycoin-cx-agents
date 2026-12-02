@@ -1,0 +1,2 @@
+Stub 40c96c62ae3d: the tools returned 1 result(s):
+OK: wrote 826 bytes to /spiffs/wc.cx

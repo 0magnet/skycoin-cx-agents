@@ -1,0 +1,13 @@
+--- outbound channel=cli chat_id=1 bytes=192
+Stub 1ada3dbbbd19: the tools returned 2 result(s):
+exit code 0
+stdout:
+11
+-2
+
+stderr:
+
+---
+check 1 of 2, output max.cx: PASS
+check 2 of 2, contains max.cx '-8, -2, -5': PASS
+2 of 2 checks pass

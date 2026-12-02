@@ -1,0 +1,2 @@
+Stub ee3e47d05d67: the tools returned 1 result(s):
+OK: wrote 336 bytes to /spiffs/names.cx

@@ -1,0 +1,7 @@
+--- outbound channel=cli chat_id=1 bytes=181
+Stub 0cbec30fbddc: the tools returned 3 result(s):
+OK: wrote 184 bytes to /spiffs/lib/money.cx
+---
+OK: wrote 148 bytes to /spiffs/main.cx
+---
+OK: wrote 395 bytes to /spiffs/tests.cx

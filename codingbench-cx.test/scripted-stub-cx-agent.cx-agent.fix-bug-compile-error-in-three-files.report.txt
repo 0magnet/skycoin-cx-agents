@@ -1,0 +1,2 @@
+Stub b8d04c67c805: the tools returned 1 result(s):
+OK: edited /spiffs/src/c.cx (replaced 8 bytes with 6 bytes)

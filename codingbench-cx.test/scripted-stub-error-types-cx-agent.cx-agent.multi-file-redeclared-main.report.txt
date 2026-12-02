@@ -1,0 +1,2 @@
+Stub 493a7d834527: the tools returned 1 result(s):
+OK: wrote 153 bytes to /spiffs/stats.cx

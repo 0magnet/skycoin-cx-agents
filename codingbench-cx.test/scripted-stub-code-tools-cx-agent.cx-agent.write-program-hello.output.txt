@@ -1,0 +1,11 @@
+--- outbound channel=cli chat_id=1 bytes=145
+Stub c8a4f3d7ea51: the tools returned 2 result(s):
+exit code 0
+stdout:
+hello
+
+stderr:
+
+---
+check 1 of 1, output hello.cx: PASS
+1 of 1 checks pass

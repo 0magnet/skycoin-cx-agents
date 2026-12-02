@@ -1,0 +1,2 @@
+Stub 6581b2043739: the tools returned 1 result(s):
+OK: wrote 235 bytes to /spiffs/squares.cx
