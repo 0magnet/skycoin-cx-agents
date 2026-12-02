@@ -5,7 +5,7 @@
 # its ++cc, ++cx, ++cx-wasm and ++tests arguments.
 #
 # cx comes from $CX when set, else it is built from the skycoin-cx checkout
-# in $SKYCOIN_CX_DIR, else installed with go install at $SKYCOIN_CX_VERSION.
+# in $SKYCOIN_CX_DIR, else from the skycoin-cx version go.mod pins.
 # CX=microagents-cx.tools/cx-wasm.sh with CX_WASM=/path/to/cx.wasm tests
 # cx.wasm, and the runner itself then runs on build/microagents/cx, since
 # js/wasm cannot start a process. The C references need a C compiler (CC)
@@ -19,7 +19,7 @@ build=$root/build/microagents
 mkdir -p "$build"
 export GOWORK=off
 
-(cd "$root/microagents-cx.tools" && go build -o "$build/backendstore" .)
+(cd "$root" && go build -o "$build/backendstore" ./microagents-cx.tools)
 for tool in testgen portlayout codingbench; do
 	cp "$build/backendstore" "$build/$tool"
 done
@@ -28,9 +28,8 @@ runner=${CX:-}
 if [ -z "$runner" ] || [ -n "${CX_WASM:-}" ]; then
 	if [ -n "${SKYCOIN_CX_DIR:-}" ]; then
 		(cd "$SKYCOIN_CX_DIR" && go build -o "$build/cx" ./t11-cx-command-cx)
-	elif [ ! -x "$build/cx" ] || [ -z "${CX_WASM:-}" ]; then
-		GOBIN="$build" go install "github.com/skycoin/skycoin-cx/t11-cx-command-cx@${SKYCOIN_CX_VERSION:-main}"
-		mv "$build/t11-cx-command-cx" "$build/cx"
+	else
+		(cd "$root" && go build -o "$build/cx" github.com/skycoin/skycoin-cx/t11-cx-command-cx)
 	fi
 	runner=$build/cx
 fi

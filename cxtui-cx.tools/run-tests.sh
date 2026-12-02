@@ -1,13 +1,41 @@
 #!/bin/sh
-# test-cx-tui.sh runs cx-tui on the PC with the CX interpreter, for each
+# run-tests.sh runs cx-tui on the PC with the CX interpreter, for each
 # micro agent. The TUI replays the agent's replay-determinism tape, typed
 # one line per recorded message on its terminal input, then runs the
 # squares example with /run. Its output must equal
 # cxtui-cx.test/AGENT-replay.expected-output.txt. UPDATE=1 rewrites those.
+# cx is $CX, else built from SKYCOIN_CX_DIR, else the version go.mod pins.
 set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
-. "$root/bin/test-cx-common.sh"
-cxBuild
+build=$root/build/microagents
+mkdir -p "$build"
+export GOWORK=off
+if [ -n "${CX:-}" ]; then
+	cx=$CX
+elif [ -n "${SKYCOIN_CX_DIR:-}" ]; then
+	(cd "$SKYCOIN_CX_DIR" && go build -o "$build/cx" ./t11-cx-command-cx) || exit 1
+	cx=$build/cx
+else
+	(cd "$root" && go build -o "$build/cx" github.com/skycoin/skycoin-cx/t11-cx-command-cx) || exit 1
+	cx=$build/cx
+fi
+
+# firstError prints the first line of a cx error log that is not a warning.
+firstError() {
+	grep -v '^warning' "$1" | grep -m1 . || echo "no message"
+}
+
+# resultReport NAME EXIT OUT EXPECTED ERR prints PASS when the run exited 0
+# with the expected bytes and FAIL otherwise, which it returns as 1.
+resultReport() {
+	if [ "$2" -eq 0 ] && cmp -s "$3" "$4"; then
+		echo "PASS $1: $(wc -c < "$3") bytes equal to the expected output"
+		return 0
+	fi
+	echo "FAIL $1: exit $2, $(firstError "$5")"
+	return 1
+}
+
 work=$build/cxtui-test
 failed=0
 for agent in femtoclaw mimiclaw zclaw; do
