@@ -28,6 +28,9 @@ type turnLive struct {
 	startSnapshot string
 	// clockFile says the turn has a clock values file.
 	clockFile bool
+	// resume runs the turn with ++mode=resume on the tape it left at a
+	// checkpoint (T58j), so it needs no cache.
+	resume bool
 }
 
 // processOutputMost caps what a turn's process may print on each stream.
@@ -82,12 +85,24 @@ func (s *server) turnBeginLocked(r *run, message string) (int, error) {
 // model requests match the cached ones.
 func (s *server) turnRerunLocked(r *run, n int) error {
 	t := &r.info.Turns[n-1]
+	partial, err := os.ReadFile(filepath.Join(s.runDir(r.info.ID), fmt.Sprintf("turn-%d.interrupted.tape", n)))
+	resume := err == nil && r.info.Mode == api.ModeRecord
 	clock := r.info.Clock
-	if len(clock) == 0 {
+	if len(clock) == 0 && !resume {
 		clock = []int64{t.Start.Unix()}
 	}
 	*t = api.Turn{N: n, Message: t.Message, Start: time.Now(), StartSnapshot: t.StartSnapshot}
-	return s.turnPrepareLocked(r, n, clock)
+	if err := s.turnPrepareLocked(r, n, clock); err != nil {
+		return err
+	}
+	if resume {
+		liveDir := filepath.Join(s.sandboxFolder(r.info.Sandbox), runLiveDir(r.info.ID))
+		if err := os.WriteFile(filepath.Join(liveDir, fmt.Sprintf("turn-%d.tape", n)), partial, 0o600); err != nil {
+			return err
+		}
+		r.turn.resume = true
+	}
+	return nil
 }
 
 // turnPrepareLocked writes the run token and the clock values of turn n
@@ -132,7 +147,11 @@ func (s *server) turnPrepareLocked(r *run, n int, clock []int64) error {
 }
 
 // turnArguments are the cx arguments of turn n of a record or live run.
-func (s *server) turnArguments(info api.Run, n int, clockFile bool) []string {
+func (s *server) turnArguments(info api.Run, n int, clockFile, resume bool) []string {
+	mode := info.Mode
+	if resume {
+		mode = "resume"
+	}
 	liveDir := runLiveDir(info.ID)
 	client := fmt.Sprintf("'%s' client -server http://%s -run %s -token-file %s/client.token", s.clientBinary, s.listen, info.ID, liveDir)
 	args := []string{
@@ -142,12 +161,12 @@ func (s *server) turnArguments(info api.Run, n int, clockFile bool) []string {
 		fmt.Sprintf("--trace=%s/turn-%d.cxtrace", liveDir, n),
 		s.agentFolder(info.Agent),
 		"++p=" + info.Turns[n-1].Message,
-		"++mode=" + info.Mode,
+		"++mode=" + mode,
 		"++backend=" + api.BackendURLName,
 		"++client=" + client,
 	}
 	if info.Mode == api.ModeRecord {
-		args = append(args, fmt.Sprintf("++tape=%s/turn-%d.tape", liveDir, n))
+		args = append(args, fmt.Sprintf("++tape=%s/turn-%d.tape", liveDir, n), "++tape-sync=1")
 	}
 	if clockFile {
 		args = append(args, fmt.Sprintf("++clock=%s/turn-%d.clock", liveDir, n))
@@ -173,7 +192,7 @@ func (s *server) turnRun(r *run, n int) {
 	}
 	stdout := &outputCapped{limit: processOutputMost}
 	stderr := &outputCapped{limit: processOutputMost}
-	cmd := exec.Command(s.cxPath, s.turnArguments(info, n, live.clockFile)...)
+	cmd := exec.Command(s.cxPath, s.turnArguments(info, n, live.clockFile, live.resume)...)
 	cmd.Dir = folder
 	cmd.Env = childEnvironment()
 	cmd.Stdout = stdout
@@ -331,5 +350,18 @@ func isExitError(err error) bool {
 	return errors.As(err, &exit)
 }
 
-// turnFilesCollect keeps the other live files of a turn beside the run.
-func (s *server) turnFilesCollect(info api.Run, n int, liveDir, suffix string) {}
+// turnFilesCollect keeps the cx trace of a turn beside the run, and the
+// tape of an interrupted turn, which ++tape-sync wrote up to the point it
+// ended, for a resume.
+func (s *server) turnFilesCollect(info api.Run, n int, liveDir, suffix string) {
+	keep := []string{"cxtrace"}
+	if suffix != "" {
+		keep = append(keep, "tape")
+	}
+	for _, kind := range keep {
+		target := filepath.Join(s.runDir(info.ID), fmt.Sprintf("turn-%d%s.%s", n, suffix, kind))
+		if content, err := os.ReadFile(filepath.Join(liveDir, fmt.Sprintf("turn-%d.%s", n, kind))); err == nil {
+			os.WriteFile(target, content, 0o600)
+		}
+	}
+}

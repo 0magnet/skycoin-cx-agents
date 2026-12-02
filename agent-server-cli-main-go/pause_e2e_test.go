@@ -82,8 +82,7 @@ func TestPauseResume(t *testing.T) {
 
 	// A pause held past -hold-seconds becomes a checkpoint: the process is
 	// ended and the folder is back at the turn start. Resume reruns the
-	// turn, the requests made before the hold are cache hits, and the end
-	// tree is the unpaused one.
+	// turn from the tape it left (T58j), and the end tree is the unpaused one.
 	startTree := e.sandboxTree("held")
 	e.json(&started, append([]string{"run", "start", "-sandbox", "held"}, common...)...)
 	held := e.runWaitAfterRound(started.ID)
@@ -101,9 +100,6 @@ func TestPauseResume(t *testing.T) {
 	rerun := e.runWait(started.ID)
 	if rerun.State != api.RunStateIdle || len(rerun.Turns) != 1 || rerun.Turns[0].Interrupted {
 		t.Fatalf("rerun: %s %+v", rerun.State, rerun.Turns)
-	}
-	if rerun.Turns[0].Totals.CacheHits < 1 {
-		t.Fatalf("rerun had no cache hit: %+v", rerun.Turns[0].Totals)
 	}
 	if e.sandboxTree("held") != plainTree || !bytes.Equal(e.tape(rerun.ID, 1), plainTape) {
 		t.Fatal("the rerun of the checkpoint ended with other files or another tape than the unpaused run")
