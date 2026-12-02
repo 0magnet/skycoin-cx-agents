@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -123,7 +124,7 @@ func TestImportFillsStoreFromTape(t *testing.T) {
 	}
 	defer db.Close()
 	s := &memoServer{db: db}
-	status, response, found, err := s.lookup(StoreKey(ProviderAnthropic, "", []byte(`{"a":"\n"}`)))
+	status, response, found, err := s.lookup(modelbackend.StoreKey(modelbackend.ProviderAnthropic, "", 0, nil, []byte(`{"a":"\n"}`)))
 	if err != nil || !found || status != 200 || string(response) != "{\"ok\":1}\n" {
 		t.Fatalf("lookup: %d %q %v %v", status, response, found, err)
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -151,22 +152,22 @@ func TestPiFinalReply(t *testing.T) {
 // million tokens, and prices a round with them.
 func TestModelPricesOpenRouterParse(t *testing.T) {
 	list := `{"data":[{"id":"qwen/qwen3.8-27b","pricing":{"prompt":"0.0000002","completion":"0.0000008","input_cache_read":"0.00000005"}},{"id":"free/model","pricing":{"prompt":"0","completion":"0"}}]}`
-	prices, err := modelPricesOpenRouterParse([]byte(list))
+	prices, err := modelbackend.PricesOpenRouterParse([]byte(list))
 	if err != nil {
 		t.Fatal(err)
 	}
 	p := prices["qwen/qwen3.8-27b"]
 	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
-	if !near(p.input, 0.2) || !near(p.output, 0.8) || !near(p.cacheRead, 0.05) || !near(p.cacheWrite, 0.2) {
+	if !near(p.Input, 0.2) || !near(p.Output, 0.8) || !near(p.CacheRead, 0.05) || !near(p.CacheWrite, 0.2) {
 		t.Errorf("price %+v", p)
 	}
-	modelPrices["qwen/qwen3.8-27b"] = p
-	defer delete(modelPrices, "qwen/qwen3.8-27b")
+	modelbackend.PriceSet("qwen/qwen3.8-27b", p)
+	defer modelbackend.PriceDelete("qwen/qwen3.8-27b")
 	cost, err := tapeCostUSD([]tapeRound{{usage: true, model: "qwen/qwen3.8-27b", tokensIn: 1000000, tokensOut: 500000, tokensCacheRead: 2000000}}, "")
 	if err != nil || !near(cost, 0.2+0.4+0.1) {
 		t.Errorf("cost %v %v, want 0.7", cost, err)
 	}
-	if _, err := modelPricesOpenRouterParse([]byte(`{"data":[]}`)); err == nil {
+	if _, err := modelbackend.PricesOpenRouterParse([]byte(`{"data":[]}`)); err == nil {
 		t.Error("an empty list parsed, want an error")
 	}
 }
@@ -227,16 +228,16 @@ func TestModelPriceLoad(t *testing.T) {
 	if err := os.WriteFile(list, []byte(`{"data":[{"id":"qwen/qwen-test-27b","pricing":{"prompt":"0.000001","completion":"0.000002"}}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	defer delete(modelPrices, "qwen/qwen-test-27b")
-	if err := modelPriceLoad("claude-haiku-5-5", "http://127.0.0.1:1/unused"); err != nil {
+	defer modelbackend.PriceDelete("qwen/qwen-test-27b")
+	if err := modelbackend.PriceLoad("claude-haiku-5-5", "http://127.0.0.1:1/unused"); err != nil {
 		t.Fatalf("a priced model fetched the list: %v", err)
 	}
 	server := httptest.NewServer(http.FileServer(http.Dir(filepath.Dir(list))))
 	defer server.Close()
-	if err := modelPriceLoad("qwen/qwen-test-27b", server.URL+"/models.json"); err != nil {
+	if err := modelbackend.PriceLoad("qwen/qwen-test-27b", server.URL+"/models.json"); err != nil {
 		t.Fatal(err)
 	}
-	if p, found := modelPriceFind("qwen/qwen-test-27b"); !found || p.input != 1 || p.output != 2 {
+	if p, found := modelbackend.PriceFind("qwen/qwen-test-27b"); !found || p.Input != 1 || p.Output != 2 {
 		t.Errorf("price %+v %v", p, found)
 	}
 }

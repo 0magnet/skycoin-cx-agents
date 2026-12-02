@@ -10,6 +10,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"html"
 	"os"
 	"path/filepath"
@@ -64,7 +65,7 @@ func compareAgents(c *config) error {
 			continue
 		}
 		if model != r.model {
-			if err := modelPriceLoad(r.model, c.priceList); err != nil {
+			if err := modelbackend.PriceLoad(r.model, c.priceList); err != nil {
 				return err
 			}
 		}

@@ -18,7 +18,7 @@ func TestStubUsageIsEstimated(t *testing.T) {
 	}
 	var reply struct {
 		Content json.RawMessage `json:"content"`
-		Usage   anthropicUsage  `json:"usage"`
+		Usage   modelstub.Usage `json:"usage"`
 	}
 	if err := json.Unmarshal(data, &reply); err != nil {
 		t.Fatal(err)

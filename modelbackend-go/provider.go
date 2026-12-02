@@ -1,4 +1,8 @@
-package main
+// Package modelbackend forwards the Anthropic Messages requests of the
+// agents to a model provider, translates them for OpenAI chat completions
+// APIs, keys them for a reply store and prices their replies. backendstore
+// and the agent server share it.
+package modelbackend
 
 import (
 	"bytes"
@@ -34,11 +38,17 @@ var ProviderDefaultUpstream = map[string]string{
 }
 
 // StoreKey is the key of a request in the store: the hex SHA-256 of the
-// provider, the model the request goes to and the request bytes, so the
-// replies of two providers or two models never meet.
-func StoreKey(provider, model string, body []byte) string {
+// provider, the model the request goes to, the reply limit and reasoning
+// the forwarded copy carries, and the request bytes, so a reply is only
+// reused for a request that goes upstream the same. With no reply limit and
+// no reasoning the key is the one stores were recorded with before.
+func StoreKey(provider, model string, maxTokens int, reasoning json.RawMessage, body []byte) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "backendstore key 2\x00%s\x00%s\x00", provider, model)
+	if maxTokens == 0 && len(reasoning) == 0 {
+		fmt.Fprintf(h, "backendstore key 2\x00%s\x00%s\x00", provider, model)
+	} else {
+		fmt.Fprintf(h, "backendstore key 3\x00%s\x00%s\x00%d\x00%s\x00", provider, model, maxTokens, reasoning)
+	}
 	h.Write(body)
 	return hex.EncodeToString(h.Sum(nil))
 }
@@ -53,9 +63,9 @@ func RequestModel(body []byte) string {
 	return r.Model
 }
 
-// requestModelSet returns the request with its model replaced, keeping the
+// RequestModelSet returns the request with its model replaced, keeping the
 // other fields as they are.
-func requestModelSet(body []byte, model string) ([]byte, error) {
+func RequestModelSet(body []byte, model string) ([]byte, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(body, &fields); err != nil {
 		return nil, err
@@ -65,12 +75,12 @@ func requestModelSet(body []byte, model string) ([]byte, error) {
 	return json.Marshal(fields)
 }
 
-// requestCacheMark returns the request with a cache breakpoint on its system
+// RequestCacheMark returns the request with a cache breakpoint on its system
 // prompt, so the tools and the system prompt are cached as one prefix
 // (https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
 // A system string becomes one text block, and a block array gets the mark
 // on its last block. A request with no system prompt is returned as it is.
-func requestCacheMark(body []byte) ([]byte, error) {
+func RequestCacheMark(body []byte) ([]byte, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(body, &fields); err != nil {
 		return nil, err
@@ -111,14 +121,14 @@ func requestCacheMark(body []byte) ([]byte, error) {
 	return json.Marshal(fields)
 }
 
-// providerForward sends an Anthropic request body to the provider at
+// Forward sends an Anthropic request body to the provider at
 // upstream and returns the reply as an Anthropic reply.
-func providerForward(provider, upstream, apiKey, apiVersion string, body []byte) (int, []byte, error) {
+func Forward(provider, upstream, apiKey, apiVersion string, body []byte) (int, []byte, error) {
 	if upstream == "" {
 		return 0, nil, errors.New("a live request with no upstream")
 	}
 	outgoing := body
-	if providerOpenAIFormat(provider) {
+	if ProviderOpenAIFormat(provider) {
 		var err error
 		if outgoing, err = OpenAIRequestFromAnthropic(body); err != nil {
 			return 0, nil, err
@@ -151,7 +161,7 @@ func providerForward(provider, upstream, apiKey, apiVersion string, body []byte)
 	if err != nil {
 		return 0, nil, err
 	}
-	if providerOpenAIFormat(provider) {
+	if ProviderOpenAIFormat(provider) {
 		return AnthropicReplyFromOpenAI(resp.StatusCode, reply)
 	}
 	return resp.StatusCode, reply, nil
@@ -500,7 +510,7 @@ func OpenAIReplyFromAnthropic(status int, body []byte) (int, []byte, error) {
 // OpenAI request is translated to the Anthropic request the stub reads, and
 // the stub's reply back to an OpenAI reply.
 func StubReplyInFormat(format string, body []byte) (int, []byte, error) {
-	if !providerOpenAIFormat(format) {
+	if !ProviderOpenAIFormat(format) {
 		return modelstub.ReplyFor(body)
 	}
 	request, err := AnthropicRequestFromOpenAI(body)
@@ -514,9 +524,9 @@ func StubReplyInFormat(format string, body []byte) (int, []byte, error) {
 	return OpenAIReplyFromAnthropic(status, reply)
 }
 
-// providerOpenAIFormat reports whether provider speaks OpenAI chat
+// ProviderOpenAIFormat reports whether provider speaks OpenAI chat
 // completions.
-func providerOpenAIFormat(provider string) bool {
+func ProviderOpenAIFormat(provider string) bool {
 	return provider == ProviderOpenAI || provider == ProviderOpenRouter
 }
 
@@ -536,9 +546,9 @@ func ReasoningJSON(setting string) (json.RawMessage, error) {
 	return nil, fmt.Errorf("unknown reasoning %q, want off, low or default", setting)
 }
 
-// requestLimitsSet returns the request with its max_tokens and reasoning
+// RequestLimitsSet returns the request with its max_tokens and reasoning
 // fields replaced when set, keeping the other fields as they are.
-func requestLimitsSet(body []byte, maxTokens int, reasoning json.RawMessage) ([]byte, error) {
+func RequestLimitsSet(body []byte, maxTokens int, reasoning json.RawMessage) ([]byte, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(body, &fields); err != nil {
 		return nil, err

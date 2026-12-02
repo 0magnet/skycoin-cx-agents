@@ -20,6 +20,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"io"
 	"io/fs"
 	"net"
@@ -86,7 +87,7 @@ func usage() {
 }
 
 // memoServer answers the model requests of a port. With memo it keeps each
-// reply in db under StoreKey, and in replay it answers from db alone.
+// reply in db under modelbackend.StoreKey, and in replay it answers from db alone.
 // Without memo it forwards every request and keeps nothing.
 type memoServer struct {
 	db          *bolt.DB
@@ -113,31 +114,31 @@ type memoServer struct {
 func (s *memoServer) forward(body []byte) (int, []byte, error) {
 	var err error
 	if s.model != "" {
-		if body, err = requestModelSet(body, s.model); err != nil {
+		if body, err = modelbackend.RequestModelSet(body, s.model); err != nil {
 			return 0, nil, err
 		}
 	}
 	if s.maxTokens > 0 || s.reasoning != nil {
-		if body, err = requestLimitsSet(body, s.maxTokens, s.reasoning); err != nil {
+		if body, err = modelbackend.RequestLimitsSet(body, s.maxTokens, s.reasoning); err != nil {
 			return 0, nil, err
 		}
 	}
-	if s.cache && s.provider == ProviderAnthropic {
-		if body, err = requestCacheMark(body); err != nil {
+	if s.cache && s.provider == modelbackend.ProviderAnthropic {
+		if body, err = modelbackend.RequestCacheMark(body); err != nil {
 			return 0, nil, err
 		}
 	}
-	return providerForward(s.provider, s.upstream, s.apiKey, s.apiVersion, body)
+	return modelbackend.Forward(s.provider, s.upstream, s.apiKey, s.apiVersion, body)
 }
 
-// keyOf is the store key of a request: its provider, the model it goes to
-// and its bytes.
+// keyOf is the store key of a request: its provider, the model it goes to,
+// the reply limit and reasoning of the forwarded copy, and its bytes.
 func (s *memoServer) keyOf(body []byte) string {
 	model := s.model
 	if model == "" {
-		model = RequestModel(body)
+		model = modelbackend.RequestModel(body)
 	}
-	return StoreKey(s.provider, model, body)
+	return modelbackend.StoreKey(s.provider, model, s.maxTokens, s.reasoning, body)
 }
 
 func (s *memoServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -291,14 +292,14 @@ func runServe(args []string) error {
 	storePath := flags.String("store", "", "bbolt store file, not used with -memo=false")
 	mode := flags.String("mode", "replay", "record or replay, with -memo")
 	memo := flags.Bool("memo", true, "keep each reply in -store and answer from it; false forwards every request live and keeps nothing")
-	provider := flags.String("provider", ProviderAnthropic, "API of -upstream: anthropic (Messages), openai (chat completions, also Ollama and llama.cpp) or openrouter (chat completions)")
+	provider := flags.String("provider", modelbackend.ProviderAnthropic, "API of -upstream: anthropic (Messages), openai (chat completions, also Ollama and llama.cpp) or openrouter (chat completions)")
 	model := flags.String("model", "", "model every request goes to, instead of the one the port names")
 	cache := flags.Bool("cache", true, "anthropic provider: mark the system prompt of each forwarded request for prompt caching; the store and the tape keep the request unmarked")
 	address := flags.String("listen", "127.0.0.1:0", "listen address")
 	maxTokens := flags.Int("max-tokens", 0, "max_tokens of every forwarded request instead of the port's, 0 keeps the port's; the store and the tape keep the port's request")
 	reasoning := flags.String("reasoning", "default", "openrouter provider: off or low sets the reasoning field of every forwarded request, default sends none")
 	addressFile := flags.String("address-file", "", "file that receives the server URL once it listens")
-	upstream := flags.String("upstream", "", "URL of the provider's API that a live request goes to, e.g. "+ProviderDefaultUpstream[ProviderAnthropic]+", "+ProviderDefaultUpstream[ProviderOpenAI]+" or "+ProviderDefaultUpstream[ProviderOpenRouter])
+	upstream := flags.String("upstream", "", "URL of the provider's API that a live request goes to, e.g. "+modelbackend.ProviderDefaultUpstream[modelbackend.ProviderAnthropic]+", "+modelbackend.ProviderDefaultUpstream[modelbackend.ProviderOpenAI]+" or "+modelbackend.ProviderDefaultUpstream[modelbackend.ProviderOpenRouter])
 	apiKeyEnv := flags.String("api-key-env", "ANTHROPIC_API_KEY", "environment variable holding the provider's API key, none for a local server; OPENROUTER_API_KEY by default for openrouter")
 	apiKeyFile := flags.String("api-key-file", "", "file holding the provider's API key, read once at start instead of -api-key-env; keep it mode 0600")
 	allowOrigin := flags.String("allow-origin", "", "comma separated origins of browser pages that may use this serve, such as https://skycoin.github.io, or * for any; a request from any other origin is refused")
@@ -307,19 +308,19 @@ func runServe(args []string) error {
 	tapePath := flags.String("tape", "", "file that receives a net-request and a net-reply tape record per request, for a client that writes no tape")
 	metricsPath := flags.String("metrics", "", "file that receives the round times of the requests in the codingbench metrics format")
 	flags.Parse(args)
-	if _, known := ProviderDefaultUpstream[*provider]; !known {
-		return fmt.Errorf("unknown provider %q, want %s, %s or %s", *provider, ProviderAnthropic, ProviderOpenAI, ProviderOpenRouter)
+	if _, known := modelbackend.ProviderDefaultUpstream[*provider]; !known {
+		return fmt.Errorf("unknown provider %q, want %s, %s or %s", *provider, modelbackend.ProviderAnthropic, modelbackend.ProviderOpenAI, modelbackend.ProviderOpenRouter)
 	}
-	reasoningField, err := ReasoningJSON(*reasoning)
+	reasoningField, err := modelbackend.ReasoningJSON(*reasoning)
 	if err != nil {
 		return err
 	}
-	if reasoningField != nil && *provider != ProviderOpenRouter {
+	if reasoningField != nil && *provider != modelbackend.ProviderOpenRouter {
 		return errors.New("-reasoning off or low needs -provider openrouter")
 	}
 	keySet := false
 	flags.Visit(func(f *flag.Flag) { keySet = keySet || f.Name == "api-key-env" })
-	if *provider == ProviderOpenRouter && !keySet {
+	if *provider == modelbackend.ProviderOpenRouter && !keySet {
 		*apiKeyEnv = "OPENROUTER_API_KEY"
 	}
 	apiKey, err := serveAPIKeyRead(*apiKeyFile, *apiKeyEnv)
@@ -477,7 +478,7 @@ func (s *stubServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	status, reply, err := StubReplyInFormat(s.format, body)
+	status, reply, err := modelbackend.StubReplyInFormat(s.format, body)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -495,7 +496,7 @@ func runStub(args []string) error {
 	flags := flag.NewFlagSet("stub", flag.ExitOnError)
 	address := flags.String("listen", "127.0.0.1:0", "listen address")
 	addressFile := flags.String("address-file", "", "file that receives the server URL once it listens")
-	format := flags.String("format", ProviderAnthropic, "request and reply format of the stub: anthropic or openai")
+	format := flags.String("format", modelbackend.ProviderAnthropic, "request and reply format of the stub: anthropic or openai")
 	headFile := flags.String("head-file", "", "file that receives what backendstore head prints for a [[head ...]] directive")
 	tracePath := flags.String("trace", "", "file that receives an llm event and its tool events per request, as serve -trace")
 	flags.Parse(args)
@@ -503,7 +504,7 @@ func runStub(args []string) error {
 	if err != nil {
 		return err
 	}
-	if _, known := ProviderDefaultUpstream[*format]; !known {
+	if _, known := modelbackend.ProviderDefaultUpstream[*format]; !known {
 		return fmt.Errorf("unknown format %q", *format)
 	}
 	server := &stubServer{format: *format, headFile: *headFile, stopChannel: make(chan struct{})}
@@ -584,7 +585,7 @@ func runImport(args []string) error {
 	flags := flag.NewFlagSet("import", flag.ExitOnError)
 	tapePath := flags.String("tape", "tape.txt", "tape file")
 	storePath := flags.String("store", "store.bolt", "bbolt store file to create")
-	provider := flags.String("provider", ProviderAnthropic, "provider the tape was recorded with, part of the store key")
+	provider := flags.String("provider", modelbackend.ProviderAnthropic, "provider the tape was recorded with, part of the store key")
 	model := flags.String("model", "", "model the tape was recorded with when serve had -model, part of the store key")
 	flags.Parse(args)
 	tape, err := os.ReadFile(*tapePath)

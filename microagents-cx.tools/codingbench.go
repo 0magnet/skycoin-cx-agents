@@ -49,6 +49,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -156,7 +157,7 @@ func codingbenchMain() {
 	flag.IntVar(&c.passes, "passes", 0, "record: runs out of -repeats that must solve a task for it to count as solved, default all of them")
 	flag.StringVar(&c.status, "status", "", "replay: file that receives one PASS, FAIL or SKIP line per agent and task")
 	flag.StringVar(&c.piDir, "pi", os.Getenv("PI_DIR"), "record: folder of the pi install, holding node_modules/.bin/pi, for the agent pi")
-	flag.StringVar(&c.priceList, "price-list", openRouterModelsURL, "record with -provider openrouter: the model list whose pricing -max-cost-usd and the cost use")
+	flag.StringVar(&c.priceList, "price-list", modelbackend.OpenRouterModelsURL, "record with -provider openrouter: the model list whose pricing -max-cost-usd and the cost use")
 	flag.StringVar(&c.bwrap, "bwrap", "bwrap", "record: bubblewrap binary that sandboxes pi")
 	flag.StringVar(&c.harness, "harness", harnessCXOldLoop, "name of the harness -cx is, cx-old-loop or cx-wasm, for the metrics")
 	metricsList := flag.String("metrics", "", "replay: TSV file that receives the metrics of every harness; report: comma separated TSV files of replays to merge")
@@ -418,13 +419,13 @@ func record(c *config) error {
 			return err
 		}
 	}
-	if !c.scripted && c.provider == ProviderOpenRouter {
-		if err := modelPricesOpenRouterLoad(c.priceList); err != nil {
+	if !c.scripted && c.provider == modelbackend.ProviderOpenRouter {
+		if err := modelbackend.PricesOpenRouterLoad(c.priceList); err != nil {
 			return err
 		}
 	}
 	if !c.scripted && c.maxCostUSD > 0 {
-		if _, found := modelPriceFind(c.model); !found {
+		if _, found := modelbackend.PriceFind(c.model); !found {
 			return fmt.Errorf("-max-cost-usd needs a priced -model, %q has no price; -max-cost-usd 0 records with no limit", c.model)
 		}
 	}

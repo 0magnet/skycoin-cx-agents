@@ -7,6 +7,7 @@ package main
 
 import (
 	"encoding/json"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -577,7 +578,7 @@ func TestTamperedTapeIsDetected(t *testing.T) {
 		`{"messages":[{"role":"user","content":"hi"}]}`: true,
 		`{"messages":[{"role":"user","content":"hj"}]}`: false,
 	} {
-		_, _, found, err := s.lookup(StoreKey(ProviderAnthropic, "", []byte(body)))
+		_, _, found, err := s.lookup(modelbackend.StoreKey(modelbackend.ProviderAnthropic, "", 0, nil, []byte(body)))
 		if err != nil || found != want {
 			t.Errorf("%s: found %v, want %v (%v)", body, found, want, err)
 		}

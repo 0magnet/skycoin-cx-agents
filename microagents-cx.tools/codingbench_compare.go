@@ -8,6 +8,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"html"
 	"os"
 	"path/filepath"
@@ -76,7 +77,7 @@ func compareRunsRead(c *config, names []string) ([]compareRun, error) {
 		if run.model == "" {
 			return nil, fmt.Errorf("%s.metrics.tsv has no recording rows", name)
 		}
-		if err := modelPriceLoad(run.model, c.priceList); err != nil {
+		if err := modelbackend.PriceLoad(run.model, c.priceList); err != nil {
 			return nil, err
 		}
 		runs = append(runs, run)
@@ -86,12 +87,12 @@ func compareRunsRead(c *config, names []string) ([]compareRun, error) {
 
 // compareRoundCostUSD prices one recorded round from its usage.
 func compareRoundCostUSD(r metricsRow) float64 {
-	price, found := modelPriceFind(r.model)
+	price, found := modelbackend.PriceFind(r.model)
 	if !found {
 		return 0
 	}
-	return (float64(r.tokensIn)*price.input + float64(r.tokensCacheRead)*price.input*0.1 +
-		float64(r.tokensCacheWrite)*price.input*1.25 + float64(r.tokensOut)*price.output) / 1e6
+	return (float64(r.tokensIn)*price.Input + float64(r.tokensCacheRead)*price.Input*0.1 +
+		float64(r.tokensCacheWrite)*price.Input*1.25 + float64(r.tokensOut)*price.Output) / 1e6
 }
 
 // comparePercentile is the nearest rank percentile of values, p in 0..100.

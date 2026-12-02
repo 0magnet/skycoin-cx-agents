@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -22,7 +23,7 @@ func TestStubTraceHasLLMAndToolEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(&stubServer{format: ProviderAnthropic, trace: trace})
+	server := httptest.NewServer(&stubServer{format: modelbackend.ProviderAnthropic, trace: trace})
 	defer server.Close()
 	post := func(body string) []byte {
 		resp, err := http.Post(server.URL+"/v1/messages", "application/json", bytes.NewReader([]byte(body)))
