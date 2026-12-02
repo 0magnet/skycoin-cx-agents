@@ -509,7 +509,7 @@ func compareModelRuns(c *config) error {
 		return errors.New("-run NAME without a dot or slash and -compare RUN,RUN are required")
 	}
 	if c.runs == "" {
-		c.runs = filepath.Join(c.root, "codingbench-cx.test")
+		c.runs = c.runsFolderDefault(false, append([]string{c.run}, c.compareRuns...)...)
 	}
 	runs, err := compareRunsRead(c, c.compareRuns)
 	if err != nil {

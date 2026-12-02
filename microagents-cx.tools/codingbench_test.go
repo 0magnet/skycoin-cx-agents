@@ -117,3 +117,40 @@ func TestSummaryCountsPassesOfRepeats(t *testing.T) {
 		}
 	}
 }
+
+// TestRunsFolderDefault checks that a run is read from codingbench-cx.test
+// when its files are there and from -results otherwise, and that record
+// writes scripted runs to the first and live runs to the second.
+func TestRunsFolderDefault(t *testing.T) {
+	root := t.TempDir()
+	stubs := filepath.Join(root, "codingbench-cx.test")
+	if err := os.MkdirAll(stubs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stubs, "scripted-stub.results.md"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	results := filepath.Join(root, "codingbench-cx.results")
+	c := config{root: root}
+	for _, tc := range []struct {
+		record   bool
+		scripted bool
+		names    []string
+		want     string
+	}{
+		{false, false, []string{"scripted-stub"}, stubs},
+		{false, false, []string{"haiku-5-5"}, results},
+		{false, false, []string{"new-compare", "scripted-stub"}, stubs},
+		{true, true, nil, stubs},
+		{true, false, nil, results},
+	} {
+		c.scripted = tc.scripted
+		if got := c.runsFolderDefault(tc.record, tc.names...); got != tc.want {
+			t.Errorf("record=%v scripted=%v %v: got %s, want %s", tc.record, tc.scripted, tc.names, got, tc.want)
+		}
+	}
+	c.results = filepath.Join(root, "elsewhere")
+	if got := c.runsFolderDefault(true); got != c.results {
+		t.Errorf("-results: got %s, want %s", got, c.results)
+	}
+}

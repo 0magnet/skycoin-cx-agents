@@ -32,7 +32,7 @@ func compareAgents(c *config) error {
 		return errors.New("-run NAME without a dot or slash is required")
 	}
 	if c.runs == "" {
-		c.runs = filepath.Join(c.root, "codingbench-cx.test")
+		c.runs = c.runsFolderDefault(false, c.run)
 	}
 	if err := c.runSettingsRead(); err != nil {
 		return err

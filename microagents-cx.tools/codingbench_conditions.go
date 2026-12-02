@@ -45,7 +45,7 @@ func compareConditions(c *config, labelList string) error {
 		return fmt.Errorf("-compare needs 2 to %d runs and -labels one label per run, separated by |", len(conditionShades))
 	}
 	if c.runs == "" {
-		c.runs = filepath.Join(c.root, "codingbench-cx.test")
+		c.runs = c.runsFolderDefault(false, append([]string{c.run}, c.compareRuns...)...)
 	}
 	runs, err := compareRunsRead(c, c.compareRuns)
 	if err != nil {

@@ -1,13 +1,14 @@
 CX MICRO AGENTS: femtoclaw, mimiclaw, zclaw
 How to install, set up and run them. Plain text, written 2026-12-02.
 
-Everything here comes from two repos:
+Everything here comes from these repos:
   skycoin/skycoin-cx                       the CX language (cx, cx.wasm)
-  skycoin/skycoin-cx-playground-android    the agents, tools, benchmark, app
+  skycoin/skycoin-cx-agents                the agents, tools, benchmark, TUI
+  skycoin/skycoin-cx-playground-android    the Android app
 
 Paths below use these placeholders. Change them to your own.
-  CXREPO = $HOME/skycoin-cx
-  A      = $HOME/skycoin-cx-playground-android
+  A      = $HOME/skycoin-cx-agents
+  APP    = $HOME/skycoin-cx-playground-android (Android only)
   WORK   = any empty folder you run an agent in
 Keep paths free of spaces. Lines marked "(not verified)" were not run.
 
@@ -60,47 +61,40 @@ Optional code tools for femtoclaw and mimiclaw (++code-tools=...):
 Verified on Linux only. macOS and Windows: same commands, not verified.
 On Windows use Git Bash or MSYS2 so make and sh exist.
 
-Step 1. Get cx. BUILD IT FROM SOURCE.
-  The release download (skycoin-cx v0.9.0-alpha1) is too old: the
-  agents need the osproc library and alpha1 stops with
-  'unknown library or operation "osproc" in --enable'. (verified)
-
+Step 1. Get the agents, cx and the helper tool.
   Needs Go 1.27.4 or newer and make.
 
-    git clone https://github.com/skycoin/skycoin-cx $HOME/skycoin-cx
-    cd $HOME/skycoin-cx
-    make build
+    git clone https://github.com/skycoin/skycoin-cx-agents $HOME/skycoin-cx-agents
+    cd $HOME/skycoin-cx-agents
+    make cx tools
 
-  This puts cx and the cx-core-* files in $HOME/skycoin-cx/bin.
-  Check it:  $HOME/skycoin-cx/bin/cx tests/examples/hello-world.cx
-  (verified, prints Hello World!)
+  make cx builds the skycoin-cx version that go.mod pins into
+  build/microagents/cx. make tools builds build/microagents/backendstore
+  and codingbench, which are one Go program that runs as the tool its
+  file name says. (verified)
 
-Step 2. Get the agents and build the helper tool.
-
-    git clone https://github.com/skycoin/skycoin-cx-playground-android $HOME/skycoin-cx-playground-android
-    cd $HOME/skycoin-cx-playground-android/microagents-cx.tools
-    GOWORK=off go build -o ../build/microagents/backendstore .
-    cd ../build/microagents
-    cp backendstore codingbench
-
-  backendstore and codingbench are one Go program. It runs as the tool
-  its file name says. (verified, this is what run-tests.sh does)
+  Or download cx from the skycoin-cx release v0.9.0-alpha2 or later
+  (the archive for your system, bin/cx inside) and pass it as CX=.
+  v0.9.0-alpha1 is too old: it has no osproc library and stops with
+  'unknown library or operation "osproc" in --enable'. (verified)
 
   The agents are the folders femtoclaw-cx, mimiclaw-cx, zclaw-cx at the
-  root of that repo. You pass the folder to cx.
+  root of that repo. You pass the folder to cx. Below, CX means
+  $A/build/microagents/cx or the cx you downloaded.
 
-Step 3. Self test, no model, no network, no cost.
+Step 2. Self test, no model, no network, no cost.
 
     cd $A
-    CX=$CXREPO/bin/cx TESTS=femtoclaw/ sh microagents-cx.tools/run-tests.sh
-    CX=$CXREPO/bin/cx TESTS=mimiclaw/ sh microagents-cx.tools/run-tests.sh
-    CX=$CXREPO/bin/cx TESTS=zclaw/    sh microagents-cx.tools/run-tests.sh
+    make test                 # every test, on the pinned cx
+    TESTS=zclaw/ make test    # only the tests whose name starts so
+    CX=/path/to/cx make test  # another cx
 
-  Each ends with "all tests passed". (verified, all three pass)
+  It ends with "all tests passed". (verified)
   It needs a C compiler and libcjson for the C side of the comparison.
-  Leave TESTS empty to run all 259 tests.
+  make test-tui replays each agent through the TUI, and make test-wasm
+  runs the suite on cx.wasm under node.
 
-Step 4. The model backend (backendstore).
+Step 3. The model backend (backendstore).
   The agents never hold an API key. They send Anthropic-format requests
   to a small HTTP server, backendstore, which holds the key and talks to
   the real provider. Default address http://localhost:18080.
@@ -148,16 +142,16 @@ Step 4. The model backend (backendstore).
     Without it serve uses a store file (-store F -mode record|replay),
     which is how recordings are made.
 
-Step 5. Start an agent. Run from WORK, with the backend already running.
+Step 4. Start an agent. Run from WORK, with the backend already running.
 
     mkdir -p WORK/spiffs && cd WORK
     BS=$A/build/microagents/backendstore
-    CX=$CXREPO/bin/cx
+    CX=$A/build/microagents/cx
 
   Interactive chat (a terminal chat program written in CX):
 
     cd $A
-    CX=$CXREPO/bin/cx BACKEND=http://localhost:18080 \
+    CX=$A/build/microagents/cx BACKEND=http://localhost:18080 \
       sh cxtui-cx.tools/run.sh femtoclaw
     (also: mimiclaw, zclaw)
 
@@ -186,21 +180,20 @@ live run answers "Sorry, I encountered an error.")
 
 Under node (verified):
 
-  Build cx.wasm:
-    cd $CXREPO
-    GOOS=js GOARCH=wasm go build -o cx.wasm ./t11-cx-command-cx
-  (make test-wasm builds it as bin/cx.wasm and also runs checks.)
+  Build cx.wasm at the pinned version:
+    cd $A
+    make cx-wasm     # build/microagents/cx.wasm
+  Or download cx.wasm from the skycoin-cx release v0.9.0-alpha2 or later.
   Needs node. Replay an agent from a recorded tape:
 
     cd WORK     (holds run.tape, see 3d for how to make one)
-    CX_WASM=$CXREPO/cx.wasm sh $A/microagents-cx.tools/cx-wasm.sh \
+    CX_WASM=$A/build/microagents/cx.wasm sh $A/microagents-cx.tools/cx-wasm.sh \
       --enable=file,net,osproc $A/mimiclaw-cx \
       ++p="the exact same request" ++mode=replay ++tape=run.tape
 
   The script runs cx.wasm under node with the file system on disk. The
   output matched the native run byte for byte. The whole suite runs this
-  way: CX=microagents-cx.tools/cx-wasm.sh CX_WASM=$CXREPO/cx.wasm and
-  run-tests.sh (README results: 264 pass, 3 skip, the skips are the
+  way with make test-wasm (264 pass, 3 skip, the skips are the
   provider tests that need a process).
 
 In a browser (hosted page, exists):
@@ -244,7 +237,7 @@ not installed or run on a phone or emulator):
   an SDK folder with NDK 30.0.16248370 (variables below). Set
   ANDROID_HOME and ANDROID_NDK_ROOT if yours differ.
 
-    cd $A
+    cd $APP
     GOWORK=off make apk ARCH=arm64 APK=build/cx-playground.apk
     GOWORK=off make install       # adb install and start (not run)
 
@@ -280,7 +273,7 @@ private folder, not a shared folder.
 ======================================================================
 
 3a. Interactive
-  Use the chat program (see 2a step 5): sh cxtui-cx.tools/run.sh AGENT.
+  Use the chat program (see 2a step 4): sh cxtui-cx.tools/run.sh AGENT.
   Type a request, read the answer, repeat. /quit ends the session.
 
 3b. One shot, -p mode
@@ -309,7 +302,7 @@ private folder, not a shared folder.
       -reasoning off \
       -max-cost-usd 0.05 \
       -code-tools run_cx \
-      -cx $CXREPO/bin/cx \
+      -cx $A/build/microagents/cx \
       -backendstore $A/build/microagents/backendstore
 
   Flags:
@@ -332,7 +325,9 @@ private folder, not a shared folder.
   https://api.anthropic.com/v1/messages, -api-key-env ANTHROPIC_API_KEY,
   a Claude model name. (not run, same code path)
 
-  Output goes to $A/codingbench-cx.test as files NAME.AGENT.TASK.*:
+  Output goes to $A/codingbench-cx.results as files NAME.AGENT.TASK.*
+  (-results DIR names another folder; -scripted runs go to
+  codingbench-cx.test):
   .tape.txt (the recording), .report.txt (final answer), .output.txt,
   .summary.txt, plus NAME.results.md with the table (solved yes/no,
   rounds, tokens, time, cost).
@@ -362,7 +357,7 @@ private folder, not a shared folder.
 
   Replay a whole benchmark run:
     build/microagents/codingbench -mode replay -run my-first-run \
-      -status status.txt -cx $CXREPO/bin/cx \
+      -status status.txt -cx $A/build/microagents/cx \
       -backendstore $A/build/microagents/backendstore
   status.txt gets one PASS line per agent and task. (verified; the port
   and the C reference both replay to the recorded result)
@@ -370,8 +365,8 @@ private folder, not a shared folder.
 
 3e. Worked examples (verified against the stub, no paid calls)
 
-  Setup once: backend stub running as in 2a step 4a, and
-    CX=$CXREPO/bin/cx ; BS=$A/build/microagents/backendstore
+  Setup once: backend stub running as in 2a step 3a, and
+    CX=$A/build/microagents/cx ; BS=$A/build/microagents/backendstore
     mkdir -p WORK/spiffs ; cd WORK
     TOOLS="$BS tool -cx $CX -spiffs spiffs"
 
@@ -450,7 +445,8 @@ port ...:18080 is in use (another test run?)
   Use another -listen port and the same port in ++backend.
 
 unknown library or operation "osproc"
-  cx is too old (the v0.9.0-alpha1 release). Build cx from source.
+  cx is too old (the v0.9.0-alpha1 release). Use make cx or a later
+  release.
 
 Windows or macOS problems
   Not verified. Report them in the repo issues.
@@ -460,10 +456,11 @@ Warnings "object model ... grew from Cap ..." on stderr
 
 ======================================================================
 Sources
-  skycoin-cx-playground-android: README.md, microagents-cx.tools/README.md,
+  skycoin-cx-agents: README.md, microagents-cx.tools/README.md,
   femtoclaw-cx.tools/README.md, mimiclaw-cx.tools/README.md,
-  zclaw-cx.tools/README.md, docs/PlatformMatrix.md, codingbench-cx.test/
-  models-*.audit.md
+  zclaw-cx.tools/README.md, codingbench-cx.results/models-*.audit.md
   skycoin-cx: README.md (Install), Makefile (build, test-wasm)
+  skycoin-cx-playground-android: docs/PlatformMatrix.md
   skycoin-cx-playground: README.md (browser tests, workstation)
-Checked on commit 021c195 of the android repo and skycoin-cx main.
+Written on commit 021c195 of the android repo and skycoin-cx main.
+Paths updated 2026-12-02 for the move to skycoin-cx-agents.

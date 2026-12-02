@@ -28,7 +28,8 @@ femtoclaw-cx.test/      the tests as flat files, and tests.table
 femtoclaw-cx.tools/     host harness, ESP-IDF shims, build-reference.sh, README
 mimiclaw-c/ ...         the same for mimiclaw and for zclaw
 codingbench-cx/         the coding benchmark tasks
-codingbench-cx.test/    the recorded benchmark runs
+codingbench-cx.test/    the scripted stub runs of the benchmark, which the tests replay
+codingbench-cx.results/ the live model runs, kept out of the Go module download by its own go.mod
 microagents-cx.test/    providers.table, the model provider and memoizing tests
 microagents-cx.tools/   run-tests.sh, run-tests.cx, cx-wasm.sh and the Go tools
 ```
@@ -231,17 +232,19 @@ decision.
 
 ## Running the tests
 
-The scripts in `bin/` run the suite in each form of cx, see
-[docs/Testing.md](../docs/Testing.md). The old loop run is
+`make test` runs the old loop suite on the cx that go.mod pins, and
+`make test-wasm` runs it on cx.wasm under Node:
 
 ```
-SKYCOIN_CX_DIR=~/go/src/github.com/skycoin/skycoin-cx bin/test-cx-interpreted.sh
+make test
+make test-wasm
 ```
 
 which runs `microagents-cx.tools/run-tests.sh`.
 
-`CX=/path/to/cx` uses a built cx, and with neither variable the script runs
-`go install github.com/skycoin/skycoin-cx/t11-cx-command-cx@main`. The C
+`CX=/path/to/cx` uses a built cx, `SKYCOIN_CX_DIR=/path/to/skycoin-cx`
+builds one from a checkout, and with neither the script builds the version
+go.mod pins. The C
 harnesses need a C compiler and libcjson. `TESTS=zclaw/pair-` runs the
 tests whose name starts with it.
 
@@ -656,7 +659,8 @@ process codingbench starts, the ports, pi, cx and rsvg-convert, runs
 without that variable, and the key is never on a command line.
 
 A run is the files `NAME.AGENT.TASK.tape.txt`, `.output.txt` and
-`.summary.txt` in `codingbench-cx.test/` (run K above 1 of a task adds
+`.summary.txt` in `codingbench-cx.results/`, or `codingbench-cx.test/` for a
+`-scripted` run (run K above 1 of a task adds
 `.repeat-K` before the part), its settings in `NAME.run.txt` and its tables
 in `NAME.results.md`. Record mode with `-upstream` forwards every model
 request to a real model, with the key from `ANTHROPIC_API_KEY`
@@ -756,7 +760,7 @@ solved and runs per task charts are also written as
 `NAME.compare-pass-rate-tier.png`, `-pass-rate-category` and
 `-tasks-N`. A scripted run is refused there, as its answers are
 scripted. See
-[models-5-5.compare.md](../codingbench-cx.test/models-5-5.compare.md).
+[models-5-5.compare.md](../codingbench-cx.results/models-5-5.compare.md).
 
 The tasks solved charts draw every bar at the length of its M tasks, on
 one scale for the chart, with one cell per task: the N solved in the
@@ -790,7 +794,7 @@ build/microagents/codingbench -mode agents -run haiku-5-5-oneshot
 The three harnesses solve the same 22 tasks, and fail the same 9 in every
 run: each of those asks for a new CX file (3 write-program, 3
 follow-instructions, all 3 write-script). The audit in
-[haiku-5-5-oneshot.audit.md](../codingbench-cx.test/haiku-5-5-oneshot.audit.md)
+[haiku-5-5-oneshot.audit.md](../codingbench-cx.results/haiku-5-5-oneshot.audit.md)
 found one cause for all 81 failed runs: no prompt said what a CX program
 looks like, so the agents guessed Go, C or a script, or wrote nothing and
 asked for a reference. Every task message now ends with the CX reference,
@@ -801,7 +805,7 @@ where its system prompt is shorter than the ports'. Its tokens are almost
 all cache reads, since it marks its own prompt for caching. Tokens are the
 usage of the replies, time the wall time of each run. The full tables and
 the charts, one PNG per measure, are in
-[haiku-5-5-oneshot.agents.md](../codingbench-cx.test/haiku-5-5-oneshot.agents.md).
+[haiku-5-5-oneshot.agents.md](../codingbench-cx.results/haiku-5-5-oneshot.agents.md).
 
 `-mode agents -run NAME` writes `NAME.agents.md` and the charts
 `NAME.agents-pass-rate-tier.png`, `-pass-rate-category`, `-tasks-N`,
@@ -943,7 +947,7 @@ Feedback costs rounds: 3.7 and 3.8 per run against 3.0, and 4.2 and 5.0
 on write-script against 2.4. The three runs cost $0.7799 together.
 
 The tables, the list of tasks whose outcome changed and the charts are
-in [haiku-5-5-feedback.conditions.md](../codingbench-cx.test/haiku-5-5-feedback.conditions.md):
+in [haiku-5-5-feedback.conditions.md](../codingbench-cx.results/haiku-5-5-feedback.conditions.md):
 tasks solved per tier and per category with a bar per condition, the
 runs per task of each agent with a column per condition, and rounds,
 tokens and wall time per condition. No OpenRouter key was set up, so no
@@ -1112,12 +1116,12 @@ tasks take Haiku from 93 of 93 to 57 of 66 pairs. Of the 19 failed runs,
 9 are Haiku replies cut at the agents' 4096 token limit inside a tool
 call, 6 overwrote the task's input data with test data, 2 wrote a false
 TESTS line and 2 came from an ambiguous prompt, now fixed, see
-[models-5-5-error-types.audit.md](../codingbench-cx.test/models-5-5-error-types.audit.md).
+[models-5-5-error-types.audit.md](../codingbench-cx.results/models-5-5-error-types.audit.md).
 `-vary model` lets `-mode conditions` compare runs of two models, and its
 report now has a table of the error type tasks with the agents whose runs
 failed them, and every failed run with the judge's note:
-[models-5-5-error-types.conditions.md](../codingbench-cx.test/models-5-5-error-types.conditions.md),
-[haiku-5-5-error-types.agents.md](../codingbench-cx.test/haiku-5-5-error-types.agents.md).
+[models-5-5-error-types.conditions.md](../codingbench-cx.results/models-5-5-error-types.conditions.md),
+[haiku-5-5-error-types.agents.md](../codingbench-cx.results/haiku-5-5-error-types.agents.md).
 
 ### Error type tasks on two Qwen models through OpenRouter
 
@@ -1156,7 +1160,7 @@ replies cut at the agents' 4096 token reply limit, 31 of them with no text
 and no tool call, most likely spent on reasoning that the translation does
 not keep. qwen3.6 has no cut reply. Its 21 failed runs are 13 wrong
 programs, 7 runs that overwrote the task's input data and 1 empty reply,
-see [models-qwen-error-types.audit.md](../codingbench-cx.test/models-qwen-error-types.audit.md).
+see [models-qwen-error-types.audit.md](../codingbench-cx.results/models-qwen-error-types.audit.md).
 
 pi's first request through OpenRouter failed with a 502, because serve's
 OpenAI translation read the system prompt only as a string and pi sends
@@ -1164,10 +1168,10 @@ text blocks. serve now takes both. `-mode conditions -vary model` now
 compares runs with different numbers of runs per task and names the bar of
 each, and the agents and conditions reports load OpenRouter prices, which
 they priced at $0 before. Reports:
-[models-qwen-error-types.conditions.md](../codingbench-cx.test/models-qwen-error-types.conditions.md),
-[models-qwen-sonnet-error-types.conditions.md](../codingbench-cx.test/models-qwen-sonnet-error-types.conditions.md),
-[qwen3-8-27b-error-types.agents.md](../codingbench-cx.test/qwen3-8-27b-error-types.agents.md),
-[qwen3-6-27b-error-types.agents.md](../codingbench-cx.test/qwen3-6-27b-error-types.agents.md).
+[models-qwen-error-types.conditions.md](../codingbench-cx.results/models-qwen-error-types.conditions.md),
+[models-qwen-sonnet-error-types.conditions.md](../codingbench-cx.results/models-qwen-sonnet-error-types.conditions.md),
+[qwen3-8-27b-error-types.agents.md](../codingbench-cx.results/qwen3-8-27b-error-types.agents.md),
+[qwen3-6-27b-error-types.agents.md](../codingbench-cx.results/qwen3-6-27b-error-types.agents.md).
 
 ### Reply limit and reasoning of qwen3.8-27b
 
@@ -1208,7 +1212,7 @@ needs its reasoning on write-script and mostly lacked room for it, which the
 runs suggest and do not prove. The two
 bars differ (one run against two of two for the default), and the three
 Qwen rows are single runs of a model that varies from run to run. Reports:
-[models-qwen-reply-limit-error-types.conditions.md](../codingbench-cx.test/models-qwen-reply-limit-error-types.conditions.md).
+[models-qwen-reply-limit-error-types.conditions.md](../codingbench-cx.results/models-qwen-reply-limit-error-types.conditions.md).
 Every new tape replays to its recorded verdict for pi, and the port verdict
 of femtoclaw and mimiclaw too. Their reference column needs the before
 binaries, which were not built.

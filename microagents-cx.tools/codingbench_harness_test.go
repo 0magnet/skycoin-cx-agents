@@ -471,7 +471,7 @@ func rebuildAndJudge(t *testing.T, c *config, taskName, agent string, tape, repo
 // the same files and verdict, and the verdict the recording has.
 func TestReplayVerdictIsDeterministic(t *testing.T) {
 	c := realCX(t)
-	c.runs, c.run = "../codingbench-cx.test", "haiku-5-5-feedback-run-cx-check"
+	c.runs, c.run = "../codingbench-cx.results", "haiku-5-5-feedback-run-cx-check"
 	if err := c.runSettingsRead(); err != nil {
 		t.Fatal(err)
 	}
@@ -506,7 +506,7 @@ func TestReplayVerdictIsDeterministic(t *testing.T) {
 // broken or edited recording would, and checks that the replay notices.
 func TestTamperedTapeIsDetected(t *testing.T) {
 	c := realCX(t)
-	recorded := "../codingbench-cx.test"
+	recorded := "../codingbench-cx.results"
 	runs := t.TempDir()
 	c.runs, c.run = runs, "tampered"
 	taskName := "write-program-fizzbuzz"

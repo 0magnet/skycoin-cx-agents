@@ -78,6 +78,7 @@ type task struct {
 type config struct {
 	root           string
 	runs           string
+	results        string
 	run            string
 	beforeDir      string
 	cx             string
@@ -134,7 +135,8 @@ func codingbenchMain() {
 	var c config
 	mode := flag.String("mode", "replay", "record, replay, rejudge, report, compare, conditions or agents")
 	flag.StringVar(&c.run, "run", "", "name of the run, the prefix of its files in -runs")
-	flag.StringVar(&c.runs, "runs", "", "folder of the runs, default codingbench-cx.test in -dir")
+	flag.StringVar(&c.runs, "runs", "", "folder of the runs, default codingbench-cx.test in -dir for the scripted stub runs and -results for the live model runs")
+	flag.StringVar(&c.results, "results", "", "folder of the live model runs, default codingbench-cx.results in -dir; record without -scripted writes there")
 	flag.StringVar(&c.root, "dir", ".", "the repository root")
 	flag.StringVar(&c.beforeDir, "before-dir", "", "folder of the AGENT-before harness binaries, default build/microagents in -dir")
 	flag.StringVar(&c.cx, "cx", os.Getenv("CX"), "cx binary")
@@ -218,7 +220,7 @@ func (c *config) check() error {
 		return err
 	}
 	if c.runs == "" {
-		c.runs = filepath.Join(c.root, "codingbench-cx.test")
+		c.runs = c.runsFolderDefault(false, c.run)
 	}
 	if c.runs, err = filepath.Abs(c.runs); err != nil {
 		return err
@@ -373,7 +375,35 @@ func (c *config) portFolder(agent string) string {
 	return filepath.Join(c.root, agent+"-cx")
 }
 
+// runsFolderDefault is the folder of the runs when -runs is not given. The
+// scripted stub runs are in codingbench-cx.test, so record -scripted writes
+// there and a run whose files are there is read from there. Every other run
+// is a live model run in -results, which has its own go.mod so the Go module
+// download leaves it out.
+func (c *config) runsFolderDefault(record bool, names ...string) string {
+	stubs := filepath.Join(c.root, "codingbench-cx.test")
+	results := c.results
+	if results == "" {
+		results = filepath.Join(c.root, "codingbench-cx.results")
+	}
+	if record {
+		if c.scripted {
+			return stubs
+		}
+		return results
+	}
+	for _, name := range names {
+		if matches, _ := filepath.Glob(filepath.Join(stubs, name+".*")); name != "" && len(matches) > 0 {
+			return stubs
+		}
+	}
+	return results
+}
+
 func record(c *config) error {
+	if c.runs == "" {
+		c.runs = c.runsFolderDefault(true)
+	}
 	if err := c.check(); err != nil {
 		return err
 	}

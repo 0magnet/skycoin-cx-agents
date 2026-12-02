@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: cx cx-wasm tools vet test-go test test-wasm test-tui replay check help
+.PHONY: cx cx-wasm tools vet test-go test test-wasm test-tui replay replay-results check help
 
 export GOWORK := off
 BUILD := build/microagents
@@ -32,6 +32,13 @@ test-tui: ## Replay each agent through cx-tui and compare the output
 
 replay: ## Replay the scripted stub runs of the coding benchmark only
 	TESTS=codingbench/ sh microagents-cx.tools/run-tests.sh
+
+replay-results: ## Replay every live model run of codingbench-cx.results without a model, after make test built cx and the C references (slow, not in CI)
+	@test -x $(BUILD)/zclaw-before || { echo "run make test first, it builds the C references"; exit 1; }
+	@set -e; for f in codingbench-cx.results/*.results.md; do \
+		run=$$(basename $$f .results.md); echo "replay $$run"; \
+		$(BUILD)/codingbench -mode replay -run $$run -cx $(CURDIR)/$(BUILD)/cx -backendstore $(CURDIR)/$(BUILD)/backendstore -status $(BUILD)/replay-$$run.txt; \
+	done
 
 check: vet test-go test test-wasm test-tui ## Everything CI runs on linux
 
