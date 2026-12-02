@@ -522,10 +522,12 @@ type chartShade struct{ solved, unsolved string }
 // the same hue. Each pair passes its validator's CVD and normal vision checks
 // (OKLab deltaE 17.9 or more). The light steps are under 2:1 on the surface,
 // so each bar is outlined in its dark shade and split at N by a surface gap.
+// The cx-agent pair was added without the validator.
 var chartShades = map[string]chartShade{
-	"femtoclaw": {"#2a78d6", "#86b6ef"},
-	"mimiclaw":  {"#eb6834", "#f8bfa3"},
-	agentPi:     {"#1baf7a", "#a6e1c8"},
+	"femtoclaw":  {"#2a78d6", "#86b6ef"},
+	"mimiclaw":   {"#eb6834", "#f8bfa3"},
+	agentPi:      {"#1baf7a", "#a6e1c8"},
+	agentCxAgent: {"#7b5cd6", "#c9bdf2"},
 }
 
 func chartShadeOf(agent string) chartShade {

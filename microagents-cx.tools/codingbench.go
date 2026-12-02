@@ -64,6 +64,16 @@ import (
 // agents are the agents with file tools. zclaw has none and is reported so.
 var agents = []string{"femtoclaw", "mimiclaw"}
 
+// agentCxAgent is cx-agent, the agent written in CX, which has no C
+// reference to replay beside it.
+const agentCxAgent = "cx-agent"
+
+// agentReferenceHas says whether agent is a port with a C reference that a
+// replay runs beside it.
+func agentReferenceHas(agent string) bool {
+	return agent != agentPi && agent != agentCxAgent
+}
+
 // taskTiers and taskCategories are the values TASK.meta.txt may hold, in
 // the order the summaries list them.
 var taskTiers = []string{"easy", "medium", "hard"}
@@ -701,6 +711,8 @@ func replay(c *config) error {
 			agreed := "port and reference replays agree with the recording"
 			if agent == agentPi {
 				agreed = "the files rebuilt from pi's tool calls on the tape agree with the recording"
+			} else if !agentReferenceHas(agent) {
+				agreed = "the replay agrees with the recording, and " + agent + " has no C reference"
 			}
 			s.kind, s.message = "PASS", fmt.Sprintf("%s %s, %s, %s%s", t.tier, t.category, verdict, agreed, control)
 			if len(problems) > 0 {
@@ -827,6 +839,14 @@ func replayOne(c *config, t task, agent string, repeat int) (result, error) {
 	r.solved, r.note = judge(c, t.name, filepath.Join(work, "spiffs"), string(report), codeToolsRan(tape))
 	if want := summarySolved(string(summary)); want != r.solved {
 		return r, fmt.Errorf("the replay judged solved=%s, the recording solved=%s %s", r.solved, want, r.note)
+	}
+
+	if !agentReferenceHas(agent) {
+		r.referenceSolved = r.solved
+		port.solved = r.solved
+		r.metrics = []harnessRun{port}
+		r.metricRows = metricsRows(c, t, agent, repeat, port, tape)
+		return r, nil
 	}
 
 	before := filepath.Join(work, "before")
