@@ -72,9 +72,9 @@ func runLiveDir(id string) string {
 
 // turnBeginLocked adds turn n to the run, makes its run token and marks the
 // run running. The caller has taken the sandbox slot.
-func (s *server) turnBeginLocked(r *run, message string) (int, error) {
+func (s *server) turnBeginLocked(r *run, message string, images []string) (int, error) {
 	n := len(r.record.Turns) + 1
-	t := api.Turn{N: n, Message: message, Start: time.Now()}
+	t := api.Turn{N: n, Message: message, Images: images, Start: time.Now()}
 	r.record.Turns = append(r.record.Turns, t)
 	return n, s.turnPrepareLocked(r, n, r.record.Clock)
 }
@@ -91,7 +91,7 @@ func (s *server) turnRerunLocked(r *run, n int) error {
 	if len(clock) == 0 && !resume {
 		clock = []int64{t.Start.Unix()}
 	}
-	*t = api.Turn{N: n, Message: t.Message, Start: time.Now(), StartSnapshot: t.StartSnapshot}
+	*t = api.Turn{N: n, Message: t.Message, Images: t.Images, Start: time.Now(), StartSnapshot: t.StartSnapshot}
 	if err := s.turnPrepareLocked(r, n, clock); err != nil {
 		return err
 	}
@@ -165,6 +165,9 @@ func (s *server) turnArguments(info api.Run, n int, clockFile, resume bool) []st
 		"++client=" + client,
 	}
 	args = append(s.cxProfileArguments(info, liveDir, n), args...)
+	if images := info.Turns[n-1].Images; len(images) > 0 {
+		args = append(args, "++image="+strings.Join(images, ","))
+	}
 	if info.Mode == api.ModeRecord {
 		args = append(args, fmt.Sprintf("++tape=%s/turn-%d.tape", liveDir, n), "++tape-sync=1")
 	}

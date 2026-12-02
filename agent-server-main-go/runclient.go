@@ -9,6 +9,7 @@ import (
 	"time"
 
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 )
 
 // requestBytesMost caps a model request or tool input from a run client.
@@ -72,12 +73,28 @@ func (s *server) runClientPost(w http.ResponseWriter, r *http.Request) error {
 	if err := s.boundaryWait(r.Context(), found, api.BoundaryModel); err != nil {
 		return err
 	}
+	// The images the request names are read from the sandbox here, so the
+	// agent never carries their bytes (T59).
+	var images []modelbackend.Image
+	if modelbackend.ImageReferenceHas(body) {
+		s.mu.Lock()
+		sandbox := found.record.Sandbox
+		s.mu.Unlock()
+		resolved, read, err := modelbackend.ImageReferencesResolve(body, s.sandboxFolder(sandbox))
+		if err != nil {
+			w.Header().Set("Content-Type", "application/octet-stream")
+			fmt.Fprintf(w, "%d\n", http.StatusBadRequest)
+			_, err = w.Write(modelbackend.ImageErrorReply(err))
+			return err
+		}
+		body, images = resolved, read
+	}
 	status, reply, err := s.modelExchange(found, body)
 	if err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
-	fmt.Fprintf(w, "%d\n", status)
+	fmt.Fprintln(w, modelbackend.ImageStatusLine(status, images))
 	_, err = w.Write(reply)
 	return err
 }

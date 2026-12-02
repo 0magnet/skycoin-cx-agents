@@ -16,6 +16,7 @@ func runStart(c *cli, args []string) error {
 	flags.StringVar(&request.Sandbox, "sandbox", "", "sandbox to run in")
 	flags.StringVar(&request.Agent, "agent", "", "femtoclaw, mimiclaw or zclaw")
 	flags.StringVar(&request.Message, "message", "", "the first message")
+	images := flags.String("image", "", "comma separated /spiffs/ paths of sandbox images the message attaches")
 	flags.StringVar(&request.Mode, "mode", "", "record (default) or live")
 	flags.StringVar(&request.Backend, "backend", "", "backend name (default stub)")
 	flags.StringVar(&request.Model, "model", "", "model (default the backend's)")
@@ -37,6 +38,9 @@ func runStart(c *cli, args []string) error {
 	}
 	if *codeTools != "" {
 		request.CodeTools = strings.Split(*codeTools, ",")
+	}
+	if *images != "" {
+		request.Images = strings.Split(*images, ",")
 	}
 	if *maxCost >= 0 {
 		request.MaxCostUSD = maxCost
@@ -113,6 +117,7 @@ func oneLine(text string) string {
 func runSend(c *cli, args []string) error {
 	flags := flag.NewFlagSet("run send", flag.ContinueOnError)
 	follow := flags.Bool("follow", false, "print the log of the turn until it is done")
+	images := flags.String("image", "", "comma separated /spiffs/ paths of sandbox images the message attaches")
 	positional, err := flagsParse(flags, args)
 	if err != nil {
 		return err
@@ -120,7 +125,11 @@ func runSend(c *cli, args []string) error {
 	if err := positionalWant(positional, "RUN", "MESSAGE"); err != nil {
 		return err
 	}
-	answer, err := c.client.RunSend(positional[0], positional[1])
+	var attached []string
+	if *images != "" {
+		attached = strings.Split(*images, ",")
+	}
+	answer, err := c.client.RunSend(positional[0], positional[1], attached...)
 	if err != nil {
 		return err
 	}

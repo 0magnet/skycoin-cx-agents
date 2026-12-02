@@ -17,6 +17,7 @@ import (
 
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 )
 
 // Replay and the determinism check (design 4.5 and 6). A replay never
@@ -63,6 +64,12 @@ func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValu
 	args := []string{"--enable=file,net,osproc", "--trace=trace.txt", s.agentFolder(info.Agent), "++p=" + t.Message, "++mode=replay", "++tape=tape.txt"}
 	if containsString(agent.Arguments, "apply") {
 		args = append(args, "++apply=1")
+	}
+	if len(t.Images) > 0 {
+		if err := modelbackend.ImageTapeCheck(tape, scratch); err != nil {
+			return values, api.ErrorMake(api.CodeRunStateInvalid, "turn %d: the images differ from the recording: %v", n, err)
+		}
+		args = append(args, "++image="+strings.Join(t.Images, ","))
 	}
 	if len(info.CodeTools) > 0 {
 		args = append(args, "++code-tools="+strings.Join(info.CodeTools, ","))

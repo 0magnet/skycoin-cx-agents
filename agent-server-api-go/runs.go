@@ -63,9 +63,12 @@ func RunActive(state string) bool {
 
 // RunStart is the request of POST /v1/runs.
 type RunStart struct {
-	Sandbox        string   `json:"sandbox"`
-	Agent          string   `json:"agent"`
-	Message        string   `json:"message"`
+	Sandbox string `json:"sandbox"`
+	Agent   string `json:"agent"`
+	Message string `json:"message"`
+	// Images are /spiffs/ paths of images in the sandbox the message
+	// attaches. The server reads them; the agent sends only the paths.
+	Images         []string `json:"images,omitempty"`
 	Mode           string   `json:"mode,omitempty"`
 	Backend        string   `json:"backend,omitempty"`
 	Model          string   `json:"model,omitempty"`
@@ -102,6 +105,7 @@ type Totals struct {
 type Turn struct {
 	N             int       `json:"n"`
 	Message       string    `json:"message"`
+	Images        []string  `json:"images,omitempty"`
 	Start         time.Time `json:"start"`
 	End           time.Time `json:"end,omitzero"`
 	ExitCode      int       `json:"exit_code"`
@@ -175,7 +179,8 @@ type RunListFilter struct {
 
 // RunSend is the request of POST /v1/runs/RUN/messages.
 type RunSend struct {
-	Message string `json:"message"`
+	Message string   `json:"message"`
+	Images  []string `json:"images,omitempty"`
 }
 
 // RunSent is the answer of a message sent to a run.
@@ -274,9 +279,9 @@ func (c *Client) RunDelete(run string) (Deleted, error) {
 	return out, c.call(RouteRunDelete, []string{run}, nil, nil, &out)
 }
 
-func (c *Client) RunSend(run, message string) (RunSent, error) {
+func (c *Client) RunSend(run, message string, images ...string) (RunSent, error) {
 	var out RunSent
-	return out, c.call(RouteRunSend, []string{run}, nil, RunSend{Message: message}, &out)
+	return out, c.call(RouteRunSend, []string{run}, nil, RunSend{Message: message, Images: images}, &out)
 }
 
 func (c *Client) RunPause(run string) (Run, error) {

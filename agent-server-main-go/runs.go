@@ -318,7 +318,7 @@ func (s *server) runStart(w http.ResponseWriter, r *http.Request) error {
 		s.mu.Unlock()
 		return err
 	}
-	n, err := s.turnBeginLocked(live, request.Message)
+	n, err := s.turnBeginLocked(live, request.Message, request.Images)
 	answer := runCopy(live)
 	s.mu.Unlock()
 	if err != nil {
@@ -340,6 +340,9 @@ func (s *server) runStartCheck(request api.RunStart) (api.Run, error) {
 	}
 	if strings.TrimSpace(request.Message) == "" {
 		return api.Run{}, api.ErrorMake(api.CodeRequestInvalid, "message is empty")
+	}
+	if err := imagesCheck(request.Images); err != nil {
+		return api.Run{}, err
 	}
 	info := api.Run{
 		Sandbox:        request.Sandbox,
@@ -531,6 +534,9 @@ func (s *server) runSend(w http.ResponseWriter, r *http.Request) error {
 	if strings.TrimSpace(request.Message) == "" {
 		return api.ErrorMake(api.CodeRequestInvalid, "message is empty")
 	}
+	if err := imagesCheck(request.Images); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	found, err := s.runFindLocked(r.PathValue("run"))
 	if err != nil {
@@ -551,7 +557,7 @@ func (s *server) runSend(w http.ResponseWriter, r *http.Request) error {
 		s.mu.Unlock()
 		return err
 	}
-	n, err := s.turnBeginLocked(found, request.Message)
+	n, err := s.turnBeginLocked(found, request.Message, request.Images)
 	answer := api.RunSent{Turn: n, Run: runCopy(found)}
 	s.mu.Unlock()
 	if err != nil {
