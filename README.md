@@ -47,6 +47,9 @@ codingbench-cx/          the coding benchmark tasks
 codingbench-cx.test/     scripted stub runs, replayed by the tests
 codingbench-cx.results/  live model runs, outside the Go module download
 cxtui-cx/ cxtui-cx.*/    the terminal UI that drives an agent
+agent-server-main-go/     the agent server: HTTP API, runs, keys, sandboxes
+agent-server-cli-main-go/ its CLI, every operation one API call
+agent-server-api-go/      the API types, error codes, routes and Go client
 ```
 
 The `.app` folders hold the overrides the app hosts use (the Android app in

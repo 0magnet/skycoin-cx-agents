@@ -1,0 +1,297 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime/debug"
+	"strings"
+	"sync"
+	"time"
+
+	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
+)
+
+// dataFormat is the version of the data folder layout in server.txt.
+const dataFormat = "1"
+
+type server struct {
+	options      serverOptions
+	dataDir      string
+	agentsDir    string
+	cxPath       string
+	cxVersion    string
+	cxWasm       string
+	listen       string
+	listenHost   string
+	token        string
+	allowOrigins map[string]bool
+	agents       map[string]api.Agent
+	agentNames   []string
+	version      string
+
+	// mu guards the sandbox and run state below.
+	mu sync.Mutex
+	// sandboxRuns names the active run of each busy sandbox.
+	sandboxRuns map[string]string
+}
+
+func serverOpen(options serverOptions) (*server, error) {
+	s := &server{options: options, sandboxRuns: map[string]string{}, allowOrigins: map[string]bool{}}
+	var err error
+	if s.dataDir, err = filepath.Abs(options.dataDir); err != nil {
+		return nil, err
+	}
+	if err := s.dataDirPrepare(); err != nil {
+		return nil, err
+	}
+	if s.token, err = tokenLoad(filepath.Join(s.dataDir, "api.token"), options.tokenRotate); err != nil {
+		return nil, err
+	}
+	for _, origin := range strings.Split(options.allowOrigin, ",") {
+		if origin = strings.TrimSpace(origin); origin != "" {
+			s.allowOrigins[origin] = true
+		}
+	}
+	s.agentsDir = options.agentsDir
+	if s.agentsDir == "" {
+		if s.agentsDir, err = agentsDirFind(); err != nil {
+			return nil, err
+		}
+	}
+	if s.agentsDir, err = filepath.Abs(s.agentsDir); err != nil {
+		return nil, err
+	}
+	if err := s.agentsLoad(); err != nil {
+		return nil, err
+	}
+	if err := s.cxFind(); err != nil {
+		return nil, err
+	}
+	s.version = serverVersion()
+	return s, nil
+}
+
+func (s *server) dataDirPrepare() error {
+	if err := os.MkdirAll(s.dataDir, 0o700); err != nil {
+		return err
+	}
+	if err := os.Chmod(s.dataDir, 0o700); err != nil {
+		return err
+	}
+	for _, dir := range []string{"objects", "cache", "sandboxes", "runs", "checks"} {
+		if err := os.MkdirAll(filepath.Join(s.dataDir, dir), 0o700); err != nil {
+			return err
+		}
+	}
+	if err := os.RemoveAll(filepath.Join(s.dataDir, "scratch")); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Join(s.dataDir, "scratch"), 0o700); err != nil {
+		return err
+	}
+	serverFile := filepath.Join(s.dataDir, "server.txt")
+	existing, err := settingsRead(serverFile)
+	if err == nil {
+		if format := existing.get("format"); format != dataFormat {
+			return fmt.Errorf("data folder %s has format %q, this server reads %q", s.dataDir, format, dataFormat)
+		}
+		return nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return settingsWrite(serverFile, settingsMake().set("format", dataFormat).setTime("created", time.Now()).set("server_version", serverVersion()))
+}
+
+// tokenLoad reads the API token, or writes a new one of 32 random bytes in
+// hex. It refuses a token file that group or others can read.
+func tokenLoad(path string, rotate bool) (string, error) {
+	if !rotate {
+		info, err := os.Stat(path)
+		if err == nil {
+			if info.Mode().Perm()&0o077 != 0 {
+				return "", fmt.Errorf("%s is readable by group or others (mode %v), chmod 600 it", path, info.Mode().Perm())
+			}
+			content, err := os.ReadFile(path)
+			if err != nil {
+				return "", err
+			}
+			if token := strings.TrimSpace(string(content)); token != "" {
+				return token, nil
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+	}
+	token, err := randomHex(32)
+	if err != nil {
+		return "", err
+	}
+	return token, fileWriteAtomic(path, []byte(token+"\n"), 0o600)
+}
+
+func randomHex(n int) (string, error) {
+	buffer := make([]byte, n)
+	if _, err := rand.Read(buffer); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(buffer), nil
+}
+
+func serverVersion() string {
+	info, found := debug.ReadBuildInfo()
+	if !found {
+		return "unknown"
+	}
+	version := info.Main.Version
+	for _, setting := range info.Settings {
+		if setting.Key == "vcs.revision" && len(setting.Value) >= 12 {
+			version += " " + setting.Value[:12]
+		}
+	}
+	return version
+}
+
+// cxFind picks the cx binary and reads its version once.
+func (s *server) cxFind() error {
+	s.cxPath = s.options.cxPath
+	if s.cxPath == "" {
+		built := filepath.Join(s.agentsDir, "build", "microagents", "cx")
+		if _, err := os.Stat(built); err == nil {
+			s.cxPath = built
+		} else if found, err := exec.LookPath("cx"); err == nil {
+			s.cxPath = found
+		} else {
+			return errors.New("no cx found, run make cx or give -cx")
+		}
+	}
+	var err error
+	if s.cxPath, err = filepath.Abs(s.cxPath); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, s.cxPath, "--version").Output()
+	if err != nil {
+		return fmt.Errorf("%s --version: %v", s.cxPath, err)
+	}
+	s.cxVersion = strings.TrimSpace(string(output))
+	s.cxWasm = s.options.cxWasm
+	if s.cxWasm == "" {
+		built := filepath.Join(s.agentsDir, "build", "microagents", "cx.wasm")
+		if _, err := os.Stat(built); err == nil {
+			s.cxWasm = built
+		}
+	}
+	return nil
+}
+
+func (s *server) executors() []string {
+	executors := []string{"auto", "old", "vm"}
+	if s.cxWasm != "" {
+		executors = append(executors, "wasm")
+	}
+	return executors
+}
+
+func (s *server) close() {}
+
+// shutdown is called on SIGINT and SIGTERM, before the HTTP server stops.
+func (s *server) shutdown() {}
+
+// runTokenValid accepts a run token on the run client paths of its run.
+func (s *server) runTokenValid(r *http.Request, token string) bool {
+	return false
+}
+
+// apiHandler is a handler that returns its error, which the wrapper
+// writes as the API error body.
+type apiHandler func(w http.ResponseWriter, r *http.Request) error
+
+func (h apiHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	err := h(w, r)
+	if err == nil {
+		return
+	}
+	var apiError *api.Error
+	if !errors.As(err, &apiError) {
+		apiError = api.ErrorMake(api.CodeServerFailed, "%v", err)
+	}
+	errorWrite(w, apiError)
+}
+
+func errorWrite(w http.ResponseWriter, apiError *api.Error) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(apiError.Status)
+	json.NewEncoder(w).Encode(apiError)
+}
+
+func jsonWrite(w http.ResponseWriter, status int, value any) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	return json.NewEncoder(w).Encode(value)
+}
+
+// jsonRead decodes a request body of at most 1 MiB and refuses unknown
+// fields, so a misspelled option is an error and not a silent default.
+func jsonRead(r *http.Request, value any) error {
+	decoder := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(value); err != nil {
+		return api.ErrorMake(api.CodeRequestInvalid, "request body: %v", err)
+	}
+	return nil
+}
+
+func (s *server) mux() *http.ServeMux {
+	mux := http.NewServeMux()
+	routes := map[api.Route]apiHandler{
+		api.RouteServerShow:    s.serverShow,
+		api.RouteBackendList:   s.backendList,
+		api.RouteSandboxCreate: s.sandboxCreate,
+		api.RouteSandboxList:   s.sandboxList,
+		api.RouteSandboxShow:   s.sandboxShow,
+		api.RouteSandboxDelete: s.sandboxDelete,
+		api.RouteFileList:      s.fileList,
+		api.RouteFileRead:      s.fileRead,
+		api.RouteFileWrite:     s.fileWrite,
+		api.RouteFileDelete:    s.fileDelete,
+		api.RouteAgentList:     s.agentList,
+		api.RouteAgentShow:     s.agentShow,
+	}
+	for route, handler := range routes {
+		mux.Handle(route.Pattern(), handler)
+	}
+	return mux
+}
+
+func (s *server) serverShow(w http.ResponseWriter, r *http.Request) error {
+	s.mu.Lock()
+	active := len(s.sandboxRuns)
+	s.mu.Unlock()
+	return jsonWrite(w, http.StatusOK, api.Server{
+		Version:    s.version,
+		AgentsDir:  s.agentsDir,
+		CX:         s.cxPath,
+		CXVersion:  s.cxVersion,
+		Executors:  s.executors(),
+		DataDir:    s.dataDir,
+		Listen:     s.listen,
+		RunsActive: active,
+	})
+}
+
+func (s *server) backendList(w http.ResponseWriter, r *http.Request) error {
+	return jsonWrite(w, http.StatusOK, []api.Backend{{Name: "stub", Provider: "stub", Model: "stub", PricesKnown: true}})
+}

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: cx cx-wasm tools vet test-go test test-wasm test-tui replay replay-results check help
+.PHONY: cx cx-wasm tools server vet test-go test test-wasm test-tui replay replay-results check help
 
 export GOWORK := off
 BUILD := build/microagents
@@ -14,6 +14,10 @@ cx-wasm: ## Build cx for js/wasm at the pinned version into build/microagents/cx
 tools: ## Build backendstore and codingbench (one program) into build/microagents
 	go build -o $(BUILD)/backendstore ./microagents-cx.tools
 	cp $(BUILD)/backendstore $(BUILD)/codingbench
+
+server: ## Build agent-server and agent-server-cli into build/agent-server
+	go build -o build/agent-server/agent-server ./agent-server-main-go
+	go build -o build/agent-server/agent-server-cli ./agent-server-cli-main-go
 
 vet: ## Run go vet on the module
 	go vet ./...
