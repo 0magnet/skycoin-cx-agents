@@ -17,9 +17,9 @@ import (
 //go:embed webgui
 var webguiFiles embed.FS
 
-// webguiHandler serves the GUI at /, same origin as the API (question 2).
+// webguiServe serves the GUI at /, same origin as the API (question 2).
 // With -webgui DIR it serves DIR instead, for GUI work and tests.
-func (s *server) webguiHandler() http.Handler {
+func (s *server) webguiServe() http.Handler {
 	var files fs.FS
 	if s.options.webguiDir != "" {
 		files = os.DirFS(s.options.webguiDir)

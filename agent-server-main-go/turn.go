@@ -73,10 +73,10 @@ func runLiveDir(id string) string {
 // turnBeginLocked adds turn n to the run, makes its run token and marks the
 // run running. The caller has taken the sandbox slot.
 func (s *server) turnBeginLocked(r *run, message string) (int, error) {
-	n := len(r.info.Turns) + 1
+	n := len(r.record.Turns) + 1
 	t := api.Turn{N: n, Message: message, Start: time.Now()}
-	r.info.Turns = append(r.info.Turns, t)
-	return n, s.turnPrepareLocked(r, n, r.info.Clock)
+	r.record.Turns = append(r.record.Turns, t)
+	return n, s.turnPrepareLocked(r, n, r.record.Clock)
 }
 
 // turnRerunLocked makes turn n of a checkpointed run run again from its
@@ -84,10 +84,10 @@ func (s *server) turnBeginLocked(r *run, message string) (int, error) {
 // rerun reads the second the turn first started (question 11), so its
 // model requests match the cached ones.
 func (s *server) turnRerunLocked(r *run, n int) error {
-	t := &r.info.Turns[n-1]
-	partial, err := os.ReadFile(filepath.Join(s.runDir(r.info.ID), fmt.Sprintf("turn-%d.interrupted.tape", n)))
-	resume := err == nil && r.info.Mode == api.ModeRecord
-	clock := r.info.Clock
+	t := &r.record.Turns[n-1]
+	partial, err := os.ReadFile(filepath.Join(s.runDir(r.record.ID), fmt.Sprintf("turn-%d.interrupted.tape", n)))
+	resume := err == nil && r.record.Mode == api.ModeRecord
+	clock := r.record.Clock
 	if len(clock) == 0 && !resume {
 		clock = []int64{t.Start.Unix()}
 	}
@@ -96,7 +96,7 @@ func (s *server) turnRerunLocked(r *run, n int) error {
 		return err
 	}
 	if resume {
-		liveDir := filepath.Join(s.sandboxFolder(r.info.Sandbox), runLiveDir(r.info.ID))
+		liveDir := filepath.Join(s.sandboxFolder(r.record.Sandbox), runLiveDir(r.record.ID))
 		if err := os.WriteFile(filepath.Join(liveDir, fmt.Sprintf("turn-%d.tape", n)), partial, 0o600); err != nil {
 			return err
 		}
@@ -109,14 +109,14 @@ func (s *server) turnRerunLocked(r *run, n int) error {
 // and marks the run running. On an error it frees the sandbox slot.
 func (s *server) turnPrepareLocked(r *run, n int, clock []int64) error {
 	fail := func(err error) error {
-		s.runSlotFreeLocked(r.info.Sandbox)
+		s.runSlotFreeLocked(r.record.Sandbox)
 		return err
 	}
 	token, err := randomHex(32)
 	if err != nil {
 		return fail(err)
 	}
-	liveDir := filepath.Join(s.sandboxFolder(r.info.Sandbox), runLiveDir(r.info.ID))
+	liveDir := filepath.Join(s.sandboxFolder(r.record.Sandbox), runLiveDir(r.record.ID))
 	if err := os.MkdirAll(liveDir, 0o700); err != nil {
 		return fail(err)
 	}
@@ -129,18 +129,18 @@ func (s *server) turnPrepareLocked(r *run, n int, clock []int64) error {
 			return fail(err)
 		}
 	}
-	r.info.State = api.RunStateRunning
-	r.info.Reason = ""
-	r.info.Boundary = ""
-	if r.info.Started.IsZero() {
-		r.info.Started = r.info.Turns[n-1].Start
+	r.record.State = api.RunStateRunning
+	r.record.Reason = ""
+	r.record.Boundary = ""
+	if r.record.Started.IsZero() {
+		r.record.Started = r.record.Turns[n-1].Start
 	}
 	r.token = token
 	r.pauseAsked = false
 	r.stopAsked = false
 	r.turn = &turnLive{n: n, done: make(chan struct{}), clockFile: len(clock) > 0}
 	r.changeSignal()
-	if err := s.turnSave(r.info.ID, r.info.Turns[n-1]); err != nil {
+	if err := s.turnSave(r.record.ID, r.record.Turns[n-1]); err != nil {
 		return err
 	}
 	return s.runSave(r)
@@ -313,30 +313,30 @@ func (s *server) turnEnd(r *run, n int, cmd *exec.Cmd, runErr error, stdout, std
 	defer s.mu.Unlock()
 	t.Totals = live.totals
 	t.Totals.WallSeconds = t.End.Sub(t.Start).Seconds()
-	r.info.Turns[n-1] = t
-	totalsAdd(&r.info.Totals, t.Totals)
-	r.info.Boundary = ""
+	r.record.Turns[n-1] = t
+	totalsAdd(&r.record.Totals, t.Totals)
+	r.record.Boundary = ""
 	switch {
 	case interrupt == api.ReasonHoldLimit || interrupt == api.ReasonServerStop:
-		r.info.State = api.RunStateCheckpointed
-		r.info.Reason = interrupt
+		r.record.State = api.RunStateCheckpointed
+		r.record.Reason = interrupt
 	case interrupt == api.ReasonUser:
-		r.info.State = api.RunStateStopped
-		r.info.Reason = api.ReasonUser
+		r.record.State = api.RunStateStopped
+		r.record.Reason = api.ReasonUser
 	case r.stopAsked:
-		r.info.State = api.RunStateStopped
-		r.info.Reason = api.ReasonUser
+		r.record.State = api.RunStateStopped
+		r.record.Reason = api.ReasonUser
 	case interrupt == api.ReasonWallLimit:
-		r.info.State = api.RunStateFailed
-		r.info.Reason = api.ReasonWallLimit
+		r.record.State = api.RunStateFailed
+		r.record.Reason = api.ReasonWallLimit
 	case t.ExitCode == 0 || t.ExitCode == 1:
-		r.info.State = api.RunStateIdle
-		r.info.Reason = ""
+		r.record.State = api.RunStateIdle
+		r.record.Reason = ""
 	default:
-		r.info.State = api.RunStateFailed
-		r.info.Reason = api.ReasonTurnFailed
+		r.record.State = api.RunStateFailed
+		r.record.Reason = api.ReasonTurnFailed
 	}
-	r.info.Ended = t.End
+	r.record.Ended = t.End
 	r.token = ""
 	r.turn = nil
 	s.runSlotFreeLocked(info.Sandbox)

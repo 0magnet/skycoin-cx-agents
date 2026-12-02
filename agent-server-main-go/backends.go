@@ -20,7 +20,7 @@ import (
 // key_file and lives only in memory: it goes into the auth header of the
 // forwarded request and nowhere else.
 type backendConfig struct {
-	info        api.Backend
+	listing     api.Backend
 	keyFile     string
 	key         string
 	apiVersion  string
@@ -31,7 +31,7 @@ type backendConfig struct {
 // backendsDefault is the free stub, always present unless the backends
 // file names its own "stub".
 func backendStubMake() *backendConfig {
-	return &backendConfig{info: api.Backend{Name: api.BackendStub, Provider: api.BackendStub, Model: "stub", PricesKnown: true}, price: &modelbackend.Price{}}
+	return &backendConfig{listing: api.Backend{Name: api.BackendStub, Provider: api.BackendStub, Model: "stub", PricesKnown: true}, price: &modelbackend.Price{}}
 }
 
 // backendsParse reads a backends file of text sections:
@@ -64,7 +64,7 @@ func backendsParse(content []byte) ([]*backendConfig, error) {
 			if !sandboxNamePattern.MatchString(value) {
 				return nil, fmt.Errorf("backends line %d: backend name %q is not [a-z0-9-]", line, value)
 			}
-			current = &backendConfig{info: api.Backend{Name: value}, apiVersion: "2023-06-01"}
+			current = &backendConfig{listing: api.Backend{Name: value}, apiVersion: "2023-06-01"}
 			backends = append(backends, current)
 			continue
 		}
@@ -74,19 +74,19 @@ func backendsParse(content []byte) ([]*backendConfig, error) {
 		var err error
 		switch key {
 		case "provider":
-			current.info.Provider = value
+			current.listing.Provider = value
 		case "upstream":
-			current.info.Upstream = value
+			current.listing.Upstream = value
 		case "model":
-			current.info.Model = value
+			current.listing.Model = value
 		case "key_file":
 			current.keyFile = value
 		case "api_version":
 			current.apiVersion = value
 		case "max_reply_tokens":
-			current.info.ReplyLimit, err = strconv.Atoi(value)
+			current.listing.ReplyLimit, err = strconv.Atoi(value)
 		case "reasoning":
-			current.info.Reasoning = value
+			current.listing.Reasoning = value
 			_, err = modelbackend.ReasoningJSON(value)
 		case "prompt_cache":
 			current.promptCache = value == "on"
@@ -112,20 +112,20 @@ func backendsParse(content []byte) ([]*backendConfig, error) {
 		return nil, err
 	}
 	for _, b := range backends {
-		switch b.info.Provider {
+		switch b.listing.Provider {
 		case api.BackendStub:
 			if b.price == nil {
 				b.price = &modelbackend.Price{}
 			}
 		case modelbackend.ProviderAnthropic, modelbackend.ProviderOpenAI, modelbackend.ProviderOpenRouter:
-			if b.info.Upstream == "" {
-				b.info.Upstream = modelbackend.ProviderDefaultUpstream[b.info.Provider]
+			if b.listing.Upstream == "" {
+				b.listing.Upstream = modelbackend.ProviderDefaultUpstream[b.listing.Provider]
 			}
 		default:
-			return nil, fmt.Errorf("backend %s: provider %q is not anthropic, openai, openrouter or stub", b.info.Name, b.info.Provider)
+			return nil, fmt.Errorf("backend %s: provider %q is not anthropic, openai, openrouter or stub", b.listing.Name, b.listing.Provider)
 		}
-		if b.info.Model == "" {
-			return nil, fmt.Errorf("backend %s has no model", b.info.Name)
+		if b.listing.Model == "" {
+			return nil, fmt.Errorf("backend %s has no model", b.listing.Name)
 		}
 	}
 	return backends, nil
@@ -182,16 +182,16 @@ func (s *server) backendsLoad() error {
 				return err
 			}
 		}
-		if _, known := s.backends[b.info.Name]; !known {
-			s.backendNames = append(s.backendNames, b.info.Name)
+		if _, known := s.backends[b.listing.Name]; !known {
+			s.backendNames = append(s.backendNames, b.listing.Name)
 		}
-		s.backends[b.info.Name] = b
+		s.backends[b.listing.Name] = b
 	}
 	return nil
 }
 
 func (b *backendConfig) answer() api.Backend {
-	info := b.info
+	info := b.listing
 	info.KeyPresent = b.key != ""
 	_, known := b.priceOf(info.Model)
 	info.PricesKnown = known
@@ -243,7 +243,7 @@ type exchange struct {
 // the run's backend, and adds its tokens and cost to the turn.
 func (s *server) modelExchange(r *run, body []byte) (int, []byte, error) {
 	s.mu.Lock()
-	info := r.info
+	info := r.record
 	s.mu.Unlock()
 	backend := s.backends[info.Backend]
 	if backend == nil {
@@ -258,7 +258,7 @@ func (s *server) modelExchange(r *run, body []byte) (int, []byte, error) {
 	}
 	var replyModel string
 	e.usage, replyModel, e.usageSet = modelbackend.UsageRead(e.reply)
-	if replyModel != "" && backend.info.Provider != api.BackendStub {
+	if replyModel != "" && backend.listing.Provider != api.BackendStub {
 		e.model = replyModel
 	}
 	price, priced := backend.priceOf(e.model)
@@ -297,7 +297,7 @@ func (s *server) modelExchange(r *run, body []byte) (int, []byte, error) {
 // the server, any other provider gets a copy with the run's model, reply
 // limit and reasoning. Only that copy changes and only it carries the key.
 func (s *server) backendForward(backend *backendConfig, info api.Run, body []byte) (int, []byte, error) {
-	if backend.info.Provider == api.BackendStub {
+	if backend.listing.Provider == api.BackendStub {
 		return modelstub.ReplyFor(body)
 	}
 	forwarded := body
@@ -321,7 +321,7 @@ func (s *server) backendForward(backend *backendConfig, info api.Run, body []byt
 			return 0, nil, err
 		}
 	}
-	return modelbackend.Forward(backend.info.Provider, backend.info.Upstream, backend.key, backend.apiVersion, forwarded)
+	return modelbackend.Forward(backend.listing.Provider, backend.listing.Upstream, backend.key, backend.apiVersion, forwarded)
 }
 
 // forwardLimits are the reply limit and reasoning of the forwarded copy:
@@ -329,11 +329,11 @@ func (s *server) backendForward(backend *backendConfig, info api.Run, body []byt
 func forwardLimits(backend *backendConfig, info api.Run) (int, json.RawMessage, error) {
 	maxTokens := info.MaxReplyTokens
 	if maxTokens == 0 {
-		maxTokens = backend.info.ReplyLimit
+		maxTokens = backend.listing.ReplyLimit
 	}
 	setting := info.Reasoning
 	if setting == "" {
-		setting = backend.info.Reasoning
+		setting = backend.listing.Reasoning
 	}
 	reasoning, err := modelbackend.ReasoningJSON(setting)
 	return maxTokens, reasoning, err

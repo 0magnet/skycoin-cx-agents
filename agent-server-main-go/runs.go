@@ -18,7 +18,7 @@ import (
 // run is a run held in memory: its record and, while a turn is in its
 // process, the live parts. s.mu guards every field.
 type run struct {
-	info api.Run
+	record api.Run
 	// token is the run token of the turn in its process, "" otherwise.
 	token string
 	// turn is the live state of the turn in its process, nil otherwise.
@@ -73,7 +73,7 @@ func (s *server) runFindLocked(id string) (*run, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &run{info: info, changed: make(chan struct{})}
+	r := &run{record: info, changed: make(chan struct{})}
 	if stat, err := os.Stat(filepath.Join(s.runDir(id), "run.txt")); err == nil {
 		r.updated = stat.ModTime()
 	}
@@ -84,7 +84,7 @@ func (s *server) runFindLocked(id string) (*run, error) {
 // runSave writes run.txt. The turns are in turn-N.txt, written as each
 // turn starts and ends.
 func (s *server) runSave(r *run) error {
-	i := r.info
+	i := r.record
 	record := settingsMake().
 		set("id", i.ID).
 		set("sandbox", i.Sandbox).
@@ -275,10 +275,10 @@ func listSplit(text string) []string {
 // runCopy is a copy of a run's record that a handler can encode without
 // the lock.
 func runCopy(r *run) api.Run {
-	info := r.info
-	info.Turns = append([]api.Turn{}, r.info.Turns...)
-	info.CodeTools = append([]string{}, r.info.CodeTools...)
-	info.Checks = append([]string{}, r.info.Checks...)
+	info := r.record
+	info.Turns = append([]api.Turn{}, r.record.Turns...)
+	info.CodeTools = append([]string{}, r.record.CodeTools...)
+	info.Checks = append([]string{}, r.record.Checks...)
 	if r.turn != nil && r.turn.n <= len(info.Turns) {
 		info.Turns[r.turn.n-1].Totals = r.turn.totals
 	}
@@ -311,7 +311,7 @@ func (s *server) runStart(w http.ResponseWriter, r *http.Request) error {
 		os.RemoveAll(s.runDir(info.ID))
 		return err
 	}
-	live := &run{info: info, changed: make(chan struct{}), updated: now}
+	live := &run{record: info, changed: make(chan struct{}), updated: now}
 	s.runs[info.ID] = live
 	if err := s.runSave(live); err != nil {
 		s.runSlotFreeLocked(info.Sandbox)
@@ -475,7 +475,7 @@ func (s *server) runList(w http.ResponseWriter, r *http.Request) error {
 			continue
 		}
 		s.mu.Lock()
-		i := found.info
+		i := found.record
 		summary := api.RunSummary{ID: i.ID, Sandbox: i.Sandbox, Agent: i.Agent, Mode: i.Mode, State: i.State, Turns: len(i.Turns),
 			TokensIn: i.Totals.TokensIn, TokensOut: i.Totals.TokensOut, CostUSD: i.Totals.CostUSD, Created: i.Created, Updated: found.updated}
 		s.mu.Unlock()
@@ -511,9 +511,9 @@ func (s *server) runDelete(w http.ResponseWriter, r *http.Request) error {
 		s.mu.Unlock()
 		return err
 	}
-	if api.RunActive(found.info.State) {
+	if api.RunActive(found.record.State) {
 		s.mu.Unlock()
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, stop it first", id, found.info.State)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, stop it first", id, found.record.State)
 	}
 	delete(s.runs, id)
 	s.mu.Unlock()
@@ -537,17 +537,17 @@ func (s *server) runSend(w http.ResponseWriter, r *http.Request) error {
 		s.mu.Unlock()
 		return err
 	}
-	switch found.info.State {
+	switch found.record.State {
 	case api.RunStateIdle, api.RunStateStopped, api.RunStateFailed:
 	default:
 		s.mu.Unlock()
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, a message needs it idle", found.info.ID, found.info.State)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, a message needs it idle", found.record.ID, found.record.State)
 	}
-	if found.info.Mode == api.ModeReplay {
+	if found.record.Mode == api.ModeReplay {
 		s.mu.Unlock()
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is a replay", found.info.ID)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is a replay", found.record.ID)
 	}
-	if err := s.runSlotTakeLocked(found.info.Sandbox, found.info.ID); err != nil {
+	if err := s.runSlotTakeLocked(found.record.Sandbox, found.record.ID); err != nil {
 		s.mu.Unlock()
 		return err
 	}

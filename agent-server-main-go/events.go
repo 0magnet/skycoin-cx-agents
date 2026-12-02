@@ -36,10 +36,10 @@ type runLog struct {
 func (s *server) runLogOpen(r *run) (*runLog, error) {
 	s.logsMu.Lock()
 	defer s.logsMu.Unlock()
-	if l := s.logs[r.info.ID]; l != nil {
+	if l := s.logs[r.record.ID]; l != nil {
 		return l, nil
 	}
-	path := filepath.Join(s.runDir(r.info.ID), "events.ndjson")
+	path := filepath.Join(s.runDir(r.record.ID), "events.ndjson")
 	count := 0
 	if existing, err := os.ReadFile(path); err == nil {
 		count = bytes.Count(existing, []byte("\n"))
@@ -51,7 +51,7 @@ func (s *server) runLogOpen(r *run) (*runLog, error) {
 	writer := agenttrace.StreamWriterMake(file)
 	writer.StreamSequenceSet(count)
 	l := &runLog{file: file, writer: writer, tracer: agenttrace.ExchangeTracerMake(agenttrace.SourceModel), count: count}
-	s.logs[r.info.ID] = l
+	s.logs[r.record.ID] = l
 	return l, nil
 }
 
@@ -76,7 +76,7 @@ func (s *server) eventsWrite(r *run, events ...agenttrace.Event) {
 		return
 	}
 	s.mu.Lock()
-	turn := len(r.info.Turns)
+	turn := len(r.record.Turns)
 	if r.turn != nil {
 		turn = r.turn.n
 	}
@@ -314,9 +314,9 @@ func (s *server) runEvents(w http.ResponseWriter, r *http.Request) error {
 	for {
 		s.mu.Lock()
 		changed := found.changed
-		active := api.RunActive(found.info.State)
+		active := api.RunActive(found.record.State)
 		s.mu.Unlock()
-		events, err := s.eventsRead(found.info.ID, filter)
+		events, err := s.eventsRead(found.record.ID, filter)
 		if err != nil {
 			return err
 		}
@@ -385,11 +385,11 @@ func (s *server) runOperations(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	events, err := s.eventsRead(found.info.ID, filter)
+	events, err := s.eventsRead(found.record.ID, filter)
 	if err != nil {
 		return err
 	}
-	history := s.historyLevel(found.info.Sandbox)
+	history := s.historyLevel(found.record.Sandbox)
 	rows := []api.Operation{}
 	for _, e := range events {
 		if e.Kind == agenttrace.KindState {
@@ -424,7 +424,7 @@ func (s *server) runOperationShow(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	event, err := s.eventFind(found.info.ID, r.PathValue("seq"))
+	event, err := s.eventFind(found.record.ID, r.PathValue("seq"))
 	if err != nil {
 		return err
 	}

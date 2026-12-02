@@ -119,7 +119,7 @@ func (c *modelCache) close() {
 // forwarded copy carries and the request bytes as the agent sent them.
 func cacheKey(backend *backendConfig, model string, maxTokens int, reasoning []byte, body []byte) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "agent-server model cache 1\n%s\n%s\n%s\n%d\n%s\n", backend.info.Provider, backend.info.Upstream, model, maxTokens, reasoning)
+	fmt.Fprintf(h, "agent-server model cache 1\n%s\n%s\n%s\n%d\n%s\n", backend.listing.Provider, backend.listing.Upstream, model, maxTokens, reasoning)
 	h.Write(body)
 	return hex.EncodeToString(h.Sum(nil))
 }
@@ -221,14 +221,14 @@ func (s *server) modelAnswer(r *run, backend *backendConfig, info api.Run, body 
 	}
 	status, reply, err := s.backendForward(backend, info, body)
 	if err != nil {
-		return 0, nil, "", api.ErrorMake(api.CodeBackendFailed, "backend %s: %v", backend.info.Name, err)
+		return 0, nil, "", api.ErrorMake(api.CodeBackendFailed, "backend %s: %v", backend.listing.Name, err)
 	}
 	state := cacheOff
 	if cache != nil {
 		state = cacheMiss
 		cache.count("misses", 1)
 		if status == http.StatusOK {
-			entry := cacheEntry{backend: backend.info.Name, model: model, created: time.Now(), status: status, request: body, reply: reply}
+			entry := cacheEntry{backend: backend.listing.Name, model: model, created: time.Now(), status: status, request: body, reply: reply}
 			if usage, _, found := modelbackend.UsageRead(reply); found {
 				if price, priced := backend.priceOf(model); priced {
 					entry.costUSD = modelbackend.CostUSD(price, usage)

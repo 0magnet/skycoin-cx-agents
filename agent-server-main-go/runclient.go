@@ -49,7 +49,7 @@ func (s *server) runClientRun(r *http.Request) (*run, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if found.turn == nil {
-		return nil, api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn in its process", found.info.ID)
+		return nil, api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn in its process", found.record.ID)
 	}
 	return found, nil
 }

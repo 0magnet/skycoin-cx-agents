@@ -16,13 +16,13 @@ func (s *server) holdAt(ctx context.Context, r *run, boundary, reason string) er
 	live := r.turn
 	if live == nil || live.interrupt != "" {
 		s.mu.Unlock()
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn in its process", r.info.ID)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn in its process", r.record.ID)
 	}
 	release := make(chan struct{})
 	r.release = release
-	r.info.State = api.RunStatePaused
-	r.info.Boundary = boundary
-	r.info.Reason = reason
+	r.record.State = api.RunStatePaused
+	r.record.Boundary = boundary
+	r.record.Reason = reason
 	s.runSave(r)
 	r.changeSignal()
 	s.mu.Unlock()
@@ -42,11 +42,11 @@ func (s *server) holdAt(ctx context.Context, r *run, boundary, reason string) er
 		r.release = nil
 	}
 	if live.interrupt != "" {
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s: the turn ended at the hold (%s)", r.info.ID, live.interrupt)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s: the turn ended at the hold (%s)", r.record.ID, live.interrupt)
 	}
-	r.info.State = api.RunStateRunning
-	r.info.Boundary = ""
-	r.info.Reason = ""
+	r.record.State = api.RunStateRunning
+	r.record.Boundary = ""
+	r.record.Reason = ""
 	s.runSave(r)
 	r.changeSignal()
 	go s.stateEvent(r, "resumed", boundary)
@@ -70,7 +70,7 @@ func (s *server) boundaryWait(ctx context.Context, r *run, boundary string) erro
 	s.mu.Unlock()
 	if stop {
 		s.turnInterrupt(r, api.ReasonUser)
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s was stopped", r.info.ID)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s was stopped", r.record.ID)
 	}
 	if !asked {
 		return nil
@@ -83,8 +83,8 @@ func (s *server) boundaryWait(ctx context.Context, r *run, boundary string) erro
 func (s *server) costLimitWait(r *run) error {
 	for {
 		s.mu.Lock()
-		limit := r.info.MaxCostUSD
-		spent := r.info.Totals.CostUSD
+		limit := r.record.MaxCostUSD
+		spent := r.record.Totals.CostUSD
 		if r.turn != nil {
 			spent += r.turn.totals.CostUSD
 		}
@@ -114,7 +114,7 @@ func (s *server) runResume(w http.ResponseWriter, r *http.Request) error {
 			s.mu.Unlock()
 			return api.ErrorMake(api.CodeRequestInvalid, "max_cost_usd is negative")
 		}
-		found.info.MaxCostUSD = *request.MaxCostUSD
+		found.record.MaxCostUSD = *request.MaxCostUSD
 	}
 	resumed, err := s.runResumeLocked(found)
 	answer := runCopy(found)
@@ -135,18 +135,18 @@ func (s *server) runResumeLocked(found *run) (func(), error) {
 	case found.release != nil:
 		found.pauseAsked = false
 		s.holdRelease(found)
-	case found.info.State == api.RunStatePausing:
+	case found.record.State == api.RunStatePausing:
 		found.pauseAsked = false
-		found.info.State = api.RunStateRunning
-	case found.info.State == api.RunStatePaused && found.turn == nil:
+		found.record.State = api.RunStateRunning
+	case found.record.State == api.RunStatePaused && found.turn == nil:
 		found.pauseAsked = false
-		found.info.State = api.RunStateIdle
-		found.info.Boundary = ""
-		found.info.Reason = ""
-	case found.info.State == api.RunStateCheckpointed:
+		found.record.State = api.RunStateIdle
+		found.record.Boundary = ""
+		found.record.Reason = ""
+	case found.record.State == api.RunStateCheckpointed:
 		return s.checkpointResumeLocked(found)
 	default:
-		return nil, api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, nothing to resume", found.info.ID, found.info.State)
+		return nil, api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, nothing to resume", found.record.ID, found.record.State)
 	}
 	found.changeSignal()
 	return nil, s.runSave(found)
@@ -156,14 +156,14 @@ func (s *server) runResumeLocked(found *run) (func(), error) {
 // from its start snapshot (design 3.2). Its model requests are answered from
 // the cache while they repeat the ones made before.
 func (s *server) checkpointResumeLocked(found *run) (func(), error) {
-	n := len(found.info.Turns)
-	if n == 0 || !found.info.Turns[n-1].Interrupted {
-		found.info.State = api.RunStateIdle
-		found.info.Reason = ""
+	n := len(found.record.Turns)
+	if n == 0 || !found.record.Turns[n-1].Interrupted {
+		found.record.State = api.RunStateIdle
+		found.record.Reason = ""
 		found.changeSignal()
 		return nil, s.runSave(found)
 	}
-	if err := s.runSlotTakeLocked(found.info.Sandbox, found.info.ID); err != nil {
+	if err := s.runSlotTakeLocked(found.record.Sandbox, found.record.ID); err != nil {
 		return nil, err
 	}
 	if err := s.turnRerunLocked(found, n); err != nil {
@@ -181,21 +181,21 @@ func (s *server) runPause(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if found.info.Mode == api.ModeReplay {
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is a replay, it reads its tape and needs no pause", found.info.ID)
+	if found.record.Mode == api.ModeReplay {
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is a replay, it reads its tape and needs no pause", found.record.ID)
 	}
-	switch found.info.State {
+	switch found.record.State {
 	case api.RunStateRunning:
 		found.pauseAsked = true
-		found.info.State = api.RunStatePausing
+		found.record.State = api.RunStatePausing
 	case api.RunStatePausing, api.RunStatePaused:
 		found.pauseAsked = found.turn != nil
 	case api.RunStateIdle:
-		found.info.State = api.RunStatePaused
-		found.info.Boundary = api.BoundaryTurn
-		found.info.Reason = api.ReasonUser
+		found.record.State = api.RunStatePaused
+		found.record.Boundary = api.BoundaryTurn
+		found.record.Reason = api.ReasonUser
 	default:
-		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, nothing to pause", found.info.ID, found.info.State)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, nothing to pause", found.record.ID, found.record.State)
 	}
 	found.changeSignal()
 	if err := s.runSave(found); err != nil {

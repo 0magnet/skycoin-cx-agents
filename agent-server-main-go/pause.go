@@ -22,15 +22,15 @@ func (s *server) runStop(w http.ResponseWriter, r *http.Request) error {
 	}
 	live := found.turn
 	if live == nil {
-		switch found.info.State {
+		switch found.record.State {
 		case api.RunStateIdle, api.RunStateCheckpointed, api.RunStateFailed, api.RunStatePaused:
-			found.info.State = api.RunStateStopped
-			found.info.Reason = api.ReasonUser
-			found.info.Boundary = ""
+			found.record.State = api.RunStateStopped
+			found.record.Reason = api.ReasonUser
+			found.record.Boundary = ""
 			found.changeSignal()
 			err = s.runSave(found)
 		default:
-			err = api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s", found.info.ID, found.info.State)
+			err = api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s", found.record.ID, found.record.State)
 		}
 		answer := runCopy(found)
 		s.mu.Unlock()
@@ -44,7 +44,7 @@ func (s *server) runStop(w http.ResponseWriter, r *http.Request) error {
 	held := found.release != nil
 	if !request.Force && !held {
 		found.stopAsked = true
-		found.info.State = api.RunStateStopping
+		found.record.State = api.RunStateStopping
 		found.changeSignal()
 		s.runSave(found)
 	}
@@ -105,16 +105,16 @@ func (s *server) runsRecover() error {
 		if err != nil || !api.RunActive(info.State) {
 			continue
 		}
-		r := &run{info: info, changed: make(chan struct{}), updated: time.Now()}
+		r := &run{record: info, changed: make(chan struct{}), updated: time.Now()}
 		if info.Mode == api.ModeReplay {
-			r.info.State = api.RunStateFailed
+			r.record.State = api.RunStateFailed
 		} else {
-			r.info.State = api.RunStateCheckpointed
+			r.record.State = api.RunStateCheckpointed
 		}
-		r.info.Reason = api.ReasonServerStop
-		r.info.Boundary = ""
+		r.record.Reason = api.ReasonServerStop
+		r.record.Boundary = ""
 		if n := len(info.Turns); n > 0 {
-			t := &r.info.Turns[n-1]
+			t := &r.record.Turns[n-1]
 			t.Interrupted = true
 			if t.StartSnapshot != "" {
 				if err := s.snapshotRestore(info.Sandbox, t.StartSnapshot); err != nil {

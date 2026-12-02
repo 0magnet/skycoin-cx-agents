@@ -106,7 +106,7 @@ func (s *server) fileOpsRecord(r *run, events []agenttrace.Event) {
 			ops = append(ops, fileOp{seq: e.Sequence, turn: e.Turn, op: "delete", path: path, before: "", after: objectAbsent})
 		}
 	}
-	s.fileOpsAppend(r.info.ID, ops)
+	s.fileOpsAppend(r.record.ID, ops)
 }
 
 // historyLevel is the history setting of a sandbox.
@@ -753,17 +753,17 @@ func (s *server) historyPrune(name string) {
 			}
 			s.mu.Lock()
 			r, err := s.runFindLocked(id)
-			if err != nil || r.turn != nil || (level == "operations" && r.info.HistoryPruned != "") || r.info.HistoryPruned == "snapshots" {
+			if err != nil || r.turn != nil || (level == "operations" && r.record.HistoryPruned != "") || r.record.HistoryPruned == "snapshots" {
 				s.mu.Unlock()
 				continue
 			}
 			os.Remove(s.fileOpsPath(id))
-			r.info.HistoryPruned = level
+			r.record.HistoryPruned = level
 			if level == "snapshots" {
-				for i := range r.info.Turns {
-					r.info.Turns[i].StartSnapshot = ""
-					r.info.Turns[i].EndSnapshot = ""
-					s.turnSave(id, r.info.Turns[i])
+				for i := range r.record.Turns {
+					r.record.Turns[i].StartSnapshot = ""
+					r.record.Turns[i].EndSnapshot = ""
+					s.turnSave(id, r.record.Turns[i])
 				}
 				os.Remove(filepath.Join(s.sandboxDir(name), "history.txt"))
 			}
@@ -781,8 +781,8 @@ func (s *server) objectsCollect() {
 	cutoff := time.Now().Add(-10 * time.Minute)
 	s.mu.Lock()
 	for _, r := range s.runs {
-		if r.turn != nil && len(r.info.Turns) > 0 && r.info.Turns[len(r.info.Turns)-1].Start.Before(cutoff) {
-			cutoff = r.info.Turns[len(r.info.Turns)-1].Start
+		if r.turn != nil && len(r.record.Turns) > 0 && r.record.Turns[len(r.record.Turns)-1].Start.Before(cutoff) {
+			cutoff = r.record.Turns[len(r.record.Turns)-1].Start
 		}
 	}
 	s.mu.Unlock()

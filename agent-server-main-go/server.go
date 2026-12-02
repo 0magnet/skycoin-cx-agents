@@ -241,11 +241,11 @@ func (s *server) close() {
 	}
 }
 
-// apiHandler is a handler that returns its error, which the wrapper
+// apiOperation is an API operation that returns its error, which the wrapper
 // writes as the API error body.
-type apiHandler func(w http.ResponseWriter, r *http.Request) error
+type apiOperation func(w http.ResponseWriter, r *http.Request) error
 
-func (h apiHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (h apiOperation) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	err := h(w, r)
 	if err == nil {
 		return
@@ -284,7 +284,7 @@ func jsonRead(r *http.Request, value any) error {
 
 func (s *server) mux() *http.ServeMux {
 	mux := http.NewServeMux()
-	routes := map[api.Route]apiHandler{
+	routes := map[api.Route]apiOperation{
 		api.RouteServerShow:       s.serverShow,
 		api.RouteBackendList:      s.backendList,
 		api.RouteSandboxCreate:    s.sandboxCreate,
@@ -325,7 +325,7 @@ func (s *server) mux() *http.ServeMux {
 	for route, handler := range routes {
 		mux.Handle(route.Pattern(), handler)
 	}
-	mux.Handle("GET /", s.webguiHandler())
+	mux.Handle("GET /", s.webguiServe())
 	return mux
 }
 

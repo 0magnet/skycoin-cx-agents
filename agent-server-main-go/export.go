@@ -156,7 +156,7 @@ func (s *server) runExport(w http.ResponseWriter, r *http.Request) error {
 	backend := s.backends[info.Backend]
 	provider := info.Backend
 	if backend != nil {
-		provider = backend.info.Provider
+		provider = backend.listing.Provider
 	}
 	manifest := settingsMake().
 		set("format", exportFormat).
@@ -341,7 +341,7 @@ func (s *server) runImport(w http.ResponseWriter, r *http.Request) error {
 	info.State = api.RunStateImported
 	info.Reason = ""
 	info.Checks = []string{}
-	imported := &run{info: info, changed: make(chan struct{}), updated: now}
+	imported := &run{record: info, changed: make(chan struct{}), updated: now}
 	s.mu.Lock()
 	s.runs[id] = imported
 	err = s.runSave(imported)

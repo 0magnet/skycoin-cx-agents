@@ -270,7 +270,7 @@ func (s *server) runReplay(w http.ResponseWriter, r *http.Request) error {
 	if err := os.MkdirAll(s.runDir(info.ID), 0o700); err != nil {
 		return err
 	}
-	replay := &run{info: info, changed: make(chan struct{}), updated: now}
+	replay := &run{record: info, changed: make(chan struct{}), updated: now}
 	s.mu.Lock()
 	s.runs[info.ID] = replay
 	err = s.runSave(replay)
@@ -294,7 +294,7 @@ func (s *server) replayRun(replay *run, original api.Run) {
 		}
 		start := time.Now()
 		var values api.CheckValues
-		values, err = s.replayTurn(original, t.N, replay.info.Executor)
+		values, err = s.replayTurn(original, t.N, replay.record.Executor)
 		if err != nil {
 			break
 		}
@@ -307,8 +307,8 @@ func (s *server) replayRun(replay *run, original api.Run) {
 			result.Same = false
 		}
 		s.mu.Lock()
-		replay.info.Turns = append(replay.info.Turns, turn)
-		s.turnSave(replay.info.ID, turn)
+		replay.record.Turns = append(replay.record.Turns, turn)
+		s.turnSave(replay.record.ID, turn)
 		replay.changeSignal()
 		s.mu.Unlock()
 	}
@@ -316,13 +316,13 @@ func (s *server) replayRun(replay *run, original api.Run) {
 	defer s.mu.Unlock()
 	if err != nil {
 		state = api.RunStateFailed
-		replay.info.Reason = err.Error()
+		replay.record.Reason = err.Error()
 		result.Same = false
 	}
-	replay.info.State = state
-	replay.info.Ended = time.Now()
-	replay.info.Replay = result
-	s.replaySave(replay.info.ID, result)
+	replay.record.State = state
+	replay.record.Ended = time.Now()
+	replay.record.Replay = result
+	s.replaySave(replay.record.ID, result)
 	s.runSave(replay)
 	replay.changeSignal()
 }
@@ -420,7 +420,7 @@ func (s *server) runCheck(w http.ResponseWriter, r *http.Request) error {
 	}
 	s.mu.Lock()
 	s.checks[check.ID] = check
-	found.info.Checks = append(found.info.Checks, check.ID)
+	found.record.Checks = append(found.record.Checks, check.ID)
 	s.runSave(found)
 	answer := *check
 	s.mu.Unlock()
