@@ -15,7 +15,7 @@ dir=$root/build/cxtui/$agent
 export GOWORK=off
 [ -x "$build/backendstore" ] || (cd "$root" && go build -o "$build/backendstore" ./microagents-cx.tools)
 cx=${CX:-$build/cx}
-[ -x "$cx" ] || (cd "$root" && go build -o "$build/cx" github.com/skycoin/skycoin-cx/t11-cx-command-cx)
+[ -x "$cx" ] || (cd "$root" && go build -o "$build/cx" github.com/skycoin/skycoin-cx)
 sh "$root/cxtui-cx.tools/compose.sh" "$agent" "$dir"
 cd "$dir"
 exec "$cx" --enable=file,net,osproc,compiler,cxir . ++mode=live ++inbound=tui-inbound-none.txt "++client=$build/backendstore" "++backend=${BACKEND:-http://127.0.0.1:18080}" "$@"

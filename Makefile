@@ -3,7 +3,7 @@
 
 export GOWORK := off
 BUILD := build/microagents
-CX_PACKAGE := github.com/skycoin/skycoin-cx/t11-cx-command-cx
+CX_PACKAGE := github.com/skycoin/skycoin-cx
 
 cx: ## Build cx at the skycoin-cx version go.mod pins into build/microagents/cx
 	go build -o $(BUILD)/cx $(CX_PACKAGE)

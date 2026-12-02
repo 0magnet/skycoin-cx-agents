@@ -27,9 +27,9 @@ done
 runner=${CX:-}
 if [ -z "$runner" ] || [ -n "${CX_WASM:-}" ]; then
 	if [ -n "${SKYCOIN_CX_DIR:-}" ]; then
-		(cd "$SKYCOIN_CX_DIR" && go build -o "$build/cx" ./t11-cx-command-cx)
+		(cd "$SKYCOIN_CX_DIR" && go build -o "$build/cx" .)
 	else
-		(cd "$root" && go build -o "$build/cx" github.com/skycoin/skycoin-cx/t11-cx-command-cx)
+		(cd "$root" && go build -o "$build/cx" github.com/skycoin/skycoin-cx)
 	fi
 	runner=$build/cx
 fi

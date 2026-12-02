@@ -13,10 +13,10 @@ export GOWORK=off
 if [ -n "${CX:-}" ]; then
 	cx=$CX
 elif [ -n "${SKYCOIN_CX_DIR:-}" ]; then
-	(cd "$SKYCOIN_CX_DIR" && go build -o "$build/cx" ./t11-cx-command-cx) || exit 1
+	(cd "$SKYCOIN_CX_DIR" && go build -o "$build/cx" .) || exit 1
 	cx=$build/cx
 else
-	(cd "$root" && go build -o "$build/cx" github.com/skycoin/skycoin-cx/t11-cx-command-cx) || exit 1
+	(cd "$root" && go build -o "$build/cx" github.com/skycoin/skycoin-cx) || exit 1
 	cx=$build/cx
 fi
 
