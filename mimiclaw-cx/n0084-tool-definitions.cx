@@ -1,7 +1,5 @@
 package main
 
-import "sys/string"
-
 // The tools registered by tool_registry_init of tools/tool_registry.c, in
 // registration order. get_current_time, read_file, write_file, edit_file and
 // list_dir are ported; the others answer that they are not available in the
@@ -20,11 +18,10 @@ func toolDefinitions() (definitions []ToolDefinition) { global gHostCallState
 	definitions = append(definitions, ToolDefinition{name: "gpio_write", description: "Set a GPIO pin HIGH or LOW. Controls LEDs, relays, and other digital outputs.", inputSchemaJson: "{\"type\":\"object\",\"properties\":{\"pin\":{\"type\":\"integer\",\"description\":\"GPIO pin number\"},\"state\":{\"type\":\"integer\",\"description\":\"1 for HIGH, 0 for LOW\"}},\"required\":[\"pin\",\"state\"]}"})
 	definitions = append(definitions, ToolDefinition{name: "gpio_read", description: "Read a GPIO pin state. Returns HIGH or LOW. Use for checking switches, sensors, and digital inputs.", inputSchemaJson: "{\"type\":\"object\",\"properties\":{\"pin\":{\"type\":\"integer\",\"description\":\"GPIO pin number\"}},\"required\":[\"pin\"]}"})
 	definitions = append(definitions, ToolDefinition{name: "gpio_read_all", description: "Read all allowed GPIO pin states in a single call. Returns each pin's HIGH/LOW state.", inputSchemaJson: "{\"type\":\"object\",\"properties\":{},\"required\":[]}"})
-	// string on hot path: ++code-tools-enabled searched as text on every call; parse it to two bools in hostCallsSetup
-	if string.ByteIndexOfFirstSubstring(gHostCallState.codeTools, "run_cx") >= 0 {
+	if gHostCallState.codeToolRunCx {
 		definitions = append(definitions, ToolDefinition{name: "run_cx", description: "Compile and run CX files with cx and return the exit code, standard output and standard error. The program runs in a copy of /spiffs, so files it writes are discarded.", inputSchemaJson: "{\"type\":\"object\",\"properties\":{\"files\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"CX files to run together, each a path starting with /spiffs/\"},\"args\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"Optional arguments for the program\"}},\"required\":[\"files\"]}"})
 	}
-	if string.ByteIndexOfFirstSubstring(gHostCallState.codeTools, "check") >= 0 {
+	if gHostCallState.codeToolCheck {
 		definitions = append(definitions, ToolDefinition{name: "check", description: "Run the checks of the task on the files in /spiffs and return PASS or FAIL for each, with the difference when a program prints the wrong text.", inputSchemaJson: "{\"type\":\"object\",\"properties\":{},\"required\":[]}"})
 	}
 }

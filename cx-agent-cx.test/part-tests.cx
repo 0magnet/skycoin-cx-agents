@@ -2,7 +2,7 @@ package main
 
 // part-tests.cx tests each part of cx-agent, each type of AgentState, on
 // its own. run-tests.cx compiles it with every file of cx-agent-cx but
-// n0067-agent-main.cx and runs it in a folder that holds only an empty
+// n0068-agent-main.cx and runs it in a folder that holds only an empty
 // spiffs folder, with
 //
 //	++host-calls=record ++model-name=test-model ++code-tools-enabled=check ++replay-file-writes=1
@@ -49,10 +49,14 @@ func testSettings() (failed bool) {
 	testExpectNumber(settings.hostCallMode, HostCallModeRecord, "mode")
 	testExpectText(settings.modelName, "test-model", "model")
 	testExpect(settings.codeToolCheck && !settings.codeToolRunCx, "code tools")
+	testExpect(!textCommaListContains("precheck", "check"), "precheck is not check")
+	testExpect(!textCommaListContains("run_cx_extra", "run_cx"), "run_cx_extra is not run_cx")
+	testExpect(!textCommaListContains("", "check"), "an empty list holds nothing")
+	testExpect(textCommaListContains("run_cx,check", "run_cx") && textCommaListContains("run_cx,check", "check"), "run_cx,check holds both")
 	testExpect(settings.replayFileWrites, "apply")
 	testExpectText(settings.modelUrl, "http://127.0.0.1:18080/v1/messages", "model url")
 	testExpectText(settings.recordingFilePath, "tape.txt", "tape default")
-	failed = testReport("settings", "++ arguments read once, defaults and the model URL")
+	failed = testReport("settings", "++ arguments read once, defaults, code tool names matched whole and the model URL")
 }
 
 func testText() (failed bool) {

@@ -38,7 +38,9 @@ func hostCallsSetup() { global gHostCallState, HostCallModeReplay, HostCallModeR
 	gHostCallState.oneShotFailed = false
 	gHostCallState.transcriptPath = argumentValueRead("transcript-file", "")
 	gHostCallState.transcriptText = ""
-	gHostCallState.codeTools = argumentValueRead("code-tools-enabled", "")
+	var codeTools str = argumentValueRead("code-tools-enabled", "")
+	gHostCallState.codeToolRunCx = codeToolEnabled(codeTools, "run_cx")
+	gHostCallState.codeToolCheck = codeToolEnabled(codeTools, "check")
 	gHostCallState.toolCommand = argumentValueRead("code-tool-command", "")
 	var defaultMode str = "replay"
 	if gHostCallState.oneShot {

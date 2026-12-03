@@ -130,7 +130,7 @@ fixed arrays of plain values, sized once:
 Every file of `cx-agent-cx` holds one function, one type with its methods, or
 one constant group, and is named `n0001-name.cx` in import order.
 
-`main` in `n0067-agent-main.cx` runs one loop like a game loop: poll input,
+`main` in `n0068-agent-main.cx` runs one loop like a game loop: poll input,
 send a model request, run the tools, queue the reply, render, in that order on
 every pass until the messages run out. Each step acts only in its own phase.
 There is no recursion, no callback and no interface; tools are dispatched on

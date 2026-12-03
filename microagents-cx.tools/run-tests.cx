@@ -596,7 +596,7 @@ func cxAgentPartTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilt
 	var program str = string.Concatenation(gRunRelative, "/part-tests")
 	var names []str = fileNames("cx-agent-cx")
 	for i := 0; i < len(names); i++ {
-		if endsWith(names[i], ".cx") && !string.EqualityByByteValue(names[i], "n0067-agent-main.cx") {
+		if endsWith(names[i], ".cx") && !string.EqualityByByteValue(names[i], "n0068-agent-main.cx") {
 			if !fileCopy(string.Concatenation("cx-agent-cx/", names[i]), joinStrings([]str{program, "/", names[i]})) {
 				report("cx-agent/parts", false)
 				return

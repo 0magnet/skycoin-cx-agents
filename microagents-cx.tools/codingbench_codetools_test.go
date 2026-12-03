@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -106,8 +108,8 @@ func TestCodeToolDefinitionsInPorts(t *testing.T) {
 		return string(data)
 	}
 	ports := map[string][3]string{
-		"femtoclaw": {"femtoclaw-cx/n0080-tool-definitions.cx", "femtoclaw-cx/n0075-context-build-system-prompt.cx", "femtoclaw-c/n0027-main-tools-tool_registry.c"},
-		"mimiclaw":  {"mimiclaw-cx/n0083-tool-definitions.cx", "mimiclaw-cx/n0078-context-build-system-prompt.cx", "mimiclaw-c/n0026-main-tools-tool_registry.c"},
+		"femtoclaw": {"femtoclaw-cx/n0081-tool-definitions.cx", "femtoclaw-cx/n0076-context-build-system-prompt.cx", "femtoclaw-c/n0027-main-tools-tool_registry.c"},
+		"mimiclaw":  {"mimiclaw-cx/n0084-tool-definitions.cx", "mimiclaw-cx/n0079-context-build-system-prompt.cx", "mimiclaw-c/n0026-main-tools-tool_registry.c"},
 	}
 	for agent, files := range ports {
 		definitions, prompt := read(files[0]), read(files[1])
@@ -187,6 +189,57 @@ func TestCodeToolsRan(t *testing.T) {
 	} {
 		if got := codeToolsRan([]byte(tape)); got != want {
 			t.Errorf("%q: got %v, want %v", tape, got, want)
+		}
+	}
+}
+
+// TestCodeToolNamesMatchedWhole runs the code tool list test of each agent
+// under cx: an item that only contains a tool name, such as precheck or
+// run_cx_extra, must not enable the tool, while run_cx,check enables both.
+func TestCodeToolNamesMatchedWhole(t *testing.T) {
+	c := realCX(t)
+	helpers := map[string][2]string{
+		"cx-agent":  {"cx-agent-cx/n0009-text-comma-list-contains.cx", "textCommaListContains"},
+		"femtoclaw": {"femtoclaw-cx/n0022-code-tool-enabled.cx", "codeToolEnabled"},
+		"mimiclaw":  {"mimiclaw-cx/n0022-code-tool-enabled.cx", "codeToolEnabled"},
+	}
+	cases := []struct {
+		list, name string
+		enabled    bool
+	}{
+		{"precheck", codeToolCheck, false},
+		{"run_cx_extra", codeToolRunCx, false},
+		{"", codeToolCheck, false},
+		{"run_cx,", codeToolCheck, false},
+		{"run_cx,check", codeToolRunCx, true},
+		{"run_cx,check", codeToolCheck, true},
+		{"check", codeToolCheck, true},
+	}
+	var programSource strings.Builder
+	var wantOutput strings.Builder
+	for agent, helper := range helpers {
+		programSource.Reset()
+		wantOutput.Reset()
+		programSource.WriteString("package main\n\nimport \"sys/string\"\n\nfunc main() {\n")
+		for _, tc := range cases {
+			fmt.Fprintf(&programSource, "\tif %s(%q, %q) {\n\t\tstring.PrintLine(\"true\")\n\t} else {\n\t\tstring.PrintLine(\"false\")\n\t}\n", helper[1], tc.list, tc.name)
+			fmt.Fprintf(&wantOutput, "%t\n", tc.enabled)
+		}
+		programSource.WriteString("}\n")
+		source, err := os.ReadFile(filepath.Join("..", helper[0]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := t.TempDir()
+		filesWrite(t, dir, map[string]string{"helper.cx": string(source), "main.cx": programSource.String()})
+		command := exec.Command(c.cx, "helper.cx", "main.cx")
+		command.Dir = dir
+		out, err := command.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", agent, err, out)
+		}
+		if string(out) != wantOutput.String() {
+			t.Errorf("%s: got\n%swant\n%s", agent, out, wantOutput.String())
 		}
 	}
 }

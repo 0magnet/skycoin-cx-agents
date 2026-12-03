@@ -68,8 +68,8 @@ func agentSettingsRead(settings *AgentSettings) { global os.Args
 			}
 		}
 	}
-	settings.codeToolRunCx = string.ByteIndexOfFirstSubstring(codeTools, "run_cx") >= 0
-	settings.codeToolCheck = string.ByteIndexOfFirstSubstring(codeTools, "check") >= 0
+	settings.codeToolRunCx = textCommaListContains(codeTools, "run_cx")
+	settings.codeToolCheck = textCommaListContains(codeTools, "check")
 	if string.ByteLength(mode) == 0 {
 		mode = "replay"
 		if settings.oneShot {

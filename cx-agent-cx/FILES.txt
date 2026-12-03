@@ -8,62 +8,63 @@ n0005-text-line-read.cx  This file holds the function textLineRead, which return
 n0006-text-first-difference-find.cx  This file holds the function textFirstDifferenceFind, which returns the first byte at which a and b differ, by halving the compared prefix.
 n0007-text-two-digits-format.cx  This file holds the function textTwoDigitsFormat, which prints value, 0 to 99, as two digits.
 n0008-text-byte-table-build.cx  This file holds the function textByteTableBuild, which returns the 256 one byte strings in byte order, built once at start.
-n0009-recording-field-escape.cx  This file holds the function recordingFieldEscape, which makes text fit one tab separated field of a recording line: backslash, newline, tab and carriage return become \\ \n \t \r.
-n0010-recording-field-unescape.cx  This file holds the function recordingFieldUnescape, which undoes recordingFieldEscape, from left to right.
-n0011-host-call-mode-values.cx  This file holds the constants HostCallModeLive, HostCallModeRecord and HostCallModeReplay of HostCallMode, which chooses how each host call is served, from ++host-calls=live|record|replay.
-n0012-host-call-kind-values.cx  This file holds the constants HostCallKindInbound, HostCallKindInboundEnd, HostCallKindFileRead and 9 more of HostCallKind, which is the kind of host call a recording line holds.
-n0013-agent-execution-phase-values.cx  This file holds the constants AgentExecutionPhaseInputPoll, AgentExecutionPhaseModelRequest, AgentExecutionPhaseToolRun, AgentExecutionPhaseReplyPush and AgentExecutionPhaseDone, the phases of the root loop.
-n0014-message-role-values.cx  This file holds the constants MessageRoleUser and MessageRoleAssistant of MessageRole, which is the role of a conversation message.
-n0015-message-kind-values.cx  This file holds the constants MessageKindText, MessageKindToolCalls and MessageKindToolResults, a user message holds text or tool results, an assistant message text and tool calls.
-n0016-tool-kind-values.cx  This file holds the constants ToolKindGetCurrentTime, ToolKindReadFile, ToolKindWriteFile and 5 more, the tools, in the order the model sees them.
-n0017-reply-stop-reason-values.cx  This file holds the constants ReplyStopReasonEndTurn, ReplyStopReasonToolUse, ReplyStopReasonMaxTokens and ReplyStopReasonOther of ReplyStopReason, which is the stop_reason of a model reply.
-n0018-reply-block-kind-values.cx  This file holds the constants ReplyBlockKindOther, ReplyBlockKindText and ReplyBlockKindToolUse of ReplyBlockKind, which is the type of a content block of a model reply.
-n0019-reply-key-values.cx  This file holds the constants ReplyKeyOther, ReplyKeyContent, ReplyKeyFileContent and 10 more, the object keys the reply parser tells apart, resolved once per key as it is read.
-n0020-reply-container-kind-values.cx  This file holds the constants ReplyContainerKindObject and ReplyContainerKindArray of ReplyContainerKind, which is the kind of an open JSON container of a reply.
-n0021-file-access-kind-values.cx  This file holds the constants FileAccessKindRead, FileAccessKindWrite and FileAccessKindList of FileAccessKind, which is the kind of a FileAccessEntry.
-n0022-agent-capacity-values.cx  This file holds the constants RecordingLineCapacity, ClockOverrideCapacity, FileAccessLogCapacity and 11 more, the capacities of the fixed arrays of AgentState and the limits of a turn and a reply.
-n0023-agent-execution-error-reply.cx  This file holds the constant agentExecutionErrorReply, which is the reply of a turn that failed, as femtoclaw sends.
-n0024-agent-settings.cx  This file holds the type AgentSettings, which is the command line, read once by agentSettingsRead.
-n0025-agent-settings-read.cx  This file holds the function agentSettingsRead, which reads the command line once: the ++name=value arguments femtoclaw takes, so codingbench, the test runner and the agent server run cx-agent the same way.
-n0026-agent-recording-line.cx  This file holds the type AgentRecordingLine, which is one line of the recording, its host call kind parsed once when the recording loads, and the line as the file holds it, escaped.
-n0027-agent-recording.cx  This file holds the type AgentRecording, which holds the recording of a run: every host call and its result, one line each, and its 9 methods.
-n0028-agent-clock.cx  This file holds the type AgentClock, which reads the clock, or the stand-in times of ++clock-override-file in turn, and its 2 methods.
-n0029-clock-timestamp-format.cx  This file holds the function clockTimestampFormat, which prints seconds in UTC as yymmdd hhmmss, the timestamp format of the agents.
-n0030-file-path-localize.cx  This file holds the function filePathLocalize, which maps an agent path such as /spiffs/a.cx to spiffs/a.cx.
-n0031-agent-file-system-backing-values.cx  This file holds the constant AgentFileSystemBackingDisk of AgentFileSystemBacking, which is the store behind AgentFileSystem, chosen when the agent starts.
-n0032-agent-file-system.cx  This file holds the type AgentFileSystem, which is the file driver of the agent, the only place that reads, writes or lists files, and its 6 methods.
-n0033-file-access-entry.cx  This file holds the type FileAccessEntry, which is one file read, write or listing of a run.
-n0034-agent-workspace.cx  This file holds the type AgentWorkspace, which makes the file host calls of the tools on the /spiffs files, through the recording and AgentFileSystem, and keeps a log of them, which the tests read, and its 4 methods.
-n0035-inbound-message.cx  This file holds the type InboundMessage, which is one message to the agent: a channel, a chat id and the text.
-n0036-agent-inbound-queue.cx  This file holds the type AgentInboundQueue, which is the queue of messages to the agent, the index of the next one to take, and the message the current turn answers, and its 3 methods.
-n0037-conversation-message.cx  This file holds the type ConversationMessage, which is one message of the conversation, typed.
-n0038-agent-conversation.cx  This file holds the type AgentConversation, which is the conversation with the model and the index of the first message of the current turn, and its 3 methods.
-n0039-tool-definition.cx  This file holds the type ToolDefinition, which is one tool as the model sees it.
-n0040-tool-call.cx  This file holds the type ToolCall, which is one tool call of the model with its arguments decoded once, and its result.
-n0041-tool-path-valid.cx  This file holds the function toolPathValid, which is validate_path of femtoclaw: below /spiffs/ and no "..".
-n0042-agent-tools.cx  This file holds the type AgentTools, which is the tool table and every tool call of the run, and its 10 methods.
-n0043-model-round-timing.cx  This file holds the type ModelRoundTiming, which is the time of one model round in nanoseconds: building the request, the network, reading the reply, and the idle time before it.
-n0044-reply-parse-state.cx  This file holds the type ReplyParseState, which is the state of the one pass over a reply: the kind and the current key of each open container, and the values of the content block being read, as byte ranges of the reply indexed by key.
-n0045-reply-string-end-find.cx  This file holds the function replyStringEndFind, which returns the index of the quote that closes the string whose body starts at start, or -1.
-n0046-reply-hex-digit-parse.cx  This file holds the function replyHexDigitParse, which is the value of one hex digit, or -1.
-n0047-reply-hex-four-parse.cx  This file holds the function replyHexFourParse, which reads the four hex digits at start, or -1.
-n0048-reply-key-resolve.cx  This file holds the function replyKeyResolve, which resolves the key from start to end at depth to a ReplyKey id.
-n0049-system-prompt-build.cx  This file holds the function systemPromptBuild, which is the system prompt of cx-agent.
-n0050-agent-model-exchange.cx  This file holds the type AgentModelExchange, which is the path to the model, the only place that reads or writes JSON, and its 22 methods.
-n0051-outbound-message.cx  This file holds the type OutboundMessage, which is one reply of the agent.
-n0052-outbound-header-format.cx  This file holds the function outboundHeaderFormat, which is the line printed above a reply.
-n0053-agent-outbound-queue.cx  This file holds the type AgentOutboundQueue, which is the queue of replies of the agent, and its 3 methods.
-n0054-agent-execution-state.cx  This file holds the type AgentExecutionState, which is the state of part A, the execution core: the phase of the root loop, the model rounds of the current turn, its first tool call, and whether it failed.
-n0055-agent-storage-recording-load.cx  This file holds the function agentStorageRecordingLoad, which loads the recording file at path into recording, for a replay.
-n0056-agent-state.cx  This file holds the type AgentState, which is the whole agent, all of its state in RAM and the only place state lives.
-n0057-agent-storage-recording-save.cx  This file holds the function agentStorageRecordingSave, which saves the lines of recording to the file at path, one at a time.
-n0058-agent-storage-load.cx  This file holds the function agentStorageLoad, which loads what a run starts from: the recording of a replay, or the ++clock-override-file values and the inbound file of live and record mode.
-n0059-agent-storage-save.cx  This file holds the function agentStorageSave, which saves the state a run leaves: the recording of a record run, the round timings, and the transcript of a one-shot run.
-n0060-agent-state-global.cx  This file holds the variable gAgentState, which is the one AgentState.
-n0061-agent-execution-setup.cx  This file holds the function agentExecutionSetup, which reads the settings, builds the tables and the request prefix once, and has AgentStorage load the recording or the inbound messages.
-n0062-agent-execution-input-poll.cx  This file holds the function agentExecutionInputPoll, which starts a turn with the next message, or ends the loop.
-n0063-agent-execution-model-round-run.cx  This file holds the function agentExecutionModelRoundRun, which sends one round to the model and reads the reply into the tool calls to run, or the final text.
-n0064-agent-execution-tool-run.cx  This file holds the function agentExecutionToolRun, which runs the tool calls of the last reply and adds their results to the conversation.
-n0065-agent-execution-reply-push.cx  This file holds the function agentExecutionReplyPush, which queues the reply of the turn, or the error reply after dropping the messages of a failed turn.
-n0066-agent-execution-finish.cx  This file holds the function agentExecutionFinish, which checks that a replay read all of its recording, has AgentStorage save the state, and in one-shot mode prints the last reply and exits 1 when it is the error reply.
-n0067-agent-main.cx  This file holds the function main, which sets up the one AgentState and runs the root loop until the messages run out: poll input, step the model, run the tools, queue the reply, render.
+n0009-text-comma-list-contains.cx  This file holds the function textCommaListContains, which reports whether item is one whole item of the comma separated list, so "precheck" does not contain "check".
+n0010-recording-field-escape.cx  This file holds the function recordingFieldEscape, which makes text fit one tab separated field of a recording line: backslash, newline, tab and carriage return become \\ \n \t \r.
+n0011-recording-field-unescape.cx  This file holds the function recordingFieldUnescape, which undoes recordingFieldEscape, from left to right.
+n0012-host-call-mode-values.cx  This file holds the constants HostCallModeLive, HostCallModeRecord and HostCallModeReplay of HostCallMode, which chooses how each host call is served, from ++host-calls=live|record|replay.
+n0013-host-call-kind-values.cx  This file holds the constants HostCallKindInbound, HostCallKindInboundEnd, HostCallKindFileRead and 9 more of HostCallKind, which is the kind of host call a recording line holds.
+n0014-agent-execution-phase-values.cx  This file holds the constants AgentExecutionPhaseInputPoll, AgentExecutionPhaseModelRequest, AgentExecutionPhaseToolRun, AgentExecutionPhaseReplyPush and AgentExecutionPhaseDone, the phases of the root loop.
+n0015-message-role-values.cx  This file holds the constants MessageRoleUser and MessageRoleAssistant of MessageRole, which is the role of a conversation message.
+n0016-message-kind-values.cx  This file holds the constants MessageKindText, MessageKindToolCalls and MessageKindToolResults, a user message holds text or tool results, an assistant message text and tool calls.
+n0017-tool-kind-values.cx  This file holds the constants ToolKindGetCurrentTime, ToolKindReadFile, ToolKindWriteFile and 5 more, the tools, in the order the model sees them.
+n0018-reply-stop-reason-values.cx  This file holds the constants ReplyStopReasonEndTurn, ReplyStopReasonToolUse, ReplyStopReasonMaxTokens and ReplyStopReasonOther of ReplyStopReason, which is the stop_reason of a model reply.
+n0019-reply-block-kind-values.cx  This file holds the constants ReplyBlockKindOther, ReplyBlockKindText and ReplyBlockKindToolUse of ReplyBlockKind, which is the type of a content block of a model reply.
+n0020-reply-key-values.cx  This file holds the constants ReplyKeyOther, ReplyKeyContent, ReplyKeyFileContent and 10 more, the object keys the reply parser tells apart, resolved once per key as it is read.
+n0021-reply-container-kind-values.cx  This file holds the constants ReplyContainerKindObject and ReplyContainerKindArray of ReplyContainerKind, which is the kind of an open JSON container of a reply.
+n0022-file-access-kind-values.cx  This file holds the constants FileAccessKindRead, FileAccessKindWrite and FileAccessKindList of FileAccessKind, which is the kind of a FileAccessEntry.
+n0023-agent-capacity-values.cx  This file holds the constants RecordingLineCapacity, ClockOverrideCapacity, FileAccessLogCapacity and 11 more, the capacities of the fixed arrays of AgentState and the limits of a turn and a reply.
+n0024-agent-execution-error-reply.cx  This file holds the constant agentExecutionErrorReply, which is the reply of a turn that failed, as femtoclaw sends.
+n0025-agent-settings.cx  This file holds the type AgentSettings, which is the command line, read once by agentSettingsRead.
+n0026-agent-settings-read.cx  This file holds the function agentSettingsRead, which reads the command line once: the ++name=value arguments femtoclaw takes, so codingbench, the test runner and the agent server run cx-agent the same way.
+n0027-agent-recording-line.cx  This file holds the type AgentRecordingLine, which is one line of the recording, its host call kind parsed once when the recording loads, and the line as the file holds it, escaped.
+n0028-agent-recording.cx  This file holds the type AgentRecording, which holds the recording of a run: every host call and its result, one line each, and its 9 methods.
+n0029-agent-clock.cx  This file holds the type AgentClock, which reads the clock, or the stand-in times of ++clock-override-file in turn, and its 2 methods.
+n0030-clock-timestamp-format.cx  This file holds the function clockTimestampFormat, which prints seconds in UTC as yymmdd hhmmss, the timestamp format of the agents.
+n0031-file-path-localize.cx  This file holds the function filePathLocalize, which maps an agent path such as /spiffs/a.cx to spiffs/a.cx.
+n0032-agent-file-system-backing-values.cx  This file holds the constant AgentFileSystemBackingDisk of AgentFileSystemBacking, which is the store behind AgentFileSystem, chosen when the agent starts.
+n0033-agent-file-system.cx  This file holds the type AgentFileSystem, which is the file driver of the agent, the only place that reads, writes or lists files, and its 6 methods.
+n0034-file-access-entry.cx  This file holds the type FileAccessEntry, which is one file read, write or listing of a run.
+n0035-agent-workspace.cx  This file holds the type AgentWorkspace, which makes the file host calls of the tools on the /spiffs files, through the recording and AgentFileSystem, and keeps a log of them, which the tests read, and its 4 methods.
+n0036-inbound-message.cx  This file holds the type InboundMessage, which is one message to the agent: a channel, a chat id and the text.
+n0037-agent-inbound-queue.cx  This file holds the type AgentInboundQueue, which is the queue of messages to the agent, the index of the next one to take, and the message the current turn answers, and its 3 methods.
+n0038-conversation-message.cx  This file holds the type ConversationMessage, which is one message of the conversation, typed.
+n0039-agent-conversation.cx  This file holds the type AgentConversation, which is the conversation with the model and the index of the first message of the current turn, and its 3 methods.
+n0040-tool-definition.cx  This file holds the type ToolDefinition, which is one tool as the model sees it.
+n0041-tool-call.cx  This file holds the type ToolCall, which is one tool call of the model with its arguments decoded once, and its result.
+n0042-tool-path-valid.cx  This file holds the function toolPathValid, which is validate_path of femtoclaw: below /spiffs/ and no "..".
+n0043-agent-tools.cx  This file holds the type AgentTools, which is the tool table and every tool call of the run, and its 10 methods.
+n0044-model-round-timing.cx  This file holds the type ModelRoundTiming, which is the time of one model round in nanoseconds: building the request, the network, reading the reply, and the idle time before it.
+n0045-reply-parse-state.cx  This file holds the type ReplyParseState, which is the state of the one pass over a reply: the kind and the current key of each open container, and the values of the content block being read, as byte ranges of the reply indexed by key.
+n0046-reply-string-end-find.cx  This file holds the function replyStringEndFind, which returns the index of the quote that closes the string whose body starts at start, or -1.
+n0047-reply-hex-digit-parse.cx  This file holds the function replyHexDigitParse, which is the value of one hex digit, or -1.
+n0048-reply-hex-four-parse.cx  This file holds the function replyHexFourParse, which reads the four hex digits at start, or -1.
+n0049-reply-key-resolve.cx  This file holds the function replyKeyResolve, which resolves the key from start to end at depth to a ReplyKey id.
+n0050-system-prompt-build.cx  This file holds the function systemPromptBuild, which is the system prompt of cx-agent.
+n0051-agent-model-exchange.cx  This file holds the type AgentModelExchange, which is the path to the model, the only place that reads or writes JSON, and its 22 methods.
+n0052-outbound-message.cx  This file holds the type OutboundMessage, which is one reply of the agent.
+n0053-outbound-header-format.cx  This file holds the function outboundHeaderFormat, which is the line printed above a reply.
+n0054-agent-outbound-queue.cx  This file holds the type AgentOutboundQueue, which is the queue of replies of the agent, and its 3 methods.
+n0055-agent-execution-state.cx  This file holds the type AgentExecutionState, which is the state of part A, the execution core: the phase of the root loop, the model rounds of the current turn, its first tool call, and whether it failed.
+n0056-agent-storage-recording-load.cx  This file holds the function agentStorageRecordingLoad, which loads the recording file at path into recording, for a replay.
+n0057-agent-state.cx  This file holds the type AgentState, which is the whole agent, all of its state in RAM and the only place state lives.
+n0058-agent-storage-recording-save.cx  This file holds the function agentStorageRecordingSave, which saves the lines of recording to the file at path, one at a time.
+n0059-agent-storage-load.cx  This file holds the function agentStorageLoad, which loads what a run starts from: the recording of a replay, or the ++clock-override-file values and the inbound file of live and record mode.
+n0060-agent-storage-save.cx  This file holds the function agentStorageSave, which saves the state a run leaves: the recording of a record run, the round timings, and the transcript of a one-shot run.
+n0061-agent-state-global.cx  This file holds the variable gAgentState, which is the one AgentState.
+n0062-agent-execution-setup.cx  This file holds the function agentExecutionSetup, which reads the settings, builds the tables and the request prefix once, and has AgentStorage load the recording or the inbound messages.
+n0063-agent-execution-input-poll.cx  This file holds the function agentExecutionInputPoll, which starts a turn with the next message, or ends the loop.
+n0064-agent-execution-model-round-run.cx  This file holds the function agentExecutionModelRoundRun, which sends one round to the model and reads the reply into the tool calls to run, or the final text.
+n0065-agent-execution-tool-run.cx  This file holds the function agentExecutionToolRun, which runs the tool calls of the last reply and adds their results to the conversation.
+n0066-agent-execution-reply-push.cx  This file holds the function agentExecutionReplyPush, which queues the reply of the turn, or the error reply after dropping the messages of a failed turn.
+n0067-agent-execution-finish.cx  This file holds the function agentExecutionFinish, which checks that a replay read all of its recording, has AgentStorage save the state, and in one-shot mode prints the last reply and exits 1 when it is the error reply.
+n0068-agent-main.cx  This file holds the function main, which sets up the one AgentState and runs the root loop until the messages run out: poll input, step the model, run the tools, queue the reply, render.

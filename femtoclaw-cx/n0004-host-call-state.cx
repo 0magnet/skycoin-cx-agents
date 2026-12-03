@@ -28,7 +28,8 @@ type HostCallState struct {
 	oneShotFailed bool
 	transcriptPath str
 	transcriptText str
-	codeTools str
+	codeToolRunCx bool
+	codeToolCheck bool
 	toolCommand str
 	images str
 }
