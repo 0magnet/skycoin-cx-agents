@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: cx cx-opcount cx-wasm tools webgui server vet test-go test test-wasm test-tui replay replay-results check help
+.PHONY: cx cx-opcount cx-wasm tools webgui server vet test-go test test-wasm test-tui replay replay-results check-names check help
 
 export GOWORK := off
 BUILD := build/microagents
@@ -52,7 +52,10 @@ replay-results: ## Replay every live model run of codingbench-cx.results without
 		$(BUILD)/codingbench -mode replay -run $$run -cx $(CURDIR)/$(BUILD)/cx -backendstore $(CURDIR)/$(BUILD)/backendstore -status $(BUILD)/replay-$$run.txt; \
 	done
 
-check: vet test-go test test-wasm test-tui ## Everything CI runs on linux
+check-names: ## Check the Go names against the Naming section of AGENTS.md, see names-allowlist.txt
+	go run github.com/skycoin/skycoin-cx/t0-cx-tools-names -check names-allowlist.txt .
+
+check: vet check-names test-go test test-wasm test-tui ## Everything CI runs on linux
 
 help: ## Show this help
 	@awk -F':.*## ' '/^[a-z-]+:.*## / { printf "%-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
