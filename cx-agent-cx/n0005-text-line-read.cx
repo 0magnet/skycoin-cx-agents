@@ -1,0 +1,18 @@
+package main
+
+import "sys/string"
+
+// textLineRead returns the line of text that starts at start, without its
+// newline, and the start of the next line.
+func textLineRead(text str, start i32) (line str, next i32) {
+	var length i32 = string.ByteLength(text)
+	var rest str = string.SubstringByByteRange(text, start, length)
+	var newline i32 = string.ByteIndexOfFirstSubstring(rest, "\n")
+	if newline < 0 {
+		line = rest
+		next = length
+		return
+	}
+	line = string.SubstringByByteRange(rest, 0, newline)
+	next = start + newline + 1
+}

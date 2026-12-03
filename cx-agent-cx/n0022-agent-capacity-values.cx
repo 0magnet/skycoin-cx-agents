@@ -1,0 +1,21 @@
+package main
+
+// The capacities of the fixed arrays of AgentState and the limits of a turn
+// and a reply. Array lengths are literals, as CX takes no constant there,
+// so these repeat them for the checks.
+const (
+	RecordingLineCapacity = 4096
+	ClockOverrideCapacity = 256
+	FileAccessLogCapacity = 512
+	InboundMessageCapacity = 64
+	ConversationMessageCapacity = 64
+	ToolDefinitionCapacity = 8
+	ToolCallCapacity = 256
+	ToolCallsPerReplyLimit = 16
+	RequestMessageCapacity = 64
+	ModelRoundTimingCapacity = 1024
+	ReplyDepthLimit = 32
+	ReplyKeyCount = 13
+	OutboundMessageCapacity = 64
+	AgentTurnRoundLimit = 20
+)

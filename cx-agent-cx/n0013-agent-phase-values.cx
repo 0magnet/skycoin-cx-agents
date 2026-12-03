@@ -1,0 +1,11 @@
+package main
+
+// The phases of the root loop. Each step of the loop acts only in its own
+// phase and hands over to the next by setting the phase.
+const (
+	AgentPhaseInputPoll = iota
+	AgentPhaseModelRequest
+	AgentPhaseToolRun
+	AgentPhaseReplyPush
+	AgentPhaseDone
+)

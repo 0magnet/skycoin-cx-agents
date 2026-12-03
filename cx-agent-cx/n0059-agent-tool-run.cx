@@ -1,0 +1,17 @@
+package main
+
+// agentToolRun runs the tool calls of the last reply and adds their
+// results to the conversation.
+func agentToolRun(state *AgentState) {
+	if state.turn.phase != AgentPhaseToolRun {
+		return
+	}
+	var start i32 = state.tools.replyCallStart
+	var count i32 = state.tools.replyCallCount
+	for callOffset := 0; callOffset < count; callOffset++ {
+		state.tools.CallRun(start + callOffset, &state.files, &state.recording, &state.clock, &state.settings)
+	}
+	var index i32 = state.conversation.MessageAppend(MessageRoleUser, MessageKindToolResults, "", start, count)
+	state.model.MessageEncodedSet(index, state.model.ToolResultsEncode(&state.tools, start, count), state.settings.hostCallMode)
+	state.turn.phase = AgentPhaseModelRequest
+}

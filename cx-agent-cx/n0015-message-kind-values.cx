@@ -1,0 +1,9 @@
+package main
+
+// A user message holds text or tool results, an assistant message text and
+// tool calls.
+const (
+	MessageKindText = iota
+	MessageKindToolCalls
+	MessageKindToolResults
+)

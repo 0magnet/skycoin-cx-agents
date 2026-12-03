@@ -1,0 +1,19 @@
+package main
+
+// The object keys the reply parser tells apart, resolved once per key as
+// it is read.
+const (
+	ReplyKeyOther = iota
+	ReplyKeyContent
+	ReplyKeyFileContent
+	ReplyKeyStopReason
+	ReplyKeyType
+	ReplyKeyText
+	ReplyKeyId
+	ReplyKeyName
+	ReplyKeyInput
+	ReplyKeyPath
+	ReplyKeyOldString
+	ReplyKeyNewString
+	ReplyKeyPrefix
+)

@@ -1,7 +1,8 @@
-// Command portlayout checks the file layout rule R13 of a ported agent: each
-// file is named nnn-name.cx, holds one function, one type or one group of
-// constant-like variables, and uses only names declared in files that sort
-// before it, so lexicographic order is import order and there are no cycles.
+// Command portlayout checks the file layout rule R13 of an agent folder: each
+// file is named n0001-name.cx, numbered from 1 in byte order, and holds one
+// function, one type with its methods, or one group of constants or
+// variables. It uses only names declared in files that sort before it, so
+// byte order is import order and there are no cycles.
 //
 //	portlayout DIR
 package main
@@ -16,12 +17,15 @@ import (
 )
 
 var (
-	fileNamePattern = regexp.MustCompile(`^[0-9]{3}-[a-z0-9-]+\.cx$`)
-	funcPattern     = regexp.MustCompile(`(?m)^func\s+([A-Za-z_][A-Za-z0-9_]*)`)
-	typePattern     = regexp.MustCompile(`(?m)^type\s+([A-Za-z_][A-Za-z0-9_]*)`)
-	varPattern      = regexp.MustCompile(`(?m)^var\s+([A-Za-z_][A-Za-z0-9_]*)`)
-	identPattern    = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
-	packagePattern  = regexp.MustCompile(`(?m)^package\s+\w+`)
+	fileNamePattern    = regexp.MustCompile(`^(n[0-9]{4}|[0-9]{3})-[a-z0-9-]+\.cx$`)
+	funcPattern        = regexp.MustCompile(`(?m)^func\s+([A-Za-z_][A-Za-z0-9_]*)`)
+	typePattern        = regexp.MustCompile(`(?m)^type\s+([A-Za-z_][A-Za-z0-9_]*)`)
+	varPattern         = regexp.MustCompile(`(?m)^var\s+([A-Za-z_][A-Za-z0-9_]*)`)
+	constPattern       = regexp.MustCompile(`(?m)^const\s+([A-Za-z_][A-Za-z0-9_]*)`)
+	constGroupPattern  = regexp.MustCompile(`(?ms)^const\s*\((.*?)^\)`)
+	constMemberPattern = regexp.MustCompile(`(?m)^\s*([A-Za-z_][A-Za-z0-9_]*)`)
+	identPattern       = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
+	packagePattern     = regexp.MustCompile(`(?m)^package\s+\w+`)
 )
 
 type portFile struct {
@@ -48,9 +52,13 @@ func portlayoutMain() {
 	for i, path := range paths {
 		name := filepath.Base(path)
 		if !fileNamePattern.MatchString(name) {
-			problems = append(problems, name+": name is not nnn-name.cx")
+			problems = append(problems, name+": name is not n0001-name.cx")
 		}
-		if want := fmt.Sprintf("%03d-", i); !strings.HasPrefix(name, want) {
+		want := fmt.Sprintf("n%04d-", i+1)
+		if !strings.HasPrefix(name, "n") {
+			want = fmt.Sprintf("%03d-", i)
+		}
+		if !strings.HasPrefix(name, want) {
 			problems = append(problems, name+": expected number "+want)
 		}
 		source, err := os.ReadFile(path)
@@ -63,11 +71,15 @@ func portlayoutMain() {
 		funcs := funcPattern.FindAllStringSubmatch(code, -1)
 		types := typePattern.FindAllStringSubmatch(code, -1)
 		vars := varPattern.FindAllStringSubmatch(code, -1)
+		vars = append(vars, constPattern.FindAllStringSubmatch(code, -1)...)
+		for _, constGroup := range constGroupPattern.FindAllStringSubmatch(code, -1) {
+			vars = append(vars, constMemberPattern.FindAllStringSubmatch(constGroup[1], -1)...)
+		}
 		single := (len(funcs) == 1 && len(types) == 0 && len(vars) == 0) ||
 			(len(types) == 1 && len(funcs) == 0 && len(vars) == 0) ||
 			(len(vars) >= 1 && len(funcs) == 0 && len(types) == 0)
 		if !single {
-			problems = append(problems, fmt.Sprintf("%s: %d funcs, %d types, %d vars; want one func, one type or one var group", name, len(funcs), len(types), len(vars)))
+			problems = append(problems, fmt.Sprintf("%s: %d funcs, %d types, %d constants and vars; want one func, one type or one constant group", name, len(funcs), len(types), len(vars)))
 		}
 		file := portFile{name: name, code: code}
 		for _, group := range [][][]string{funcs, types, vars} {

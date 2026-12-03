@@ -1,0 +1,14 @@
+package main
+
+// The tools, in the order the model sees them. ToolKindUnknown is a name
+// the model asked for that is not in the table.
+const (
+	ToolKindGetCurrentTime = iota
+	ToolKindReadFile
+	ToolKindWriteFile
+	ToolKindEditFile
+	ToolKindListDir
+	ToolKindRunCx
+	ToolKindTaskCheck
+	ToolKindUnknown
+)

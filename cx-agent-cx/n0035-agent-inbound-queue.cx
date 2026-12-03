@@ -1,0 +1,101 @@
+package main
+
+import "sys/string"
+import "sys/os"
+
+// AgentInboundQueue is the queue of messages to the agent, the index of
+// the next one to take, and the message the current turn answers. ++p is
+// one message; otherwise the ++inbound file holds one per line as
+// channel, chat id and text, tab separated and escaped as the recording
+// is.
+type AgentInboundQueue struct {
+	messages [64]InboundMessage
+	messageCount i32
+	nextIndex i32
+	currentMessage InboundMessage
+}
+
+// MessageAdd keeps one message, while the queue has room.
+func (inbound *AgentInboundQueue) MessageAdd(channel str, chatId str, content str) {
+	var count i32 = inbound.messageCount
+	if count >= InboundMessageCapacity {
+		agentStopFatal(string.Concatenation("more inbound messages than ", i32.str(InboundMessageCapacity)))
+	}
+	inbound.messages[count].channel = channel
+	inbound.messages[count].chatId = chatId
+	inbound.messages[count].content = content
+	inbound.messageCount = count + 1
+}
+
+// FileLoad reads the inbound file of live and record mode.
+func (inbound *AgentInboundQueue) FileLoad(path str) {
+	text, found := os.ReadAllText(path)
+	if !found {
+		agentStopFatal(string.Concatenation("cannot read inbound messages ", path))
+	}
+	var length i32 = string.ByteLength(text)
+	var start i32 = 0
+	for start < length {
+		line, next := textLineRead(text, start)
+		start = next
+		if string.ByteLength(line) > 0 {
+			var firstTab i32 = string.ByteIndexOfFirstSubstring(line, "\t")
+			var rest str = ""
+			if firstTab >= 0 {
+				rest = string.SubstringByByteRange(line, firstTab + 1, string.ByteLength(line))
+			}
+			var secondTab i32 = string.ByteIndexOfFirstSubstring(rest, "\t")
+			if firstTab < 0 || secondTab < 0 {
+				agentStopFatal("an inbound line needs channel, chat id and content")
+			}
+			var channel str = recordingFieldUnescape(string.SubstringByByteRange(line, 0, firstTab))
+			var chatId str = recordingFieldUnescape(string.SubstringByByteRange(rest, 0, secondTab))
+			var content str = recordingFieldUnescape(string.SubstringByByteRange(rest, secondTab + 1, string.ByteLength(rest)))
+			inbound.MessageAdd(channel, chatId, content)
+		}
+	}
+}
+
+// MessageTake takes the next message into currentMessage, through the
+// recording. A replay with ++p checks that the recorded message is the
+// same.
+func (inbound *AgentInboundQueue) MessageTake(recording *AgentRecording, settings *AgentSettings) (found bool) {
+	found = false
+	var mode i32 = settings.hostCallMode
+	if mode == HostCallModeReplay {
+		if recording.KindPeek() == HostCallKindInboundEnd {
+			var end str = recording.Take(HostCallKindInboundEnd, "inbound-end")
+			return
+		}
+		var rest str = recording.Take(HostCallKindInbound, recording.PrefixFormat(HostCallKindInbound))
+		var firstTab i32 = string.ByteIndexOfFirstSubstring(rest, "\t")
+		var tail str = string.SubstringByByteRange(rest, firstTab + 1, string.ByteLength(rest))
+		var secondTab i32 = string.ByteIndexOfFirstSubstring(tail, "\t")
+		if firstTab < 0 || secondTab < 0 {
+			agentStopFatal("an inbound record needs channel, chat id and content")
+		}
+		inbound.currentMessage.channel = recordingFieldUnescape(string.SubstringByByteRange(rest, 0, firstTab))
+		inbound.currentMessage.chatId = recordingFieldUnescape(string.SubstringByByteRange(tail, 0, secondTab))
+		inbound.currentMessage.content = recordingFieldUnescape(string.SubstringByByteRange(tail, secondTab + 1, string.ByteLength(tail)))
+		if settings.oneShot && !string.EqualityByByteValue(inbound.currentMessage.content, settings.oneShotTask) {
+			agentStopFatal("the tape's inbound message differs from ++p")
+		}
+		found = true
+		return
+	}
+	var position i32 = inbound.nextIndex
+	if position >= inbound.messageCount {
+		if mode == HostCallModeRecord {
+			recording.Append(HostCallKindInboundEnd, "inbound-end", "")
+		}
+		return
+	}
+	inbound.currentMessage.channel = inbound.messages[position].channel
+	inbound.currentMessage.chatId = inbound.messages[position].chatId
+	inbound.currentMessage.content = inbound.messages[position].content
+	inbound.nextIndex = position + 1
+	found = true
+	if mode == HostCallModeRecord {
+		recording.Append(HostCallKindInbound, recording.PrefixFormat(HostCallKindInbound), textJoin([]str{recordingFieldEscape(inbound.currentMessage.channel), "\t", recordingFieldEscape(inbound.currentMessage.chatId), "\t", recordingFieldEscape(inbound.currentMessage.content)}))
+	}
+}

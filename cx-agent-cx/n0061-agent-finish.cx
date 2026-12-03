@@ -1,0 +1,39 @@
+package main
+
+import "sys/string"
+import "sys/os"
+
+// agentFinish writes the recording of a record run or checks that a replay
+// read all of it, writes the metrics, and in one-shot mode writes the
+// transcript, prints the last reply and exits 1 when it is the error
+// reply.
+func agentFinish(state *AgentState) {
+	var mode i32 = state.settings.hostCallMode
+	if mode == HostCallModeRecord && !state.recording.Write(state.settings.tapePath) {
+		agentStopFatal(string.Concatenation("cannot write tape ", state.settings.tapePath))
+	}
+	if mode == HostCallModeReplay {
+		state.recording.FinishCheck()
+	}
+	if string.ByteLength(state.settings.metricsPath) > 0 && !fileWriteLocal(state.settings.metricsPath, state.model.MetricsFormat()) {
+		agentStopFatal(string.Concatenation("cannot write metrics ", state.settings.metricsPath))
+	}
+	if !state.settings.oneShot {
+		return
+	}
+	if string.ByteLength(state.settings.transcriptPath) > 0 && !fileWriteLocal(state.settings.transcriptPath, state.outbound.TranscriptFormat()) {
+		agentStopFatal(string.Concatenation("cannot write transcript ", state.settings.transcriptPath))
+	}
+	var count i32 = state.outbound.messageCount
+	var last i32 = count - 1
+	var report str = ""
+	var failed bool = true
+	if count > 0 {
+		report = state.outbound.messages[last].content
+		failed = state.outbound.messages[last].failed
+	}
+	string.PrintLine(report)
+	if failed || string.ByteLength(report) == 0 {
+		os.Exit(1)
+	}
+}

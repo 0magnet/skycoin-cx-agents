@@ -5,25 +5,25 @@ package main
 // steps of the root loop run until the turn ends.
 func tuiAgentTurn(text str) { global gTuiState, gAgentState, TuiCodeDim
 	var state *AgentState = &gAgentState
-	if state.phase == AgentPhaseDone {
+	if state.turn.phase == AgentPhaseDone {
 		tuiPrint(TuiCodeDim, "the tape holds no further message")
 		return
 	}
 	gTuiState.turns = gTuiState.turns + 1
 	gTuiState.turnModelRounds = 0
 	state.inbound.messageCount = 0
-	state.inbound.position = 0
+	state.inbound.nextIndex = 0
 	state.inbound.MessageAdd("cli", "1", text)
 	agentInputPoll(state)
-	if state.phase == AgentPhaseDone {
+	if state.turn.phase == AgentPhaseDone {
 		tuiPrint(TuiCodeDim, "the tape holds no further message")
 		return
 	}
-	for state.phase != AgentPhaseInputPoll {
-		var rounds i32 = state.requests.timingCount
-		agentModelRequest(state)
-		if state.requests.timingCount > rounds {
-			tuiRoundShow(&state.requests, &state.tools)
+	for state.turn.phase != AgentPhaseInputPoll {
+		var rounds i32 = state.model.timingCount
+		agentModelRoundRun(state)
+		if state.model.timingCount > rounds {
+			tuiRoundShow(&state.model, &state.tools)
 		}
 		agentToolRun(state)
 		agentReplyPush(state)

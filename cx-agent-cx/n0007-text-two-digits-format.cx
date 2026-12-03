@@ -1,0 +1,11 @@
+package main
+
+import "sys/string"
+
+// textTwoDigitsFormat prints value, 0 to 99, as two digits.
+func textTwoDigitsFormat(value i64) (digits str) {
+	digits = i64.str(value)
+	if value < 10L {
+		digits = string.Concatenation("0", digits)
+	}
+}

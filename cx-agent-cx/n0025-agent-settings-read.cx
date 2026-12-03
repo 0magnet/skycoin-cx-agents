@@ -1,0 +1,92 @@
+package main
+
+import "sys/string"
+import "sys/os"
+
+// agentSettingsRead reads the command line once: the ++name=value arguments
+// femtoclaw takes, so codingbench, the test runner and the
+// agent server run cx-agent the same way.
+//
+//	++p=TASK            one-shot: TASK is the only message, mode live by default
+//	++mode=live|record|replay, ++tape=FILE (tape.txt)
+//	++inbound=FILE      messages of live and record mode (inbound.txt)
+//	++clock=FILE        clock values for live and record mode
+//	++client=COMMAND    backendstore, which posts and lists files
+//	++backend=URL       the model backend (http://127.0.0.1:18080)
+//	++model=NAME        the model of the requests (claude-opus-4-5)
+//	++code-tools=run_cx,check and ++tool-command=COMMAND, the code tools
+//	++transcript=FILE   every reply of a one-shot run
+//	++metrics=FILE      the time of each model round
+//	++apply=1           a replay also writes the recorded files
+//	++image=PATH,...    images below /spiffs/ attached to each user message
+func agentSettingsRead(settings *AgentSettings) { global os.Args
+	var mode str = ""
+	var codeTools str = ""
+	settings.tapePath = "tape.txt"
+	settings.inboundPath = "inbound.txt"
+	settings.hostClientCommand = "backendstore"
+	settings.backendUrl = "http://127.0.0.1:18080"
+	settings.modelName = "claude-opus-4-5"
+	var count i32 = len(os.Args)
+	for argumentIndex := 0; argumentIndex < count; argumentIndex++ {
+		var argument str = os.Args[argumentIndex]
+		var equals i32 = string.ByteIndexOfFirstSubstring(argument, "=")
+		if textStartsWith(argument, "++") && equals > 2 {
+			var name str = string.SubstringByByteRange(argument, 2, equals)
+			var value str = string.SubstringByByteRange(argument, equals + 1, string.ByteLength(argument))
+			if string.EqualityByByteValue(name, "p") {
+				settings.oneShotTask = value
+				settings.oneShot = string.ByteLength(value) > 0
+			} else if string.EqualityByByteValue(name, "mode") {
+				mode = value
+			} else if string.EqualityByByteValue(name, "tape") {
+				settings.tapePath = value
+			} else if string.EqualityByByteValue(name, "inbound") {
+				settings.inboundPath = value
+			} else if string.EqualityByByteValue(name, "clock") {
+				settings.clockPath = value
+			} else if string.EqualityByByteValue(name, "client") {
+				settings.hostClientCommand = value
+			} else if string.EqualityByByteValue(name, "backend") {
+				settings.backendUrl = value
+			} else if string.EqualityByByteValue(name, "model") {
+				settings.modelName = value
+			} else if string.EqualityByByteValue(name, "code-tools") {
+				codeTools = value
+			} else if string.EqualityByByteValue(name, "tool-command") {
+				settings.toolCommand = value
+			} else if string.EqualityByByteValue(name, "transcript") {
+				settings.transcriptPath = value
+			} else if string.EqualityByByteValue(name, "metrics") {
+				settings.metricsPath = value
+			} else if string.EqualityByByteValue(name, "apply") {
+				settings.applyWrites = string.EqualityByByteValue(value, "1")
+			} else if string.EqualityByByteValue(name, "image") {
+				settings.imagePaths = value
+			}
+		}
+	}
+	settings.codeToolRunCx = string.ByteIndexOfFirstSubstring(codeTools, "run_cx") >= 0
+	settings.codeToolCheck = string.ByteIndexOfFirstSubstring(codeTools, "check") >= 0
+	if string.ByteLength(mode) == 0 {
+		mode = "replay"
+		if settings.oneShot {
+			mode = "live"
+		}
+	}
+	if string.EqualityByByteValue(mode, "live") {
+		settings.hostCallMode = HostCallModeLive
+	} else if string.EqualityByByteValue(mode, "record") {
+		settings.hostCallMode = HostCallModeRecord
+	} else if string.EqualityByByteValue(mode, "replay") {
+		settings.hostCallMode = HostCallModeReplay
+	} else {
+		agentStopFatal(string.Concatenation("unknown mode ", mode))
+	}
+	var base str = settings.backendUrl
+	var baseLength i32 = string.ByteLength(base)
+	if baseLength > 0 && string.EqualityByByteValue(string.SubstringByByteRange(base, baseLength - 1, baseLength), "/") {
+		base = string.SubstringByByteRange(base, 0, baseLength - 1)
+	}
+	settings.modelUrl = string.Concatenation(base, "/v1/messages")
+}

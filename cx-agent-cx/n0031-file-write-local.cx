@@ -1,0 +1,19 @@
+package main
+
+import "sys/string"
+import "sys/os"
+
+// fileWriteLocal writes content to the local path as raw bytes.
+func fileWriteLocal(path str, content str) (written bool) {
+	written = false
+	var handle i32 = os.Create(path)
+	if handle < 0 {
+		return
+	}
+	written = true
+	if string.ByteLength(content) > 0 {
+		written = os.WriteUI8Slice(handle, string.BytesOfString(content))
+	}
+	var closed bool = os.Close(handle)
+	written = written && closed
+}

@@ -91,32 +91,42 @@ codingbench -mode record -scripted -run NAME -agents cx-agent ...
 sh cxtui-cx.tools/run.sh cx-agent
 ```
 
-One `AgentState` holds the settings and the managers, and each manager holds
-fixed arrays of plain records, sized once:
+One `AgentState` holds the settings, the current `AgentTurn` and the parts of
+the agent. Each part is a type named with the `Agent` prefix and holds fixed
+arrays of plain values, sized once:
 
-| Manager | Records |
+| Part | What it holds |
 |---|---|
-| `TapeManager` | `TapeRecord`, each tape line with its kind parsed once |
-| `ClockManager` | the `++clock` values |
-| `FileManager` | `FileOperation`, a log of reads, writes and listings |
-| `InboundManager` | `InboundMessage`, the messages to the agent |
-| `MessageManager` | `MessageRecord`, the conversation as typed records |
-| `ToolManager` | `ToolDefinition` and `ToolCall`, arguments decoded once |
-| `RequestManager` | the request prefix and one fragment per message, encoded once, and `RoundTiming` |
-| `OutboundManager` | `OutboundMessage`, the replies |
+| `AgentRecording` | `AgentRecordingLine`, each line of the recording with its host call kind parsed once |
+| `AgentClock` | the stand-in times of `++clock` |
+| `AgentFileStore` | `FileAccessEntry`, a log of reads, writes and listings |
+| `AgentInboundQueue` | `InboundMessage`, the messages to the agent |
+| `AgentConversation` | `ConversationMessage`, the conversation as typed messages |
+| `AgentTools` | `ToolDefinition` and `ToolCall`, arguments decoded once |
+| `AgentModelExchange` | the request prefix and every message, encoded once, the reply parse state and `ModelRoundTiming` |
+| `AgentOutboundQueue` | `OutboundMessage`, the replies |
 
-`main` in `agent-main.cx` runs one loop like a game loop: poll input, send a
-model request, run the tools, queue the reply, render, in that order on every
-pass until the messages run out. Each step acts only in its own phase. There
-is no recursion, no callback and no interface; tools are dispatched on an
-integer kind.
+A host call is any operation on the world outside the agent: the clock, a
+file, a listing, the next inbound message, a model request or a code tool.
+`HostCallMode` chooses whether each is made live, made and recorded, or
+replayed from the recording, and `HostCallKind` names the kind of host call
+on each line of the recording.
 
-JSON exists only in `RequestManager`, the path to the model. The system
+Every file of `cx-agent-cx` holds one function, one type with its methods, or
+one constant group, and is named `n0001-name.cx` in import order.
+
+`main` in `n0062-agent-main.cx` runs one loop like a game loop: poll input,
+send a model request, run the tools, queue the reply, render, in that order on
+every pass until the messages run out. Each step acts only in its own phase.
+There is no recursion, no callback and no interface; tools are dispatched on
+an integer kind.
+
+JSON exists only in `AgentModelExchange`, the path to the model. The system
 prompt and the tool schemas are escaped once at start, each message once when
 it is added, and a reply is read in one pass that keeps the assistant's
 content blocks as sent and decodes tool arguments into typed fields.
 
-`cx-agent-cx.test` holds the manager tests and a recorded tape that the runner
+`cx-agent-cx.test` holds the part tests and a recorded tape that the runner
 replays twice, on the old loop and on vm, and once changed by a byte.
 `cx-agent-cx.tools/steps-compare.sh RUN` prints the operations cx-agent and
 femtoclaw run to replay each task of a scripted stub run, from a cx built with

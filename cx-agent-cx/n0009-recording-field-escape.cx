@@ -1,0 +1,11 @@
+package main
+
+// recordingFieldEscape makes text fit one tab separated field of a
+// recording line:
+// backslash, newline, tab and carriage return become \\ \n \t \r.
+func recordingFieldEscape(text str) (escaped str) {
+	escaped = textReplaceAll(text, "\\", "\\\\")
+	escaped = textReplaceAll(escaped, "\n", "\\n")
+	escaped = textReplaceAll(escaped, "\t", "\\t")
+	escaped = textReplaceAll(escaped, "\r", "\\r")
+}

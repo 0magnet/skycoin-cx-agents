@@ -1,0 +1,7 @@
+package main
+
+// MessageRole is the role of a conversation message.
+const (
+	MessageRoleUser = iota
+	MessageRoleAssistant
+)

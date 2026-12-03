@@ -441,9 +441,9 @@ func testGenerated(agent str, test str, expected str) (passed bool) { global gMe
 	passed = true
 }
 
-// testPortLayout: one declaration per nnn-name.cx file, numbered in import
+// testFileLayout: one declaration per n0001-name.cx file, numbered in import
 // order (R13).
-func testPortLayout(agent str) (passed bool) { global gMessage, gDetail
+func testFileLayout(agent str) (passed bool) { global gMessage, gDetail
 	code, output := run(joinStrings([]str{tool("portlayout"), " ", quote(repoPath(string.Concatenation(agent, "-cx")))}))
 	passed = code == 0
 	if passed {
@@ -520,7 +520,7 @@ func agentTestRun(agent str, test str) (passed bool) {
 	}
 }
 
-// agentTestsRun runs the tests of agent, with port-layout in its byte order
+// agentTestsRun runs the tests of agent, with file-layout in its byte order
 // among the tests of the folder.
 func agentTestsRun(agent str) {
 	var tests []str = testNames(string.Concatenation(agent, "-cx.test"), ".tape.txt")
@@ -531,11 +531,11 @@ func agentTestsRun(agent str) {
 			test = tests[i]
 		}
 		if !layoutDone {
-			if string.OrderingByByteValue(test, "port-layout") > 0 {
+			if string.OrderingByByteValue(test, "file-layout") > 0 {
 				layoutDone = true
-				var layoutName str = string.Concatenation(agent, "/port-layout")
+				var layoutName str = string.Concatenation(agent, "/file-layout")
 				if selected(layoutName) {
-					report(layoutName, testPortLayout(agent))
+					report(layoutName, testFileLayout(agent))
 				}
 			}
 		}
@@ -580,27 +580,27 @@ func testExecutors(test str, expected str) (passed bool) { global gRun, gMessage
 	passed = true
 }
 
-// cxAgentManagerTestsRun runs cx-agent-cx.test/manager-tests.cx with the
+// cxAgentPartTestsRun runs cx-agent-cx.test/part-tests.cx with the
 // files of cx-agent but its main, in the run folder with an empty spiffs,
 // and reports its PASS and FAIL lines.
-func cxAgentManagerTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilter, gCx
-	if !selected("cx-agent/managers") && !startsWith(gFilter, "cx-agent/managers") {
+func cxAgentPartTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilter, gCx
+	if !selected("cx-agent/parts") && !startsWith(gFilter, "cx-agent/parts") {
 		return
 	}
 	if !runClean() || !os.DirectoryCreate(string.Concatenation(gRunRelative, "/spiffs")) {
-		report("cx-agent/managers", false)
+		report("cx-agent/parts", false)
 		return
 	}
 	var files str = ""
 	var names []str = fileNames("cx-agent-cx")
 	for i := 0; i < len(names); i++ {
-		if endsWith(names[i], ".cx") && !string.EqualityByByteValue(names[i], "agent-main.cx") {
+		if endsWith(names[i], ".cx") && !string.EqualityByByteValue(names[i], "n0062-agent-main.cx") {
 			files = joinStrings([]str{files, " ", quote(repoPath(string.Concatenation("cx-agent-cx/", names[i])))})
 		}
 	}
-	var command str = joinStrings([]str{quote(gCx), " --enable=file,osproc", files, " ", quote(repoPath("cx-agent-cx.test/manager-tests.cx")), " ++mode=record ++model=test-model ++code-tools=check ++apply=1"})
-	ok, code, storeCode, misses := commandRun(gRun, "managers.txt", "managers-stderr.txt", "", "", "", command)
-	var lines []str = splitLines(runText("managers.txt"))
+	var command str = joinStrings([]str{quote(gCx), " --enable=file,osproc", files, " ", quote(repoPath("cx-agent-cx.test/part-tests.cx")), " ++mode=record ++model=test-model ++code-tools=check ++apply=1"})
+	ok, code, storeCode, misses := commandRun(gRun, "parts.txt", "parts-stderr.txt", "", "", "", command)
+	var lines []str = splitLines(runText("parts.txt"))
 	var failures i32 = 0
 	for i := 0; i < len(lines); i++ {
 		var passed bool = startsWith(lines[i], "PASS ")
@@ -619,16 +619,19 @@ func cxAgentManagerTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gF
 		}
 	}
 	if (!ok || code != 0) && failures == 0 {
-		gDetail = joinStrings([]str{runText("managers.txt"), runText("managers-stderr.txt"), "\nthe manager tests exited with ", i32.str(code)})
-		report("cx-agent/managers", false)
+		gDetail = joinStrings([]str{runText("parts.txt"), runText("parts-stderr.txt"), "\nthe part tests exited with ", i32.str(code)})
+		report("cx-agent/parts", false)
 	}
 }
 
 // cxAgentTestsRun runs the tests of cx-agent, which has no C reference: the
-// manager tests, two replays of its tape, the replay on both loops, and a
-// replay of a changed tape that must stop.
+// part tests, the file layout, two replays of its tape, the replay on both
+// loops, and a replay of a changed tape that must stop.
 func cxAgentTestsRun() {
-	cxAgentManagerTestsRun()
+	cxAgentPartTestsRun()
+	if selected("cx-agent/file-layout") {
+		report("cx-agent/file-layout", testFileLayout("cx-agent"))
+	}
 	var tests []str = []str{"replay-determinism", "replay-detects-divergence", "executors"}
 	for i := 0; i < len(tests); i++ {
 		var name str = string.Concatenation("cx-agent/", tests[i])

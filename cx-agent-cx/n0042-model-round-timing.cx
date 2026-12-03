@@ -1,0 +1,10 @@
+package main
+
+// ModelRoundTiming is the time of one model round in nanoseconds: building
+// the request, the network, reading the reply, and the idle time before it.
+type ModelRoundTiming struct {
+	encodeNano i64
+	networkNano i64
+	decodeNano i64
+	idleBeforeNano i64
+}

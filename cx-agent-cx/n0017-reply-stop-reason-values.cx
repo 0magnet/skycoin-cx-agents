@@ -1,0 +1,9 @@
+package main
+
+// ReplyStopReason is the stop_reason of a model reply.
+const (
+	ReplyStopReasonEndTurn = iota
+	ReplyStopReasonToolUse
+	ReplyStopReasonMaxTokens
+	ReplyStopReasonOther
+)

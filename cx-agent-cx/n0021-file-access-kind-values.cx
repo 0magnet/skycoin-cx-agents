@@ -1,0 +1,8 @@
+package main
+
+// FileAccessKind is the kind of a FileAccessEntry.
+const (
+	FileAccessKindRead = iota
+	FileAccessKindWrite
+	FileAccessKindList
+)
