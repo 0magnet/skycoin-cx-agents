@@ -13,15 +13,14 @@ type AgentOutboundQueue struct {
 
 // MessagePush adds a reply.
 func (outbound *AgentOutboundQueue) MessagePush(channel str, chatId str, content str, failed bool) {
-	var count i32 = outbound.messageCount
-	if count >= OutboundMessageCapacity {
+	if outbound.messageCount >= OutboundMessageCapacity {
 		agentStopFatal("more replies than the outbound queue holds")
 	}
-	outbound.messages[count].channel = channel
-	outbound.messages[count].chatId = chatId
-	outbound.messages[count].content = content
-	outbound.messages[count].failed = failed
-	outbound.messageCount = count + 1
+	outbound.messages[outbound.messageCount].channel = channel
+	outbound.messages[outbound.messageCount].chatId = chatId
+	outbound.messages[outbound.messageCount].content = content
+	outbound.messages[outbound.messageCount].failed = failed
+	outbound.messageCount = outbound.messageCount + 1
 }
 
 // Render prints the replies not printed yet. With ++task it prints nothing,

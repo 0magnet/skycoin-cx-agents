@@ -3,10 +3,7 @@ package main
 // tuiAgentEnd ends the inbound queue the way the root loop does, so a
 // recording ends in inbound-end and a replay reads it.
 func tuiAgentEnd() { global gAgentState
-	// Assigned apart from its declaration: the one-line form fails to compile here
-	// with "cannot assign AgentState to *AgentState" (cx bug, found in T61).
-	var state *AgentState
-	state = &gAgentState
+	var state *AgentState = &gAgentState
 	state.inbound.messageCount = 0
 	state.inbound.nextIndex = 0
 	if state.execution.phase != AgentExecutionPhaseDone {

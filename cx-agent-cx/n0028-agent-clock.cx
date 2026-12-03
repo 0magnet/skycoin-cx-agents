@@ -19,10 +19,9 @@ func (clock *AgentClock) OverridesParse(text str) {
 	for start < length {
 		line, next := textLineRead(text, start)
 		start = next
-		var count i32 = clock.overrideCount
-		if string.ByteLength(line) > 0 && count < ClockOverrideCapacity {
-			clock.overrideSeconds[count] = string.ParseDecimalI64(line)
-			clock.overrideCount = count + 1
+		if string.ByteLength(line) > 0 && clock.overrideCount < ClockOverrideCapacity {
+			clock.overrideSeconds[clock.overrideCount] = string.ParseDecimalI64(line)
+			clock.overrideCount = clock.overrideCount + 1
 		}
 	}
 }

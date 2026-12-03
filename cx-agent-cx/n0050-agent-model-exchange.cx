@@ -528,15 +528,14 @@ func (model *AgentModelExchange) ImageRecordsAppend(recording *AgentRecording, m
 
 // TimingAdd keeps the times of one round.
 func (model *AgentModelExchange) TimingAdd(encodeStart i64, networkStart i64, decodeStart i64, decodeEnd i64) {
-	var count i32 = model.timingCount
-	if count >= ModelRoundTimingCapacity {
+	if model.timingCount >= ModelRoundTimingCapacity {
 		agentStopFatal("more model rounds than the timings hold")
 	}
-	model.timings[count].encodeNano = networkStart - encodeStart
-	model.timings[count].networkNano = decodeStart - networkStart
-	model.timings[count].decodeNano = decodeEnd - decodeStart
-	model.timings[count].idleBeforeNano = encodeStart - model.lastRoundEndNano
-	model.timingCount = count + 1
+	model.timings[model.timingCount].encodeNano = networkStart - encodeStart
+	model.timings[model.timingCount].networkNano = decodeStart - networkStart
+	model.timings[model.timingCount].decodeNano = decodeEnd - decodeStart
+	model.timings[model.timingCount].idleBeforeNano = encodeStart - model.lastRoundEndNano
+	model.timingCount = model.timingCount + 1
 	model.lastRoundEndNano = decodeEnd
 }
 

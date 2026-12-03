@@ -12,15 +12,14 @@ type AgentWorkspace struct {
 
 // AccessLogAppend keeps one access, while the log has room.
 func (files *AgentWorkspace) AccessLogAppend(kind i32, path str, byteCount i32, succeeded bool) {
-	var count i32 = files.accessLogCount
-	if count >= FileAccessLogCapacity {
+	if files.accessLogCount >= FileAccessLogCapacity {
 		return
 	}
-	files.accessLog[count].kind = kind
-	files.accessLog[count].path = path
-	files.accessLog[count].byteCount = byteCount
-	files.accessLog[count].succeeded = succeeded
-	files.accessLogCount = count + 1
+	files.accessLog[files.accessLogCount].kind = kind
+	files.accessLog[files.accessLogCount].path = path
+	files.accessLog[files.accessLogCount].byteCount = byteCount
+	files.accessLog[files.accessLogCount].succeeded = succeeded
+	files.accessLogCount = files.accessLogCount + 1
 }
 
 // Read returns the content of the file at path, an agent path.

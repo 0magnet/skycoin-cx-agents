@@ -16,14 +16,13 @@ type AgentInboundQueue struct {
 
 // MessageAdd keeps one message, while the queue has room.
 func (inbound *AgentInboundQueue) MessageAdd(channel str, chatId str, content str) {
-	var count i32 = inbound.messageCount
-	if count >= InboundMessageCapacity {
+	if inbound.messageCount >= InboundMessageCapacity {
 		agentStopFatal(string.Concatenation("more inbound messages than ", i32.str(InboundMessageCapacity)))
 	}
-	inbound.messages[count].channel = channel
-	inbound.messages[count].chatId = chatId
-	inbound.messages[count].content = content
-	inbound.messageCount = count + 1
+	inbound.messages[inbound.messageCount].channel = channel
+	inbound.messages[inbound.messageCount].chatId = chatId
+	inbound.messages[inbound.messageCount].content = content
+	inbound.messageCount = inbound.messageCount + 1
 }
 
 // LinesParse adds the messages of text, the inbound file of live and record

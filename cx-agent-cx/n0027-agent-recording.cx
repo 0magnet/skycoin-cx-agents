@@ -52,8 +52,7 @@ func (recording *AgentRecording) LinesParse(text str) {
 		line, next := textLineRead(text, start)
 		start = next
 		if string.ByteLength(line) > 0 {
-			var count i32 = recording.lineCount
-			if count >= RecordingLineCapacity {
+			if recording.lineCount >= RecordingLineCapacity {
 				agentStopFatal(string.Concatenation("the tape holds more records than ", i32.str(RecordingLineCapacity)))
 			}
 			var tab i32 = string.ByteIndexOfFirstSubstring(line, "\t")
@@ -61,9 +60,9 @@ func (recording *AgentRecording) LinesParse(text str) {
 			if tab >= 0 {
 				name = string.SubstringByByteRange(line, 0, tab)
 			}
-			recording.lines[count].kind = recording.KindResolve(name)
-			recording.lines[count].line = line
-			recording.lineCount = count + 1
+			recording.lines[recording.lineCount].kind = recording.KindResolve(name)
+			recording.lines[recording.lineCount].line = line
+			recording.lineCount = recording.lineCount + 1
 		}
 	}
 }
@@ -102,13 +101,12 @@ func (recording *AgentRecording) Take(kind i32, expected str) (rest str) {
 // Append adds a line to the recording: expected, as Take
 // takes it, followed by rest.
 func (recording *AgentRecording) Append(kind i32, expected str, rest str) {
-	var count i32 = recording.lineCount
-	if count >= RecordingLineCapacity {
+	if recording.lineCount >= RecordingLineCapacity {
 		agentStopFatal(string.Concatenation("the recording holds more records than ", i32.str(RecordingLineCapacity)))
 	}
-	recording.lines[count].kind = kind
-	recording.lines[count].line = string.Concatenation(expected, rest)
-	recording.lineCount = count + 1
+	recording.lines[recording.lineCount].kind = kind
+	recording.lines[recording.lineCount].line = string.Concatenation(expected, rest)
+	recording.lineCount = recording.lineCount + 1
 }
 
 // PrefixFormat starts the expected text of a line: the kind name and its
