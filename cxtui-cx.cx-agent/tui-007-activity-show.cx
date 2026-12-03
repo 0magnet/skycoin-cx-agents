@@ -5,7 +5,7 @@ import "sys/string"
 // tuiRoundShow writes one line about the last model round from the typed
 // reply: its status, the reason the model stopped and each tool it asked
 // for. tuiAgentTurn calls it after every round, live or replayed.
-func tuiRoundShow(model *AgentModelExchange, tools *AgentTools) { global gTuiState, TuiCodeCyan
+func tuiRoundShow(model *AgentModelExchange, tools *AgentBuiltinToolSet) { global gTuiState, TuiCodeCyan
 	gTuiState.modelRounds = gTuiState.modelRounds + 1
 	gTuiState.turnModelRounds = gTuiState.turnModelRounds + 1
 	var line str = joinStrings([]str{"  . model round ", i32.str(gTuiState.turnModelRounds), ": status ", i32.str(model.replyHttpStatus)})

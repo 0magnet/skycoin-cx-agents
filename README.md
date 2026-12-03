@@ -123,7 +123,7 @@ fixed arrays of plain values, sized once:
 | `AgentWorkspace` | the file host calls of the tools on /spiffs, and `FileAccessEntry`, a log of them |
 | `AgentChatUserRequestQueue` | `AgentChatUserRequest`, the requests people sent to the agent |
 | `AgentConversation` | `AgentModelConversationEntry`, the conversation as typed messages |
-| `AgentTools` | `ToolDefinition` and `ToolCall`, arguments decoded once |
+| `AgentBuiltinToolSet` | `AgentBuiltinToolDefinition` and `AgentBuiltinToolCall`, arguments decoded once |
 | `AgentModelExchange` | the request prefix and every message, encoded once, the reply parse state and `ModelRoundTiming` |
 | `AgentChatReplyQueue` | `AgentChatReply`, the replies |
 

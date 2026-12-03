@@ -1,7 +1,7 @@
 package main
 
-// ToolDefinition is one tool as the model sees it.
-type ToolDefinition struct {
+// AgentBuiltinToolDefinition is one built-in tool as the model sees it.
+type AgentBuiltinToolDefinition struct {
 	kind i32
 	name AgentBuiltinToolIdentifierName
 	description AgentBuiltinToolDescriptionText

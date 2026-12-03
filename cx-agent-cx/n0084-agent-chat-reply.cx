@@ -3,7 +3,7 @@ package main
 // AgentChatReply is one reply of the agent. failed marks the error reply.
 type AgentChatReply struct {
 	channel AgentChatChannelName
-	chatId AgentChatConversationIdentifier
+	conversationIdentifier AgentChatConversationIdentifier
 	content AgentChatReplyText
 	failed bool
 }

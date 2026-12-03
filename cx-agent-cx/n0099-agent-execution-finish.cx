@@ -14,13 +14,13 @@ func agentExecutionFinish(state *AgentState) {
 	if !state.settings.oneShot {
 		return
 	}
-	var count i32 = state.outbound.messageCount
+	var count i32 = state.outbound.replyCount
 	var last i32 = count - 1
 	var report AgentChatReplyText = AgentChatReplyText{AgentChatReplyTextStr: ""}
 	var failed bool = true
 	if count > 0 {
-		report = state.outbound.messages[last].content
-		failed = state.outbound.messages[last].failed
+		report = state.outbound.replies[last].content
+		failed = state.outbound.replies[last].failed
 	}
 	string.PrintLine(report.AgentChatReplyTextStr)
 	if failed || string.ByteLength(report.AgentChatReplyTextStr) == 0 {

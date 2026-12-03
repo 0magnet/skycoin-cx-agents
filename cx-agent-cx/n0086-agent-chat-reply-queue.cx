@@ -7,20 +7,20 @@ import "sys/string"
 // only the last reply is printed at exit and ++transcript-file keeps all of
 // them.
 type AgentChatReplyQueue struct {
-	messages [64]AgentChatReply
-	messageCount i32
+	replies [64]AgentChatReply
+	replyCount i32
 }
 
 // ReplyPush adds a reply.
-func (outbound *AgentChatReplyQueue) ReplyPush(channel AgentChatChannelName, chatId AgentChatConversationIdentifier, content AgentChatReplyText, failed bool) {
-	if outbound.messageCount >= OutboundMessageCapacity {
+func (outbound *AgentChatReplyQueue) ReplyPush(channel AgentChatChannelName, conversationIdentifier AgentChatConversationIdentifier, content AgentChatReplyText, failed bool) {
+	if outbound.replyCount >= AgentChatReplyCapacity {
 		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "more replies than the outbound queue holds"})
 	}
-	outbound.messages[outbound.messageCount].channel = channel
-	outbound.messages[outbound.messageCount].chatId = chatId
-	outbound.messages[outbound.messageCount].content = content
-	outbound.messages[outbound.messageCount].failed = failed
-	outbound.messageCount = outbound.messageCount + 1
+	outbound.replies[outbound.replyCount].channel = channel
+	outbound.replies[outbound.replyCount].conversationIdentifier = conversationIdentifier
+	outbound.replies[outbound.replyCount].content = content
+	outbound.replies[outbound.replyCount].failed = failed
+	outbound.replyCount = outbound.replyCount + 1
 }
 
 // Render prints the replies not printed yet. With ++task it prints nothing,
@@ -29,20 +29,20 @@ func (outbound *AgentChatReplyQueue) Render(oneShot bool) {
 	if oneShot {
 		return
 	}
-	var count i32 = outbound.messageCount
-	for messageIndex := 0; messageIndex < count; messageIndex++ {
-		string.PrintLine(outboundHeaderFormat(outbound.messages[messageIndex].channel, outbound.messages[messageIndex].chatId, string.ByteLength(outbound.messages[messageIndex].content.AgentChatReplyTextStr)).AgentChatReplyHeaderTextStr)
-		string.PrintLine(outbound.messages[messageIndex].content.AgentChatReplyTextStr)
+	var count i32 = outbound.replyCount
+	for replyIndex := 0; replyIndex < count; replyIndex++ {
+		string.PrintLine(agentChatReplyHeaderFormat(outbound.replies[replyIndex].channel, outbound.replies[replyIndex].conversationIdentifier, string.ByteLength(outbound.replies[replyIndex].content.AgentChatReplyTextStr)).AgentChatReplyHeaderTextStr)
+		string.PrintLine(outbound.replies[replyIndex].content.AgentChatReplyTextStr)
 	}
-	outbound.messageCount = 0
+	outbound.replyCount = 0
 }
 
 // TranscriptFormat is every reply with its header, as ++transcript-file keeps
 // them.
 func (outbound *AgentChatReplyQueue) TranscriptFormat() (text AgentFileSystemFileContentText) {
 	text.AgentFileSystemFileContentTextStr = ""
-	var count i32 = outbound.messageCount
-	for messageIndex := 0; messageIndex < count; messageIndex++ {
-		text.AgentFileSystemFileContentTextStr = textJoin([]str{text.AgentFileSystemFileContentTextStr, outboundHeaderFormat(outbound.messages[messageIndex].channel, outbound.messages[messageIndex].chatId, string.ByteLength(outbound.messages[messageIndex].content.AgentChatReplyTextStr)).AgentChatReplyHeaderTextStr, "\n", outbound.messages[messageIndex].content.AgentChatReplyTextStr, "\n"})
+	var count i32 = outbound.replyCount
+	for replyIndex := 0; replyIndex < count; replyIndex++ {
+		text.AgentFileSystemFileContentTextStr = textJoin([]str{text.AgentFileSystemFileContentTextStr, agentChatReplyHeaderFormat(outbound.replies[replyIndex].channel, outbound.replies[replyIndex].conversationIdentifier, string.ByteLength(outbound.replies[replyIndex].content.AgentChatReplyTextStr)).AgentChatReplyHeaderTextStr, "\n", outbound.replies[replyIndex].content.AgentChatReplyTextStr, "\n"})
 	}
 }

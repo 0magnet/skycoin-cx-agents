@@ -1,11 +1,11 @@
 package main
 
-// ToolCall is one tool call of the model with its arguments decoded once,
+// AgentBuiltinToolCall is one built-in tool call of the model with its arguments decoded once,
 // and its result. inputJson is the input as the model sent it, kept for
 // the wire and for the code tools, which take it as a file. fileContent is
 // the content argument of write_file and listPrefix the prefix argument
 // of list_dir.
-type ToolCall struct {
+type AgentBuiltinToolCall struct {
 	kind i32
 	name AgentBuiltinToolIdentifierName
 	inputJson AgentBuiltinToolCallInputJsonText
