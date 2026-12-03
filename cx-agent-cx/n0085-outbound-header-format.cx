@@ -1,0 +1,7 @@
+package main
+
+// outboundHeaderFormat is the line printed above a reply of contentByteCount
+// bytes.
+func outboundHeaderFormat(channel AgentChatChannelName, chatId AgentChatConversationIdentifier, contentByteCount i32) (header AgentChatReplyHeaderText) {
+	header.AgentChatReplyHeaderTextStr = textJoin([]str{"--- outbound channel=", channel.AgentChatChannelNameStr, " chat_id=", chatId.AgentChatConversationIdentifierStr, " bytes=", i32.str(contentByteCount)})
+}

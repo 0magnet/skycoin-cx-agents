@@ -1,0 +1,10 @@
+package main
+
+// ToolDefinition is one tool as the model sees it.
+type ToolDefinition struct {
+	kind i32
+	name AgentBuiltinToolIdentifierName
+	description AgentBuiltinToolDescriptionText
+	inputSchemaJson AgentBuiltinToolInputSchemaJsonText
+	enabled bool
+}

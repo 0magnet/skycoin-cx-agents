@@ -1,9 +1,0 @@
-package main
-
-// OutboundMessage is one reply of the agent. failed marks the error reply.
-type OutboundMessage struct {
-	channel str
-	chatId str
-	content str
-	failed bool
-}

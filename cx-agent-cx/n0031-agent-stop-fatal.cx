@@ -1,0 +1,11 @@
+package main
+
+import "sys/string"
+import "sys/os"
+
+// agentStopFatal ends the run when a replay leaves its recording or the agent
+// cannot go on, with exit code 3.
+func agentStopFatal(reason AgentExecutionFatalReasonText) {
+	string.PrintLine(string.Concatenation("FATAL ", reason.AgentExecutionFatalReasonTextStr))
+	os.Exit(3)
+}

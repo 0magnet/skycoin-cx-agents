@@ -1,8 +1,0 @@
-package main
-
-import "sys/string"
-
-// outboundHeaderFormat is the line printed above a reply.
-func outboundHeaderFormat(channel str, chatId str, content str) (header str) {
-	header = textJoin([]str{"--- outbound channel=", channel, " chat_id=", chatId, " bytes=", i32.str(string.ByteLength(content))})
-}

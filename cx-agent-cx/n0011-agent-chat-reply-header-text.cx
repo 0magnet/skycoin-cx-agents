@@ -1,0 +1,6 @@
+package main
+
+// AgentChatReplyHeaderText is the line printed above a reply.
+type AgentChatReplyHeaderText struct {
+	AgentChatReplyHeaderTextStr str
+}

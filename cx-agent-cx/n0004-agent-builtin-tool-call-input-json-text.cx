@@ -1,0 +1,6 @@
+package main
+
+// AgentBuiltinToolCallInputJsonText is the JSON input of one built-in tool call as the model sent it.
+type AgentBuiltinToolCallInputJsonText struct {
+	AgentBuiltinToolCallInputJsonTextStr str
+}

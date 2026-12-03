@@ -1,0 +1,6 @@
+package main
+
+// AgentExecutionFatalReasonText is why the run stopped with exit code 3.
+type AgentExecutionFatalReasonText struct {
+	AgentExecutionFatalReasonTextStr str
+}

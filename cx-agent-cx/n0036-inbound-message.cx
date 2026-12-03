@@ -1,9 +1,0 @@
-package main
-
-// InboundMessage is one message to the agent: a channel, a chat id and the
-// text.
-type InboundMessage struct {
-	channel str
-	chatId str
-	content str
-}

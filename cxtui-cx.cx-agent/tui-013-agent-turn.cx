@@ -13,7 +13,7 @@ func tuiAgentTurn(text str) { global gTuiState, gAgentState, TuiCodeDim
 	gTuiState.turnModelRounds = 0
 	state.inbound.messageCount = 0
 	state.inbound.nextIndex = 0
-	state.inbound.MessageAdd("cli", "1", text)
+	state.inbound.UserRequestAdd(AgentChatChannelName{AgentChatChannelNameStr: "cli"}, AgentChatConversationIdentifier{AgentChatConversationIdentifierStr: "1"}, AgentChatUserRequestText{AgentChatUserRequestTextStr: text})
 	agentExecutionInputPoll(state)
 	if state.execution.phase == AgentExecutionPhaseDone {
 		tuiPrint(TuiCodeDim, "the tape holds no further message")

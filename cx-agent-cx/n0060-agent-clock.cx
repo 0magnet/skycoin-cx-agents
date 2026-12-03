@@ -1,0 +1,50 @@
+package main
+
+import "sys/string"
+import "sys/time"
+
+// AgentClock reads the clock, or the stand-in times of ++clock-override-file in turn.
+type AgentClock struct {
+	overrideSeconds [256]i64
+	overrideCount i32
+	overridePosition i32
+}
+
+// OverridesParse keeps the ++clock-override-file values of text, one unix time per line,
+// which AgentStorage loaded. They stand in for the clock in live and
+// record mode.
+func (clock *AgentClock) OverridesParse(text AgentFileSystemFileContentText) {
+	var length i32 = string.ByteLength(text.AgentFileSystemFileContentTextStr)
+	var start i32 = 0
+	for start < length {
+		line, next := textLineRead(text.AgentFileSystemFileContentTextStr, start)
+		start = next
+		if string.ByteLength(line) > 0 && clock.overrideCount < ClockOverrideCapacity {
+			clock.overrideSeconds[clock.overrideCount] = string.ParseDecimalI64(line)
+			clock.overrideCount = clock.overrideCount + 1
+		}
+	}
+}
+
+// SecondsRead returns the unix time in seconds through the recording. The
+// ++clock-override-file values are used in turn and the last one again when they run
+// out.
+func (clock *AgentClock) SecondsRead(recording *AgentRecording, mode i32) (seconds i64) {
+	if mode == HostCallModeReplay {
+		seconds = string.ParseDecimalI64(recording.Take(HostCallKindClock, recording.PrefixFormat(HostCallKindClock)).AgentHostCallRecordingEscapedTextStr)
+		return
+	}
+	seconds = time.UnixMilli() / 1000L
+	var count i32 = clock.overrideCount
+	if count > 0 {
+		var at i32 = clock.overridePosition
+		if at >= count {
+			at = count - 1
+		}
+		seconds = clock.overrideSeconds[at]
+		clock.overridePosition = clock.overridePosition + 1
+	}
+	if mode == HostCallModeRecord {
+		recording.Append(HostCallKindClock, recording.PrefixFormat(HostCallKindClock), AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: i64.str(seconds)})
+	}
+}

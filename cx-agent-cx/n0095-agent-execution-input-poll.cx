@@ -1,0 +1,21 @@
+package main
+
+// agentExecutionInputPoll starts a turn with the next message, or ends the loop.
+func agentExecutionInputPoll(state *AgentState) {
+	if state.execution.phase != AgentExecutionPhaseInputPoll {
+		return
+	}
+	if !state.inbound.MessageTake(&state.recording, &state.settings) {
+		state.execution.phase = AgentExecutionPhaseDone
+		return
+	}
+	if state.conversation.TurnBegin(AgentExecutionTurnRoundLimit) {
+		state.tools.callCount = 0
+	}
+	state.execution.callStart = state.tools.callCount
+	state.execution.roundCount = 0
+	state.execution.failed = false
+	var index i32 = state.conversation.MessageAppend(MessageRoleUser, MessageKindText, 0, 0)
+	state.model.MessageEncodedSet(index, state.model.UserRequestEncode(state.inbound.currentMessage.content, state.settings.imagePaths), state.settings.hostCallMode)
+	state.execution.phase = AgentExecutionPhaseModelRequest
+}
