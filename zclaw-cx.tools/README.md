@@ -13,10 +13,12 @@ with the other two.
 
 - [`zclaw-c/`](../zclaw-c) holds the C reference the host harness compiles: the
   upstream files of that commit, and on top of them the date patch, a new
-  `main-date_format.h` and the calls to it, see
+  `n0030-main-date_format.h` and the calls to it, see
   [docs/DateFormat.md](../docs/DateFormat.md). Their upstream folders are part of the file name, with
   a `-` for each `/`, so `test/host/driver/gpio.h` is
-  `test-host-driver-gpio.h`.
+  `n0032-test-host-driver-gpio.h`. The n0001- prefix numbers the files in include order, every file
+  after the files it includes, and build-reference.sh drops it. The files
+  are not split one struct per file, as they are the upstream sources.
 - [`zclaw-cx/`](../zclaw-cx) is the CX port, one declaration per
   `n0001-name.cx` file, numbered in import order.
 - [`zclaw-cx.test/`](../zclaw-cx.test) holds the tests, as flat files

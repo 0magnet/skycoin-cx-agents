@@ -27,7 +27,7 @@ const (
 	ProviderAnthropic = "anthropic"
 	ProviderOpenAI    = "openai"
 	// ProviderOpenRouter is OpenRouter, an OpenAI chat completions API for
-	// many models. zclaw-c/main-config.h has the same URL.
+	// many models. zclaw-c/n0009-main-config.h has the same URL.
 	ProviderOpenRouter = "openrouter"
 )
 

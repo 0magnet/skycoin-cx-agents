@@ -2,7 +2,8 @@
 # build-reference.sh BUILD_DIR builds the host harness of the reference
 # femtoclaw core into BUILD_DIR/femtoclaw-before. The upstream tree is
 # rebuilt in BUILD_DIR/femtoclaw-src from the flat names of femtoclaw-c/
-# and of the shim-* files here, in which a - stands for a /.
+# and of the shim-* files here, in which a - stands for a / after the
+# n0001- prefix of import order.
 set -eu
 agent=femtoclaw
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -12,6 +13,7 @@ rm -rf "$src"
 unflatten() {
 	for f in "$1"/"$3"*; do
 		rel=$(basename "$f")
+		rel=${rel#n[0-9][0-9][0-9][0-9]-}
 		case $rel in LICENSE*) continue ;; esac
 		target=$2/$(echo "${rel#"$3"}" | tr - /)
 		mkdir -p "$(dirname "$target")"

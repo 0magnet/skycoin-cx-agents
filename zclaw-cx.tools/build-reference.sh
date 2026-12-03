@@ -2,7 +2,8 @@
 # build-reference.sh BUILD_DIR builds the host harness of the reference
 # zclaw agent into BUILD_DIR/zclaw-before, on its upstream host test mocks.
 # The upstream tree is rebuilt in BUILD_DIR/zclaw-src from the flat names of
-# zclaw-c/ and of the shim-* files here, in which a - stands for a /.
+# zclaw-c/ and of the shim-* files here, in which a - stands for a / after
+# the n0001- prefix of import order.
 #
 # memory_list (it needs the NVS iterator), get_diagnostics and the GPIO
 # handlers are renamed away, and the harness answers them as not available.
@@ -15,6 +16,7 @@ rm -rf "$src"
 unflatten() {
 	for f in "$1"/"$3"*; do
 		rel=$(basename "$f")
+		rel=${rel#n[0-9][0-9][0-9][0-9]-}
 		case $rel in LICENSE*) continue ;; esac
 		target=$2/$(echo "${rel#"$3"}" | tr - /)
 		mkdir -p "$(dirname "$target")"

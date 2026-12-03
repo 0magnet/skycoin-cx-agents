@@ -105,13 +105,13 @@ func TestCodeToolDefinitionsInPorts(t *testing.T) {
 		}
 		return string(data)
 	}
-	ports := map[string][2]string{
-		"femtoclaw": {"femtoclaw-cx/n0080-tool-definitions.cx", "femtoclaw-cx/n0075-context-build-system-prompt.cx"},
-		"mimiclaw":  {"mimiclaw-cx/n0083-tool-definitions.cx", "mimiclaw-cx/n0078-context-build-system-prompt.cx"},
+	ports := map[string][3]string{
+		"femtoclaw": {"femtoclaw-cx/n0080-tool-definitions.cx", "femtoclaw-cx/n0075-context-build-system-prompt.cx", "femtoclaw-c/n0027-main-tools-tool_registry.c"},
+		"mimiclaw":  {"mimiclaw-cx/n0083-tool-definitions.cx", "mimiclaw-cx/n0078-context-build-system-prompt.cx", "mimiclaw-c/n0026-main-tools-tool_registry.c"},
 	}
 	for agent, files := range ports {
 		definitions, prompt := read(files[0]), read(files[1])
-		registry := read(agent + "-c/main-tools-tool_registry.c")
+		registry := read(files[2])
 		agentHarness := read(agent + "-cx.tools/harness.c")
 		for _, d := range codeToolDefinitions {
 			quoted := []string{strconv.Quote(d.Name), strconv.Quote(d.Description), strconv.Quote(string(d.InputSchema))}

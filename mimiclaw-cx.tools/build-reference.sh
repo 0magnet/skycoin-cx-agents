@@ -12,6 +12,7 @@ rm -rf "$src"
 unflatten() {
 	for f in "$1"/"$3"*; do
 		rel=$(basename "$f")
+		rel=${rel#n[0-9][0-9][0-9][0-9]-}
 		case $rel in LICENSE*) continue ;; esac
 		target=$2/$(echo "${rel#"$3"}" | tr - /)
 		mkdir -p "$(dirname "$target")"

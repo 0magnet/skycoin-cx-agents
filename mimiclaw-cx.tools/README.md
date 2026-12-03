@@ -14,10 +14,12 @@ context text, the tool list, the working status, the fixed Anthropic URL and
 
 - [`mimiclaw-c/`](../mimiclaw-c) holds the C reference the host harness compiles: the
   upstream files of that commit, and on top of them the date patch, a new
-  `main-date_format.h` and the calls to it, see
+  `n0013-main-date_format.h` and the calls to it, see
   [docs/DateFormat.md](../docs/DateFormat.md). Their upstream folders are part of the file name, with
   a `-` for each `/`, so `main/agent/agent_loop.c` is
-  `main-agent-agent_loop.c`.
+  `n0008-main-agent-agent_loop.c`. The n0001- prefix numbers the files in include order, every file
+  after the files it includes, and build-reference.sh drops it. The files
+  are not split one struct per file, as they are the upstream sources.
 - [`mimiclaw-cx/`](../mimiclaw-cx) is the CX port, one declaration per
   `n0001-name.cx` file, numbered in import order.
 - [`mimiclaw-cx.test/`](../mimiclaw-cx.test) holds the tests, as flat files
