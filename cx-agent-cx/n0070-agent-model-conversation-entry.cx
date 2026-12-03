@@ -1,7 +1,7 @@
 package main
 
-// AgentModelConversationEntry is one message of the conversation, typed. The
-// calls of a tool calls or tool results message are the AgentTools calls
+// AgentModelConversationEntry is one entry of the conversation, typed. The
+// calls of a tool calls or tool call outputs entry are the AgentBuiltinToolSet calls
 // from callStart, callCount of them.
 type AgentModelConversationEntry struct {
 	role i32

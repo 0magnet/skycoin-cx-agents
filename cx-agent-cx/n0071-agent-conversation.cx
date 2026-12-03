@@ -1,41 +1,41 @@
 package main
 
 // AgentConversation is the conversation with the model and the index of
-// the first message of the current turn. AgentModelExchange encodes each
-// message once when it is added; nothing here is JSON.
+// the first entry of the current turn. AgentModelExchange encodes each
+// entry once when it is added; nothing here is JSON.
 type AgentConversation struct {
-	messages [64]AgentModelConversationEntry
-	messageCount i32
+	entries [64]AgentModelConversationEntry
+	entryCount i32
 	turnStart i32
 }
 
-// MessageAppend adds a message and returns its index.
-func (conversation *AgentConversation) MessageAppend(role i32, kind i32, callStart i32, callCount i32) (index i32) {
-	index = conversation.messageCount
-	if index >= ConversationMessageCapacity {
+// EntryAppend adds an entry and returns its index.
+func (conversation *AgentConversation) EntryAppend(role i32, kind i32, callStart i32, callCount i32) (index i32) {
+	index = conversation.entryCount
+	if index >= AgentModelConversationEntryCapacity {
 		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "the conversation is full"})
 	}
-	conversation.messages[index].role = role
-	conversation.messages[index].kind = kind
-	conversation.messages[index].callStart = callStart
-	conversation.messages[index].callCount = callCount
-	conversation.messageCount = index + 1
+	conversation.entries[index].role = role
+	conversation.entries[index].kind = kind
+	conversation.entries[index].callStart = callStart
+	conversation.entries[index].callCount = callCount
+	conversation.entryCount = index + 1
 }
 
-// TurnBegin marks where the messages of a new turn start. When the
-// conversation has no room left for a whole turn, a user message, two
+// TurnBegin marks where the entries of a new turn start. When the
+// conversation has no room left for a whole turn, a user entry, two
 // per model round and the final reply, it starts over and reports true.
 func (conversation *AgentConversation) TurnBegin(roundLimit i32) (cleared bool) {
 	cleared = false
-	if conversation.messageCount + 2 + 2 * roundLimit > ConversationMessageCapacity {
-		conversation.messageCount = 0
+	if conversation.entryCount + 2 + 2 * roundLimit > AgentModelConversationEntryCapacity {
+		conversation.entryCount = 0
 		cleared = true
 	}
-	conversation.turnStart = conversation.messageCount
+	conversation.turnStart = conversation.entryCount
 }
 
-// TurnRollback drops the messages of a turn that failed, so the
-// conversation stays a valid alternation of user and assistant messages.
+// TurnRollback drops the entries of a turn that failed, so the
+// conversation stays a valid alternation of user and assistant entries.
 func (conversation *AgentConversation) TurnRollback() {
-	conversation.messageCount = conversation.turnStart
+	conversation.entryCount = conversation.turnStart
 }

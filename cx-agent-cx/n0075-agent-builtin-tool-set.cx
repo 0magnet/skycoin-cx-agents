@@ -3,22 +3,22 @@ package main
 import "sys/string"
 import "sys/osproc"
 
-// AgentTools is the tool table and every tool call of the run. The calls
+// AgentBuiltinToolSet is the built-in tool table and every tool call of the run. The calls
 // of the last reply are replyCallCount calls from replyCallStart. The
 // names, descriptions and input schemas of the tools are the ones of
 // femtoclaw, so the codingbench solutions and the code tool command work
-// unchanged. Dispatch is by ToolKind, resolved once when a reply is read.
-type AgentTools struct {
-	definitions [8]ToolDefinition
+// unchanged. Dispatch is by AgentBuiltinToolKind, resolved once when a reply is read.
+type AgentBuiltinToolSet struct {
+	definitions [8]AgentBuiltinToolDefinition
 	definitionCount i32
-	calls [256]ToolCall
+	calls [256]AgentBuiltinToolCall
 	callCount i32
 	replyCallStart i32
 	replyCallCount i32
 }
 
 // DefinitionSet fills one entry of the tool table.
-func (tools *AgentTools) DefinitionSet(kind i32, name AgentBuiltinToolIdentifierName, description AgentBuiltinToolDescriptionText, inputSchemaJson AgentBuiltinToolInputSchemaJsonText, enabled bool) {
+func (tools *AgentBuiltinToolSet) DefinitionSet(kind i32, name AgentBuiltinToolIdentifierName, description AgentBuiltinToolDescriptionText, inputSchemaJson AgentBuiltinToolInputSchemaJsonText, enabled bool) {
 	tools.definitions[kind].kind = kind
 	tools.definitions[kind].name = name
 	tools.definitions[kind].description = description
@@ -28,20 +28,20 @@ func (tools *AgentTools) DefinitionSet(kind i32, name AgentBuiltinToolIdentifier
 
 // DefinitionsSet fills the tool table once at start. run_cx and check are
 // there only when ++code-tools-enabled names them.
-func (tools *AgentTools) DefinitionsSet(runCx bool, check bool) {
-	tools.DefinitionSet(ToolKindGetCurrentTime, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "get_current_time"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Get the current date and time. Call this when you need to know what time or date it is."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{},\"required\":[]}"}, true)
-	tools.DefinitionSet(ToolKindReadFile, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "read_file"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Read a file from SPIFFS storage. Path must start with /spiffs/."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Absolute path starting with /spiffs/\"}},\"required\":[\"path\"]}"}, true)
-	tools.DefinitionSet(ToolKindWriteFile, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "write_file"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Write or overwrite a file on SPIFFS storage. Path must start with /spiffs/."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Absolute path starting with /spiffs/\"},\"content\":{\"type\":\"string\",\"description\":\"File content to write\"}},\"required\":[\"path\",\"content\"]}"}, true)
-	tools.DefinitionSet(ToolKindEditFile, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "edit_file"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Find and replace text in a file on SPIFFS. Replaces first occurrence of old_string with new_string."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Absolute path starting with /spiffs/\"},\"old_string\":{\"type\":\"string\",\"description\":\"Text to find\"},\"new_string\":{\"type\":\"string\",\"description\":\"Replacement text\"}},\"required\":[\"path\",\"old_string\",\"new_string\"]}"}, true)
-	tools.DefinitionSet(ToolKindListDir, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "list_dir"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "List files on SPIFFS storage, optionally filtered by path prefix."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"prefix\":{\"type\":\"string\",\"description\":\"Optional path prefix filter, e.g. /spiffs/memory/\"}},\"required\":[]}"}, true)
-	tools.DefinitionSet(ToolKindRunCx, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "run_cx"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Compile and run CX files with cx and return the exit code, standard output and standard error. The program runs in a copy of /spiffs, so files it writes are discarded."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"files\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"CX files to run together, each a path starting with /spiffs/\"},\"args\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"Optional arguments for the program\"}},\"required\":[\"files\"]}"}, runCx)
-	tools.DefinitionSet(ToolKindTaskCheck, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "check"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Run the checks of the task on the files in /spiffs and return PASS or FAIL for each, with the difference when a program prints the wrong text."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{},\"required\":[]}"}, check)
-	tools.definitionCount = ToolKindUnknown
+func (tools *AgentBuiltinToolSet) DefinitionsSet(runCx bool, check bool) {
+	tools.DefinitionSet(AgentBuiltinToolKindGetCurrentTime, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "get_current_time"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Get the current date and time. Call this when you need to know what time or date it is."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{},\"required\":[]}"}, true)
+	tools.DefinitionSet(AgentBuiltinToolKindReadFile, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "read_file"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Read a file from SPIFFS storage. Path must start with /spiffs/."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Absolute path starting with /spiffs/\"}},\"required\":[\"path\"]}"}, true)
+	tools.DefinitionSet(AgentBuiltinToolKindWriteFile, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "write_file"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Write or overwrite a file on SPIFFS storage. Path must start with /spiffs/."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Absolute path starting with /spiffs/\"},\"content\":{\"type\":\"string\",\"description\":\"File content to write\"}},\"required\":[\"path\",\"content\"]}"}, true)
+	tools.DefinitionSet(AgentBuiltinToolKindEditFile, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "edit_file"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Find and replace text in a file on SPIFFS. Replaces first occurrence of old_string with new_string."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Absolute path starting with /spiffs/\"},\"old_string\":{\"type\":\"string\",\"description\":\"Text to find\"},\"new_string\":{\"type\":\"string\",\"description\":\"Replacement text\"}},\"required\":[\"path\",\"old_string\",\"new_string\"]}"}, true)
+	tools.DefinitionSet(AgentBuiltinToolKindListDir, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "list_dir"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "List files on SPIFFS storage, optionally filtered by path prefix."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"prefix\":{\"type\":\"string\",\"description\":\"Optional path prefix filter, e.g. /spiffs/memory/\"}},\"required\":[]}"}, true)
+	tools.DefinitionSet(AgentBuiltinToolKindRunCx, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "run_cx"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Compile and run CX files with cx and return the exit code, standard output and standard error. The program runs in a copy of /spiffs, so files it writes are discarded."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{\"files\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"CX files to run together, each a path starting with /spiffs/\"},\"args\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"Optional arguments for the program\"}},\"required\":[\"files\"]}"}, runCx)
+	tools.DefinitionSet(AgentBuiltinToolKindTaskCheck, AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "check"}, AgentBuiltinToolDescriptionText{AgentBuiltinToolDescriptionTextStr: "Run the checks of the task on the files in /spiffs and return PASS or FAIL for each, with the difference when a program prints the wrong text."}, AgentBuiltinToolInputSchemaJsonText{AgentBuiltinToolInputSchemaJsonTextStr: "{\"type\":\"object\",\"properties\":{},\"required\":[]}"}, check)
+	tools.definitionCount = AgentBuiltinToolKindUnknown
 }
 
 // KindResolve resolves a tool name of a reply to its kind, once per call.
-func (tools *AgentTools) KindResolve(name AgentBuiltinToolIdentifierName) (kind i32) {
-	kind = ToolKindUnknown
+func (tools *AgentBuiltinToolSet) KindResolve(name AgentBuiltinToolIdentifierName) (kind i32) {
+	kind = AgentBuiltinToolKindUnknown
 	var count i32 = tools.definitionCount
 	for kindIndex := 0; kindIndex < count; kindIndex++ {
 		// string on hot path: the name the model sent is compared once per call, at decode; dispatch after it is by kind
@@ -54,13 +54,13 @@ func (tools *AgentTools) KindResolve(name AgentBuiltinToolIdentifierName) (kind 
 
 // CallReserve takes the next free call, cleared, or -1 when the
 // calls are full.
-func (tools *AgentTools) CallReserve() (index i32) {
+func (tools *AgentBuiltinToolSet) CallReserve() (index i32) {
 	index = tools.callCount
-	if index >= ToolCallCapacity {
+	if index >= AgentBuiltinToolCallCapacity {
 		index = 0 - 1
 		return
 	}
-	tools.calls[index].kind = ToolKindUnknown
+	tools.calls[index].kind = AgentBuiltinToolKindUnknown
 	tools.calls[index].name.AgentBuiltinToolIdentifierNameStr = ""
 	tools.calls[index].inputJson.AgentBuiltinToolCallInputJsonTextStr = "{}"
 	tools.calls[index].path.AgentFileSystemPathSandboxTextStr = ""
@@ -79,21 +79,21 @@ func (tools *AgentTools) CallReserve() (index i32) {
 
 // CallRun runs call index and keeps its result. The chain of compares is
 // on the integer kind, as CX has no switch.
-func (tools *AgentTools) CallRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, clock *AgentClock, settings *AgentSettings) {
+func (tools *AgentBuiltinToolSet) CallRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, clock *AgentClock, settings *AgentSettings) {
 	var kind i32 = tools.calls[index].kind
 	var result AgentBuiltinToolCallOutputText = AgentBuiltinToolCallOutputText{AgentBuiltinToolCallOutputTextStr: ""}
-	if kind == ToolKindReadFile {
+	if kind == AgentBuiltinToolKindReadFile {
 		result = tools.ReadFileRun(index, files, fileSystem, recording, settings.hostCallMode)
-	} else if kind == ToolKindWriteFile {
+	} else if kind == AgentBuiltinToolKindWriteFile {
 		result = tools.WriteFileRun(index, files, fileSystem, recording, settings)
-	} else if kind == ToolKindEditFile {
+	} else if kind == AgentBuiltinToolKindEditFile {
 		result = tools.EditFileRun(index, files, fileSystem, recording, settings)
-	} else if kind == ToolKindListDir {
+	} else if kind == AgentBuiltinToolKindListDir {
 		result = tools.ListDirRun(index, files, fileSystem, recording, settings)
-	} else if kind == ToolKindGetCurrentTime {
+	} else if kind == AgentBuiltinToolKindGetCurrentTime {
 		var seconds i64 = clock.SecondsRead(recording, settings.hostCallMode)
 		result.AgentBuiltinToolCallOutputTextStr = textJoin([]str{clockTimestampFormat(seconds).AgentClockTimestampTextStr, " | epoch=", i64.str(seconds)})
-	} else if kind == ToolKindRunCx || kind == ToolKindTaskCheck {
+	} else if kind == AgentBuiltinToolKindRunCx || kind == AgentBuiltinToolKindTaskCheck {
 		result = tools.CodeToolRun(index, fileSystem, recording, settings)
 	} else {
 		result.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: unknown tool '", tools.calls[index].name.AgentBuiltinToolIdentifierNameStr, "'"})
@@ -101,8 +101,8 @@ func (tools *AgentTools) CallRun(index i32, files *AgentWorkspace, fileSystem *A
 	tools.calls[index].result = result
 }
 
-func (tools *AgentTools) ReadFileRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, mode i32) (result AgentBuiltinToolCallOutputText) {
-	if !tools.calls[index].pathPresent || !toolPathValid(tools.calls[index].path) {
+func (tools *AgentBuiltinToolSet) ReadFileRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, mode i32) (result AgentBuiltinToolCallOutputText) {
+	if !tools.calls[index].pathPresent || !agentBuiltinToolPathValid(tools.calls[index].path) {
 		result.AgentBuiltinToolCallOutputTextStr = "Error: path must start with /spiffs/ and must not contain '..'"
 		return
 	}
@@ -113,8 +113,8 @@ func (tools *AgentTools) ReadFileRun(index i32, files *AgentWorkspace, fileSyste
 	}
 }
 
-func (tools *AgentTools) WriteFileRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result AgentBuiltinToolCallOutputText) {
-	if !tools.calls[index].pathPresent || !toolPathValid(tools.calls[index].path) {
+func (tools *AgentBuiltinToolSet) WriteFileRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result AgentBuiltinToolCallOutputText) {
+	if !tools.calls[index].pathPresent || !agentBuiltinToolPathValid(tools.calls[index].path) {
 		result.AgentBuiltinToolCallOutputTextStr = "Error: path must start with /spiffs/ and must not contain '..'"
 		return
 	}
@@ -129,8 +129,8 @@ func (tools *AgentTools) WriteFileRun(index i32, files *AgentWorkspace, fileSyst
 	result.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"OK: wrote ", i32.str(string.ByteLength(tools.calls[index].fileContent.AgentFileSystemFileContentTextStr)), " bytes to ", tools.calls[index].path.AgentFileSystemPathSandboxTextStr})
 }
 
-func (tools *AgentTools) EditFileRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result AgentBuiltinToolCallOutputText) {
-	if !tools.calls[index].pathPresent || !toolPathValid(tools.calls[index].path) {
+func (tools *AgentBuiltinToolSet) EditFileRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result AgentBuiltinToolCallOutputText) {
+	if !tools.calls[index].pathPresent || !agentBuiltinToolPathValid(tools.calls[index].path) {
 		result.AgentBuiltinToolCallOutputTextStr = "Error: path must start with /spiffs/ and must not contain '..'"
 		return
 	}
@@ -158,7 +158,7 @@ func (tools *AgentTools) EditFileRun(index i32, files *AgentWorkspace, fileSyste
 	result.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"OK: edited ", tools.calls[index].path.AgentFileSystemPathSandboxTextStr, " (replaced ", i32.str(oldLength), " bytes with ", i32.str(string.ByteLength(tools.calls[index].newText.AgentFileSystemEditReplacementTextStr)), " bytes)"})
 }
 
-func (tools *AgentTools) ListDirRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result AgentBuiltinToolCallOutputText) {
+func (tools *AgentBuiltinToolSet) ListDirRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result AgentBuiltinToolCallOutputText) {
 	listing, listed := files.List(recording, fileSystem, settings.hostCallMode, settings.hostClientCommand)
 	if !listed {
 		result.AgentBuiltinToolCallOutputTextStr = "Error: cannot open /spiffs directory"
@@ -188,7 +188,7 @@ func (tools *AgentTools) ListDirRun(index i32, files *AgentWorkspace, fileSystem
 // CodeToolRun runs run_cx or check through ++code-tool-command, the backendstore
 // tool command of codingbench, which takes the input as a JSON file. That
 // file is the host contract of the code tools, not agent state.
-func (tools *AgentTools) CodeToolRun(index i32, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result AgentBuiltinToolCallOutputText) {
+func (tools *AgentBuiltinToolSet) CodeToolRun(index i32, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result AgentBuiltinToolCallOutputText) {
 	var kind i32 = tools.calls[index].kind
 	var mode i32 = settings.hostCallMode
 	var expected AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}

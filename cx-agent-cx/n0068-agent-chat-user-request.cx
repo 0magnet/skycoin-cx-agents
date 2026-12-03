@@ -4,6 +4,6 @@ package main
 // channel, a chat id and the text.
 type AgentChatUserRequest struct {
 	channel AgentChatChannelName
-	chatId AgentChatConversationIdentifier
+	conversationIdentifier AgentChatConversationIdentifier
 	content AgentChatUserRequestText
 }

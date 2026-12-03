@@ -10,7 +10,7 @@ func main() { global gAgentState
 	for state.execution.phase != AgentExecutionPhaseDone {
 		agentExecutionInputPoll(state)
 		agentExecutionModelRoundRun(state)
-		agentExecutionToolRun(state)
+		agentExecutionBuiltinToolRun(state)
 		agentExecutionReplyPush(state)
 		state.outbound.Render(state.settings.oneShot)
 	}

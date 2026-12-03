@@ -7,7 +7,7 @@ import "sys/time"
 // AgentModelExchange is the path to the model, the only place that reads
 // or writes JSON. It keeps the request prefix and every message encoded
 // once, in wire form and in recording form, and decodes each reply in one
-// pass. messagesWire[i] is message i of the AgentConversation.
+// pass. entriesWire[i] is entry i of the AgentConversation.
 // callIdsWire[i] is the id of tool call i as the reply quoted it, and
 // replyBlocksWire the content blocks of the last reply as the model sent
 // them, which the assistant message sends back unchanged.
@@ -24,8 +24,8 @@ type AgentModelExchange struct {
 	prefixWire AgentModelRequestJsonText
 	prefixRecording AgentHostCallRecordingEscapedText
 	modelRequestRecordingPrefix AgentHostCallRecordingEscapedText
-	messagesWire [64]AgentModelRequestJsonText
-	messagesRecording [64]AgentHostCallRecordingEscapedText
+	entriesWire [64]AgentModelRequestJsonText
+	entriesRecording [64]AgentHostCallRecordingEscapedText
 	callIdsWire [256]AgentBuiltinToolCallIdentifier
 	byteStrings []str
 	jsonControlBytes []str
@@ -132,7 +132,7 @@ func (model *AgentModelExchange) ValueDecode(reply *AgentModelResponseJsonText, 
 // BlockCommit takes the content block that ends at end: its raw JSON for
 // the assistant message, its text, or its tool call with the arguments
 // decoded once. It returns false when the calls are full.
-func (model *AgentModelExchange) BlockCommit(reply *AgentModelResponseJsonText, bytes []ui8, end i32, tools *AgentTools) (kept bool) {
+func (model *AgentModelExchange) BlockCommit(reply *AgentModelResponseJsonText, bytes []ui8, end i32, tools *AgentBuiltinToolSet) (kept bool) {
 	kept = true
 	var raw AgentModelResponseJsonText = AgentModelResponseJsonText{AgentModelResponseJsonTextStr: string.SubstringByByteRange(reply.AgentModelResponseJsonTextStr, model.replyParseState.blockStart, end + 1)}
 	if string.ByteLength(model.replyBlocksWire.AgentModelResponseJsonTextStr) > 0 {
@@ -147,7 +147,7 @@ func (model *AgentModelExchange) BlockCommit(reply *AgentModelResponseJsonText, 
 	if kind != ReplyBlockKindToolUse {
 		return
 	}
-	if tools.replyCallCount >= ToolCallsPerReplyLimit {
+	if tools.replyCallCount >= AgentBuiltinToolCallsPerReplyLimit {
 		kept = false
 		return
 	}
@@ -219,7 +219,7 @@ func (model *AgentModelExchange) StringValueTake(reply *AgentModelResponseJsonTe
 // the content blocks for the assistant message and the tool calls, from
 // tools.replyCallStart on. It returns false on a reply that is not valid
 // JSON of the expected shape.
-func (model *AgentModelExchange) ReplyParse(reply *AgentModelResponseJsonText, tools *AgentTools) (parsed bool) {
+func (model *AgentModelExchange) ReplyParse(reply *AgentModelResponseJsonText, tools *AgentBuiltinToolSet) (parsed bool) {
 	var bytes []ui8 = string.BytesOfString(reply.AgentModelResponseJsonTextStr)
 	var length i32 = len(bytes)
 	var depth i32 = 0
@@ -353,7 +353,7 @@ func (model *AgentModelExchange) JsonQuote(text str) (quoted str) {
 
 // PrefixBuild builds the request up to its messages once: model, reply
 // limit, system prompt and tools.
-func (model *AgentModelExchange) PrefixBuild(settings *AgentSettings, tools *AgentTools) {
+func (model *AgentModelExchange) PrefixBuild(settings *AgentSettings, tools *AgentBuiltinToolSet) {
 	var toolsWire AgentModelRequestJsonText = AgentModelRequestJsonText{AgentModelRequestJsonTextStr: "["}
 	var written i32 = 0
 	var count i32 = tools.definitionCount
@@ -372,15 +372,15 @@ func (model *AgentModelExchange) PrefixBuild(settings *AgentSettings, tools *Age
 	model.modelRequestRecordingPrefix.AgentHostCallRecordingEscapedTextStr = textJoin([]str{"net-request\t", recordingFieldEscape(settings.modelUrl.AgentModelEndpointUrlStr), "\t"})
 }
 
-// MessageEncodedSet keeps message index in wire form, and in recording form
+// EntryEncodedSet keeps entry index in wire form, and in recording form
 // for a record run or a replay.
-func (model *AgentModelExchange) MessageEncodedSet(index i32, wire AgentModelRequestJsonText, mode i32) {
-	if index >= RequestMessageCapacity {
+func (model *AgentModelExchange) EntryEncodedSet(index i32, wire AgentModelRequestJsonText, mode i32) {
+	if index >= AgentModelRequestEntryCapacity {
 		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "the request has no room for another message"})
 	}
-	model.messagesWire[index] = wire
+	model.entriesWire[index] = wire
 	if mode != HostCallModeLive {
-		model.messagesRecording[index].AgentHostCallRecordingEscapedTextStr = recordingFieldEscape(wire.AgentModelRequestJsonTextStr)
+		model.entriesRecording[index].AgentHostCallRecordingEscapedTextStr = recordingFieldEscape(wire.AgentModelRequestJsonTextStr)
 	}
 }
 
@@ -411,9 +411,9 @@ func (model *AgentModelExchange) AssistantBlocksEncode() (wire AgentModelRequest
 	wire.AgentModelRequestJsonTextStr = textJoin([]str{"{\"role\":\"assistant\",\"content\":[", model.replyBlocksWire.AgentModelResponseJsonTextStr, "]}"})
 }
 
-// ToolResultsEncode is the user message with the results of calls start to
+// BuiltinToolCallOutputsEncode is the user message with the results of calls start to
 // start + count.
-func (model *AgentModelExchange) ToolResultsEncode(tools *AgentTools, start i32, count i32) (wire AgentModelRequestJsonText) {
+func (model *AgentModelExchange) BuiltinToolCallOutputsEncode(tools *AgentBuiltinToolSet, start i32, count i32) (wire AgentModelRequestJsonText) {
 	wire.AgentModelRequestJsonTextStr = "{\"role\":\"user\",\"content\":["
 	for callOffset := 0; callOffset < count; callOffset++ {
 		var index i32 = start + callOffset
@@ -433,7 +433,7 @@ func (model *AgentModelExchange) BodyWireBuild(count i32) (body AgentModelReques
 		if fragmentIndex > 0 {
 			body.AgentModelRequestJsonTextStr = string.Concatenation(body.AgentModelRequestJsonTextStr, ",")
 		}
-		body.AgentModelRequestJsonTextStr = string.Concatenation(body.AgentModelRequestJsonTextStr, model.messagesWire[fragmentIndex].AgentModelRequestJsonTextStr)
+		body.AgentModelRequestJsonTextStr = string.Concatenation(body.AgentModelRequestJsonTextStr, model.entriesWire[fragmentIndex].AgentModelRequestJsonTextStr)
 	}
 	body.AgentModelRequestJsonTextStr = string.Concatenation(body.AgentModelRequestJsonTextStr, "]}")
 }
@@ -446,7 +446,7 @@ func (model *AgentModelExchange) BodyRecordingBuild(count i32) (body AgentHostCa
 		if fragmentIndex > 0 {
 			body.AgentHostCallRecordingEscapedTextStr = string.Concatenation(body.AgentHostCallRecordingEscapedTextStr, ",")
 		}
-		body.AgentHostCallRecordingEscapedTextStr = string.Concatenation(body.AgentHostCallRecordingEscapedTextStr, model.messagesRecording[fragmentIndex].AgentHostCallRecordingEscapedTextStr)
+		body.AgentHostCallRecordingEscapedTextStr = string.Concatenation(body.AgentHostCallRecordingEscapedTextStr, model.entriesRecording[fragmentIndex].AgentHostCallRecordingEscapedTextStr)
 	}
 	body.AgentHostCallRecordingEscapedTextStr = string.Concatenation(body.AgentHostCallRecordingEscapedTextStr, "]}")
 }

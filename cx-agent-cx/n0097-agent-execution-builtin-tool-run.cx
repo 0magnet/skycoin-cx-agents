@@ -1,0 +1,17 @@
+package main
+
+// agentExecutionBuiltinToolRun runs the built-in tool calls of the last reply and adds their
+// results to the conversation.
+func agentExecutionBuiltinToolRun(state *AgentState) {
+	if state.execution.phase != AgentExecutionPhaseBuiltinToolRun {
+		return
+	}
+	var start i32 = state.tools.replyCallStart
+	var count i32 = state.tools.replyCallCount
+	for callOffset := 0; callOffset < count; callOffset++ {
+		state.tools.CallRun(start + callOffset, &state.workspace, &state.fileSystem, &state.recording, &state.clock, &state.settings)
+	}
+	var index i32 = state.conversation.EntryAppend(AgentModelConversationEntryRoleUser, AgentModelConversationEntryKindBuiltinToolCallOutputs, start, count)
+	state.model.EntryEncodedSet(index, state.model.BuiltinToolCallOutputsEncode(&state.tools, start, count), state.settings.hostCallMode)
+	state.execution.phase = AgentExecutionPhaseModelRequest
+}

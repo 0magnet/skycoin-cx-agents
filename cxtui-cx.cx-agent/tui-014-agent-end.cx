@@ -4,7 +4,7 @@ package main
 // recording ends in inbound-end and a replay reads it.
 func tuiAgentEnd() { global gAgentState
 	var state *AgentState = &gAgentState
-	state.inbound.messageCount = 0
+	state.inbound.userRequestCount = 0
 	state.inbound.nextIndex = 0
 	if state.execution.phase != AgentExecutionPhaseDone {
 		agentExecutionInputPoll(state)

@@ -11,7 +11,7 @@ func tuiAgentTurn(text str) { global gTuiState, gAgentState, TuiCodeDim
 	}
 	gTuiState.turns = gTuiState.turns + 1
 	gTuiState.turnModelRounds = 0
-	state.inbound.messageCount = 0
+	state.inbound.userRequestCount = 0
 	state.inbound.nextIndex = 0
 	state.inbound.UserRequestAdd(AgentChatChannelName{AgentChatChannelNameStr: "cli"}, AgentChatConversationIdentifier{AgentChatConversationIdentifierStr: "1"}, AgentChatUserRequestText{AgentChatUserRequestTextStr: text})
 	agentExecutionInputPoll(state)
@@ -25,7 +25,7 @@ func tuiAgentTurn(text str) { global gTuiState, gAgentState, TuiCodeDim
 		if state.model.timingCount > rounds {
 			tuiRoundShow(&state.model, &state.tools)
 		}
-		agentExecutionToolRun(state)
+		agentExecutionBuiltinToolRun(state)
 		agentExecutionReplyPush(state)
 		state.outbound.Render(false)
 	}

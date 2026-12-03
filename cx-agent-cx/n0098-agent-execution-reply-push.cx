@@ -9,9 +9,9 @@ func agentExecutionReplyPush(state *AgentState) { global agentExecutionErrorRepl
 	if state.execution.failed {
 		state.conversation.TurnRollback()
 		state.tools.callCount = state.execution.callStart
-		state.outbound.ReplyPush(state.inbound.currentMessage.channel, state.inbound.currentMessage.chatId, agentExecutionErrorReply, true)
+		state.outbound.ReplyPush(state.inbound.currentUserRequest.channel, state.inbound.currentUserRequest.conversationIdentifier, agentExecutionErrorReply, true)
 	} else {
-		state.outbound.ReplyPush(state.inbound.currentMessage.channel, state.inbound.currentMessage.chatId, AgentChatReplyText{AgentChatReplyTextStr: state.model.replyText.AgentModelOutputTextStr}, false)
+		state.outbound.ReplyPush(state.inbound.currentUserRequest.channel, state.inbound.currentUserRequest.conversationIdentifier, AgentChatReplyText{AgentChatReplyTextStr: state.model.replyText.AgentModelOutputTextStr}, false)
 	}
 	state.execution.phase = AgentExecutionPhaseInputPoll
 }

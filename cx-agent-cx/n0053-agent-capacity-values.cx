@@ -7,15 +7,15 @@ const (
 	RecordingLineCapacity = 4096
 	ClockOverrideCapacity = 256
 	FileAccessLogCapacity = 512
-	InboundMessageCapacity = 64
-	ConversationMessageCapacity = 64
-	ToolDefinitionCapacity = 8
-	ToolCallCapacity = 256
-	ToolCallsPerReplyLimit = 16
-	RequestMessageCapacity = 64
+	AgentChatUserRequestCapacity = 64
+	AgentModelConversationEntryCapacity = 64
+	AgentBuiltinToolDefinitionCapacity = 8
+	AgentBuiltinToolCallCapacity = 256
+	AgentBuiltinToolCallsPerReplyLimit = 16
+	AgentModelRequestEntryCapacity = 64
 	ModelRoundTimingCapacity = 1024
 	ReplyDepthLimit = 32
 	ReplyKeyCount = 13
-	OutboundMessageCapacity = 64
+	AgentChatReplyCapacity = 64
 	AgentExecutionTurnRoundLimit = 20
 )

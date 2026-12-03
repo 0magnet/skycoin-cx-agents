@@ -15,7 +15,7 @@ type AgentState struct {
 	workspace AgentWorkspace
 	inbound AgentChatUserRequestQueue
 	conversation AgentConversation
-	tools AgentTools
+	tools AgentBuiltinToolSet
 	model AgentModelExchange
 	outbound AgentChatReplyQueue
 }

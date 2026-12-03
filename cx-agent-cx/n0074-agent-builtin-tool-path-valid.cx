@@ -2,7 +2,7 @@ package main
 
 import "sys/string"
 
-// toolPathValid is validate_path of femtoclaw: below /spiffs/ and no "..".
-func toolPathValid(path AgentFileSystemPathSandboxText) (valid bool) {
+// agentBuiltinToolPathValid is validate_path of femtoclaw: below /spiffs/ and no "..".
+func agentBuiltinToolPathValid(path AgentFileSystemPathSandboxText) (valid bool) {
 	valid = textStartsWith(path.AgentFileSystemPathSandboxTextStr, "/spiffs/") && string.ByteIndexOfFirstSubstring(path.AgentFileSystemPathSandboxTextStr, "..") < 0
 }
