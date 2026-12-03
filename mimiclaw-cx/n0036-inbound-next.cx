@@ -3,7 +3,7 @@ package main
 import "sys/string"
 
 // inboundNext is the host call for the inbound message queue, the port of
-// message_bus_pop_inbound. Live messages come from the ++inbound file, one
+// message_bus_pop_inbound. Live messages come from the ++inbound-file file, one
 // per line as channel, chat id and content separated by tabs.
 func inboundNext() (message InboundMessage, found bool) { global gHostCallState, HostCallModeReplay, HostCallModeRecord
 	found = false
@@ -15,7 +15,7 @@ func inboundNext() (message InboundMessage, found bool) { global gHostCallState,
 		}
 		var fields []str = tapeNext("inbound", 4)
 		if gHostCallState.oneShot && !string.EqualityByByteValue(fields[3], gHostCallState.oneShotTask) {
-			fatalStop("the tape's inbound message differs from ++p")
+			fatalStop("the tape's inbound message differs from ++task")
 		}
 		message = InboundMessage{channel: fields[1], chatId: fields[2], content: fields[3]}
 		gHostCallState.inboundPosition = gHostCallState.inboundPosition + 1

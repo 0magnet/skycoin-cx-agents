@@ -3,7 +3,7 @@ package main
 import "sys/string"
 import "sys/os"
 
-// tapeRecord adds a record to the tape, and with ++tape-sync=1 writes it to
+// tapeRecord adds a record to the tape, and with ++recording-stream=1 writes it to
 // the tape file at once, so a process that is ended leaves every record
 // it made.
 func tapeRecord(fields []str) { global gHostCallState

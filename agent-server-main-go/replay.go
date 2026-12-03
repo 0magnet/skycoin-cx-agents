@@ -22,7 +22,7 @@ import (
 
 // Replay and the determinism check (design 4.5 and 6). A replay never
 // touches the sandbox: each turn runs from its start snapshot in a scratch
-// folder, with ++mode=replay on the turn's tape and ++apply=1, so the
+// folder, with ++host-calls=replay on the turn's tape and ++replay-file-writes=1, so the
 // files the agent wrote are rebuilt and can be compared.
 
 // replayTurn replays turn n of a run on executor in a scratch folder and
@@ -61,18 +61,18 @@ func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValu
 		return values, err
 	}
 	agent := s.agents[info.Agent]
-	args := []string{"--enable=file,net,osproc", "--trace=trace.txt", s.agentFolder(info.Agent), "++p=" + t.Message, "++mode=replay", "++tape=tape.txt"}
-	if containsString(agent.Arguments, "apply") {
-		args = append(args, "++apply=1")
+	args := []string{"--enable=file,net,osproc", "--trace=trace.txt", s.agentFolder(info.Agent), "++task=" + t.Message, "++host-calls=replay", "++recording-file=tape.txt"}
+	if containsString(agent.Arguments, "replay-file-writes") {
+		args = append(args, "++replay-file-writes=1")
 	}
 	if len(t.Images) > 0 {
 		if err := modelbackend.ImageTapeCheck(tape, scratch); err != nil {
 			return values, api.ErrorMake(api.CodeRunStateInvalid, "turn %d: the images differ from the recording: %v", n, err)
 		}
-		args = append(args, "++image="+strings.Join(t.Images, ","))
+		args = append(args, "++image-paths="+strings.Join(t.Images, ","))
 	}
 	if len(info.CodeTools) > 0 {
-		args = append(args, "++code-tools="+strings.Join(info.CodeTools, ","))
+		args = append(args, "++code-tools-enabled="+strings.Join(info.CodeTools, ","))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(max(info.WallSeconds, 60))*time.Second)
 	defer cancel()
@@ -123,7 +123,7 @@ func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValu
 // turn, in order: op, path, code and the hash of the content after. Times
 // are left out, they differ by nature, and so is a write that only creates
 // an empty file, which a live turn does before an append and a replay with
-// ++apply does not. "" when a write has no hash.
+// ++replay-file-writes does not. "" when a write has no hash.
 func chainHash(events []agenttrace.Event, after func(agenttrace.Event) string) string {
 	h := sha256.New()
 	for _, e := range traceEventsKept(events) {

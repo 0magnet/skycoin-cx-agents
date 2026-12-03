@@ -49,7 +49,7 @@ zclaw
 Files the agents use live below a folder called spiffs/ in the folder
 you run them in. The agent path /spiffs/x.cx is WORK/spiffs/x.cx.
 
-Optional code tools for femtoclaw and mimiclaw (++code-tools=...):
+Optional code tools for femtoclaw and mimiclaw (++code-tools-enabled=...):
   run_cx   compile and run CX files the agent wrote, returns output
            or the compile error
   check    run the task's visible checks (benchmark only)
@@ -166,8 +166,8 @@ Step 4. Start an agent. Run from WORK, with the backend already running.
 
   Direct start without the chat program (one message, see 3b):
 
-    $CX --enable=file,net,osproc $A/femtoclaw-cx ++p="your request" \
-        ++backend=http://localhost:18080 ++client=$BS
+    $CX --enable=file,net,osproc $A/femtoclaw-cx ++task="your request" \
+        ++model-backend-url=http://localhost:18080 ++host-client-command=$BS
 
   Same for $A/mimiclaw-cx and $A/zclaw-cx.
   Argument rules: cx flags (--enable) come first, then the program
@@ -194,7 +194,7 @@ Under node (verified):
     cd WORK     (holds run.tape, see 3d for how to make one)
     CX_WASM=$A/build/microagents/cx.wasm sh $A/microagents-cx.tools/cx-wasm.sh \
       --enable=file,net,osproc $A/mimiclaw-cx \
-      ++p="the exact same request" ++mode=replay ++tape=run.tape
+      ++task="the exact same request" ++host-calls=replay ++recording-file=run.tape
 
   The script runs cx.wasm under node with the file system on disk. The
   output matched the native run byte for byte. The whole suite runs this
@@ -211,7 +211,7 @@ In a browser (hosted page, exists):
   page by hand.
   - The agent folders are not preinstalled on the page. Bring them in
     with the page's project-load or upload commands, then run cx the
-    same way as above with ++mode=replay. (not verified)
+    same way as above with ++host-calls=replay. (not verified)
   - There is no backend-URL setting on the page yet. Decision D137
     planned one; it was built for the phone app only. A live model in
     the browser is not available.
@@ -282,11 +282,11 @@ private folder, not a shared folder.
   Type a request, read the answer, repeat. /quit ends the session.
 
 3b. One shot, -p mode
-  ++p="TASK" gives the agent one request. It works until it ends its
+  ++task="TASK" gives the agent one request. It works until it ends its
   turn, prints ONLY the final answer to stdout, and exits 0. If the
   agent ends with its error reply it exits 1 (femtoclaw/mimiclaw print
   "Sorry, I encountered an error.", zclaw a line starting "Error: ").
-  ++transcript=FILE keeps every message the agent sent.
+  ++transcript-file=FILE keeps every message the agent sent.
 
 3c. Coding benchmark task (record against a real model)
   Tasks are in $A/codingbench-cx (53 of them, such as
@@ -339,9 +339,9 @@ private folder, not a shared folder.
 
 3d. Record and replay
   Every file read and write, clock read, model request and inbound
-  message goes through a host call. ++mode picks the behaviour:
+  message goes through a host call. ++host-calls picks the behaviour:
     live    do it
-    record  do it and append to a tape (++tape=FILE, default tape.txt)
+    record  do it and append to a tape (++recording-file=FILE, default tape.txt)
     replay  take every answer from the tape. No model, no network, no
             cost. Stops with exit code 3 if the agent asks for anything
             different (a changed request, another file).
@@ -349,16 +349,16 @@ private folder, not a shared folder.
   Record one run (here against the stub, so free):
 
     cd WORK
-    $CX --enable=file,net,osproc $A/zclaw-cx ++p="REQUEST" \
-        ++backend=http://localhost:18080 ++client=$BS \
-        ++mode=record ++tape=run.tape
+    $CX --enable=file,net,osproc $A/zclaw-cx ++task="REQUEST" \
+        ++model-backend-url=http://localhost:18080 ++host-client-command=$BS \
+        ++host-calls=record ++recording-file=run.tape
 
   Replay it, same REQUEST, no backend needed:
 
-    $CX --enable=file,net,osproc $A/zclaw-cx ++p="REQUEST" \
-        ++mode=replay ++tape=run.tape ++client=$BS
+    $CX --enable=file,net,osproc $A/zclaw-cx ++task="REQUEST" \
+        ++host-calls=replay ++recording-file=run.tape ++host-client-command=$BS
   (verified: identical output, exit 0, for femtoclaw, mimiclaw, zclaw)
-  Use the same ++code-tools in both, or the request differs.
+  Use the same ++code-tools-enabled in both, or the request differs.
 
   Replay a whole benchmark run:
     build/microagents/codingbench -mode replay -run my-first-run \
@@ -377,22 +377,22 @@ private folder, not a shared folder.
 
   femtoclaw: write hello.cx and run it.
     $CX --enable=file,net,osproc $A/femtoclaw-cx \
-      ++p='Write hello.cx and run it. [[tool write_file {"path":"/spiffs/hello.cx","content":"package main\n\nimport \"sys/string\"\n\nfunc main() {\n\tstring.PrintLine(\"Hello from femtoclaw\")\n}\n"}]] [[then]] [[tool run_cx {"files":["/spiffs/hello.cx"]}]]' \
-      ++backend=http://localhost:18080 ++client=$BS \
-      ++code-tools=run_cx "++tool-command=$TOOLS"
+      ++task='Write hello.cx and run it. [[tool write_file {"path":"/spiffs/hello.cx","content":"package main\n\nimport \"sys/string\"\n\nfunc main() {\n\tstring.PrintLine(\"Hello from femtoclaw\")\n}\n"}]] [[then]] [[tool run_cx {"files":["/spiffs/hello.cx"]}]]' \
+      ++model-backend-url=http://localhost:18080 ++host-client-command=$BS \
+      ++code-tools-enabled=run_cx "++code-tool-command=$TOOLS"
   Result: WORK/spiffs/hello.cx exists; the agent's last answer includes
   "exit code 0 / stdout: Hello from femtoclaw".
   The [[tool ...]] parts script the stub. With a live model drop them
-  and just write: ++p="Write /spiffs/hello.cx that prints Hello and run
+  and just write: ++task="Write /spiffs/hello.cx that prints Hello and run
   it with run_cx." (live runs verified through codingbench, section 3c)
-  Note the quoting for ++tool-command: the whole value is one argument.
+  Note the quoting for ++code-tool-command: the whole value is one argument.
 
   mimiclaw: same command with $A/mimiclaw-cx. (verified)
 
   zclaw: a hardware-style request.
     $CX --enable=file,net,osproc $A/zclaw-cx \
-      ++p='Set GPIO 2 high, note it, report health. [[tool gpio_write {"pin":2,"state":1}]] [[then]] [[tool memory_set {"key":"u_note","value":"led on"}]] [[then]] [[tool get_health {}]]' \
-      ++backend=http://localhost:18080 ++client=$BS
+      ++task='Set GPIO 2 high, note it, report health. [[tool gpio_write {"pin":2,"state":1}]] [[then]] [[tool memory_set {"key":"u_note","value":"led on"}]] [[then]] [[tool get_health {}]]' \
+      ++model-backend-url=http://localhost:18080 ++host-client-command=$BS
   Result (verified): the last tool answers
     Health: OK | Heap: 0 free, 0 min | Requests: 3/hr, 3/day | ...
   gpio_write answers "not available in the host build" on a PC. On the
@@ -401,16 +401,16 @@ private folder, not a shared folder.
   Memory keys for zclaw must start with u_ ("key must start with 'u_'").
 
 3f. Images (desktop only)
-  Put the image below spiffs/ and name it with ++image (a comma list for
+  Put the image below spiffs/ and name it with ++image-paths (a comma list for
   several). The agent sends only the path; backendstore post reads the
   file, checks it (PNG, JPEG, GIF or WebP, up to 5 MB) and sends it to
   the model. The tape keeps the path and the image's SHA-256.
 
     cp photo.png WORK/spiffs/photo.png
     $CX --enable=file,net,osproc $A/femtoclaw-cx \
-      ++p="Write a one sentence caption for this image." \
-      ++image=/spiffs/photo.png \
-      ++backend=http://localhost:18080 ++client=$BS
+      ++task="Write a one sentence caption for this image." \
+      ++image-paths=/spiffs/photo.png \
+      ++model-backend-url=http://localhost:18080 ++host-client-command=$BS
 
   Same for mimiclaw, zclaw and cx-agent. (verified against the stub and
   live with claude-haiku-5-5, for all four agents)
@@ -433,7 +433,7 @@ Provider 502
   failed. One seen case: a system prompt sent as text blocks broke the
   OpenAI translation. It is fixed. Retry, check the model name, and
   check the key variable is set for the backend process.
-  Also: nothing listening at ++backend gives the same error reply
+  Also: nothing listening at ++model-backend-url gives the same error reply
   (verified). Check the port and that backendstore is running.
 
 Reply cut at max tokens
@@ -455,17 +455,17 @@ run_cx compile errors
   usual failure of weak models is writing Go or C into a .cx file. The
   benchmark prompts end with a short CX reference for this reason, and
   the agent should read the error and fix the file.
-  "run_cx could not run" means ++tool-command is missing or wrong
+  "run_cx could not run" means ++code-tool-command is missing or wrong
   (see the worked example).
 
 FATAL net-request body ... differs from the N recorded bytes (exit 3)
   A replay saw a different request from the tape. The request text, the
-  files in spiffs/, the clock or ++code-tools differ from the
+  files in spiffs/, the clock or ++code-tools-enabled differ from the
   recording. Replay from a fresh WORK folder with the same arguments.
 
 port ...:18080 is in use (another test run?)
   Another run or recording owns the port. Only one recording at a time.
-  Use another -listen port and the same port in ++backend.
+  Use another -listen port and the same port in ++model-backend-url.
 
 unknown library or operation "osproc"
   cx is too old (the v0.9.0-alpha1 release). Use make cx or a later

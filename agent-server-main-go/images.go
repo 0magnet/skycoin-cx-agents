@@ -6,7 +6,7 @@ import (
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 )
 
-// imagesCheck checks the images of a message: /spiffs/ paths that ++image
+// imagesCheck checks the images of a message: /spiffs/ paths that ++image-paths
 // can carry, so without commas. The files are read when the agent posts
 // its request, which names them.
 func imagesCheck(images []string) error {

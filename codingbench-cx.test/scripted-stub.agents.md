@@ -1,6 +1,6 @@
 # Agent harnesses on one model, run scripted-stub
 
-Model: scripted-stub (harness check, scripted answers). Every agent ran each of the 31 tasks 1 times, one-shot, and a task counts as solved when 1 of its runs solved it. pi is the external CLI agent harness (pi --mode json -p), femtoclaw and mimiclaw are the CX ports run with ++p. This is a harness check with scripted answers, not a model result. Its token counts are the stub's estimates, ceil(bytes / 4), and it costs nothing. Rounds and time are measured.
+Model: scripted-stub (harness check, scripted answers). Every agent ran each of the 31 tasks 1 times, one-shot, and a task counts as solved when 1 of its runs solved it. pi is the external CLI agent harness (pi --mode json -p), femtoclaw and mimiclaw are the CX ports run with ++task. This is a harness check with scripted answers, not a model result. Its token counts are the stub's estimates, ceil(bytes / 4), and it costs nothing. Rounds and time are measured.
 
 ## Tasks solved
 

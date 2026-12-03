@@ -51,15 +51,15 @@ default 1); a run that reaches it pauses with reason `cost_limit` until
 ## How a run works
 
 A run is one conversation; each message is one turn, one cx process. The
-agent's `++client` and `++tool-command` are this binary in client mode with
+agent's `++host-client-command` and `++code-tool-command` are this binary in client mode with
 a per-turn token, so every model request and every `run_cx` goes through
-the server. Turns record a tape with `++tape-sync=1`, which replays under
-plain cx with `++mode=replay`.
+the server. Turns record a tape with `++recording-stream=1`, which replays under
+plain cx with `++host-calls=replay`.
 
 - Pause holds the next model request or tool run in the server. A hold past
   `-hold-seconds` (100), a server stop or a crash makes a checkpoint: the
   process ends and spiffs/ goes back to the turn start. Resume runs the turn
-  again with `++mode=resume` on the tape it left, so it takes the same path.
+  again with `++host-calls=resume` on the tape it left, so it takes the same path.
 - File history (`sandbox create -history off|snapshots|operations`, default
   operations, cap 256 MiB): content addressed versions, a snapshot before
   and after each turn, and the content after each write of the `cx --trace`.

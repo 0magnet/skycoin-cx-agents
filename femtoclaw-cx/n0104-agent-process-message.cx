@@ -7,7 +7,7 @@ func agentProcessMessage(message InboundMessage, toolsJsonText str) { global gHo
 	var systemPrompt str = contextBuildSystemPrompt()
 	systemPrompt = agentTurnContext(systemPrompt, message)
 	var messages []str = sessionHistoryMessages(message.chatId, FemtoAgentMaxHistory)
-	// ++image attaches images to the message as references; the client
+	// ++image-paths attaches images to the message as references; the client
 	// that posts the request puts the bytes in.
 	var content str = jsonEscapeString(message.content)
 	if string.ByteLength(gHostCallState.images) > 0 {

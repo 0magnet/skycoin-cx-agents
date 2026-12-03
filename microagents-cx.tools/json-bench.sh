@@ -33,7 +33,7 @@ cd "$work"
 
 benchRun() {
 	# $1 binary, $2 part, $3 iterations, $4 setup
-	"$1" --executor="$executor" --enable=file,net,osproc $files "$bench" ++mode=replay ++tape=tape.txt "++bench-part=$2" "++bench-iterations=$3" "++bench-setup=$4" 2>&1 | grep -v '^warning'
+	"$1" --executor="$executor" --enable=file,net,osproc $files "$bench" ++host-calls=replay ++recording-file=tape.txt "++bench-part=$2" "++bench-iterations=$3" "++bench-setup=$4" 2>&1 | grep -v '^warning'
 }
 field() {
 	tr '\t' '\n' | sed -n "s/^$1=//p" | head -1

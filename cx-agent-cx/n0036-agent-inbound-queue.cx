@@ -3,8 +3,8 @@ package main
 import "sys/string"
 
 // AgentInboundQueue is the queue of messages to the agent, the index of
-// the next one to take, and the message the current turn answers. ++p is
-// one message; otherwise the ++inbound file holds one per line as
+// the next one to take, and the message the current turn answers. ++task is
+// one message; otherwise the ++inbound-file file holds one per line as
 // channel, chat id and text, tab separated and escaped as the recording
 // is.
 type AgentInboundQueue struct {
@@ -53,7 +53,7 @@ func (inbound *AgentInboundQueue) LinesParse(text str) {
 }
 
 // MessageTake takes the next message into currentMessage, through the
-// recording. A replay with ++p checks that the recorded message is the
+// recording. A replay with ++task checks that the recorded message is the
 // same.
 func (inbound *AgentInboundQueue) MessageTake(recording *AgentRecording, settings *AgentSettings) (found bool) {
 	found = false
@@ -74,7 +74,7 @@ func (inbound *AgentInboundQueue) MessageTake(recording *AgentRecording, setting
 		inbound.currentMessage.chatId = recordingFieldUnescape(string.SubstringByByteRange(tail, 0, secondTab))
 		inbound.currentMessage.content = recordingFieldUnescape(string.SubstringByByteRange(tail, secondTab + 1, string.ByteLength(tail)))
 		if settings.oneShot && !string.EqualityByByteValue(inbound.currentMessage.content, settings.oneShotTask) {
-			agentStopFatal("the tape's inbound message differs from ++p")
+			agentStopFatal("the tape's inbound message differs from ++task")
 		}
 		found = true
 		return

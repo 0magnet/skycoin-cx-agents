@@ -27,7 +27,7 @@ func (tools *AgentTools) DefinitionSet(kind i32, name str, description str, inpu
 }
 
 // DefinitionsSet fills the tool table once at start. run_cx and check are
-// there only when ++code-tools names them.
+// there only when ++code-tools-enabled names them.
 func (tools *AgentTools) DefinitionsSet(runCx bool, check bool) {
 	tools.DefinitionSet(ToolKindGetCurrentTime, "get_current_time", "Get the current date and time. Call this when you need to know what time or date it is.", "{\"type\":\"object\",\"properties\":{},\"required\":[]}", true)
 	tools.DefinitionSet(ToolKindReadFile, "read_file", "Read a file from SPIFFS storage. Path must start with /spiffs/.", "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Absolute path starting with /spiffs/\"}},\"required\":[\"path\"]}", true)
@@ -126,7 +126,7 @@ func (tools *AgentTools) WriteFileRun(index i32, files *AgentWorkspace, fileSyst
 		result = "Error: missing 'content' field"
 		return
 	}
-	if !files.Write(recording, fileSystem, settings.hostCallMode, settings.applyWrites, path, content) {
+	if !files.Write(recording, fileSystem, settings.hostCallMode, settings.replayFileWrites, path, content) {
 		result = string.Concatenation("Error: cannot open file for writing: ", path)
 		return
 	}
@@ -158,7 +158,7 @@ func (tools *AgentTools) EditFileRun(index i32, files *AgentWorkspace, fileSyste
 		return
 	}
 	var edited str = textJoin([]str{string.SubstringByByteRange(content, 0, position), newText, string.SubstringByByteRange(content, position + oldLength, size)})
-	if !files.Write(recording, fileSystem, settings.hostCallMode, settings.applyWrites, path, edited) {
+	if !files.Write(recording, fileSystem, settings.hostCallMode, settings.replayFileWrites, path, edited) {
 		result = string.Concatenation("Error: cannot open file for writing: ", path)
 		return
 	}
@@ -193,7 +193,7 @@ func (tools *AgentTools) ListDirRun(index i32, files *AgentWorkspace, fileSystem
 	}
 }
 
-// CodeToolRun runs run_cx or check through ++tool-command, the backendstore
+// CodeToolRun runs run_cx or check through ++code-tool-command, the backendstore
 // tool command of codingbench, which takes the input as a JSON file. That
 // file is the host contract of the code tools, not agent state.
 func (tools *AgentTools) CodeToolRun(index i32, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result str) {
@@ -211,7 +211,7 @@ func (tools *AgentTools) CodeToolRun(index i32, fileSystem *AgentFileSystem, rec
 	}
 	result = textJoin([]str{"Error: tool '", name, "' could not run"})
 	if fileSystem.TextWrite("tool-input.json", inputJson) {
-		runError, exitCode, printed := osproc.Run(textJoin([]str{settings.toolCommand, " -name ", name, " -input tool-input.json"}), 0, 120000, ".")
+		runError, exitCode, printed := osproc.Run(textJoin([]str{settings.codeToolCommand, " -name ", name, " -input tool-input.json"}), 0, 120000, ".")
 		if runError == 0 && exitCode == 0 {
 			result = printed
 		}

@@ -23,7 +23,7 @@
 //	chaininbound	long-id	telegram	ID   the inbound fields of one chain
 //	chainfile	big	MEMORY.md	3	text  a fixture file of one chain, text 3 times
 //	chainnofile	none	*               drops a table file, or all of them, from a chain
-//	chainclock	dates	0	-1 ...    the clock values a chain is recorded on, see ++clock
+//	chainclock	dates	0	-1 ...    the clock values a chain is recorded on, see ++clock-override-file
 //
 // Several chainfile lines for one file append to it. "{uptime}" in an
 // inbound field becomes 1000 times the message number.

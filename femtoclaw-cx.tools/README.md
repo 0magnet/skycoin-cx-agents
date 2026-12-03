@@ -126,8 +126,8 @@ int32 time, see [docs/DateFormat.md](../docs/DateFormat.md).
 ## Running the port
 
 ```
-cx femtoclaw-cx ++mode=replay ++tape=tape.txt
-cx femtoclaw-cx ++mode=record ++tape=tape.txt ++inbound=inbound.txt ++client=backendstore ++backend=http://127.0.0.1:18080
+cx femtoclaw-cx ++host-calls=replay ++recording-file=tape.txt
+cx femtoclaw-cx ++host-calls=record ++recording-file=tape.txt ++inbound-file=inbound.txt ++host-client-command=backendstore ++model-backend-url=http://127.0.0.1:18080
 ```
 
 Run it in the directory that holds `spiffs/`, since CX confines file access

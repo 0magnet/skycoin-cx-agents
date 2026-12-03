@@ -54,12 +54,12 @@ bbolt dependency stays out of the app's vendor tree.
 
 Every file read, write and append, directory listing, model request, clock
 read and inbound message of a port goes through a host call in the port chosen
-at start with `++mode=live|record|replay`. Live does the operation. Record
+at start with `++host-calls=live|record|replay`. Live does the operation. Record
 does it and appends a record to the tape. Replay takes the result from the next tape
 record and stops with exit code 3 when the port asks for something else: a
 different kind of operation, another file, or a model request that is not
 byte for byte the recorded one. A file write or append in replay is
-checked against the tape instead of written. With `++apply=1` a replay also
+checked against the tape instead of written. With `++replay-file-writes=1` a replay also
 applies them, which rebuilds the files a recording left, for the coding
 benchmark. The ports use no random numbers. Each agent README lists the
 records its port adds.
@@ -241,7 +241,7 @@ so a run with `-memo=false` still replays.
 `backendstore stub -format openai` is the stub in the OpenAI format, the
 fake provider of the tests. `codingbench` takes `-provider`, `-model` and
 `-memo` and passes them to `serve`, and with `-scripted` its stub speaks
-the chosen format. Recording a test takes `++provider` and `++model`.
+the chosen format. Recording a test takes `++provider` and `++model-name`.
 
 | Test | What passes |
 |---|---|
@@ -610,10 +610,10 @@ comma separated lists.
 
 The benchmark drives every agent the way a user drives a CLI coding
 agent: one command with the task, which works until the agent ends its
-turn, prints its final report and exits. The CX ports take `++p=TASK`:
+turn, prints its final report and exits. The CX ports take `++task=TASK`:
 
 ```
-cx --enable=file,net,osproc femtoclaw-cx ++p="Fix the typo in /spiffs/greet.cx" ++backend=URL
+cx --enable=file,net,osproc femtoclaw-cx ++task="Fix the typo in /spiffs/greet.cx" ++model-backend-url=URL
 ```
 
 TASK is the only inbound message (channel telegram, chat 1, as the
@@ -621,11 +621,11 @@ benchmark always sent it), the mode defaults to `live`, standard output
 is only the final reply, and the exit status is 0, or 1 when the agent
 ended its turn with its error reply ("Sorry, I encountered an error." in
 femtoclaw and mimiclaw, a reply starting with "Error: " in zclaw).
-`++transcript=FILE` writes every outbound message in the form the agent
-prints without `++p`. Record and replay work as before, and a replay with
-`++p` stops with exit 3 when the tape's message is another one.
+`++transcript-file=FILE` writes every outbound message in the form the agent
+prints without `++task`. Record and replay work as before, and a replay with
+`++task` stops with exit 3 when the tape's message is another one.
 
-codingbench records with `++p` and keeps the report as
+codingbench records with `++task` and keeps the report as
 `NAME.AGENT.TASK.report.txt` and the transcript as `.output.txt`, and
 `summary.txt` gains `exit=N`. Replay of such a run replays one-shot too:
 the report and the exit status must match the recording, and the
@@ -723,7 +723,7 @@ into the same table before the run. A model with no price needs
 `-max-cost-usd 0`, which records with no limit.
 
 Replay needs no model or network. For each agent and task it replays every
-tape with `++apply=1`, judges the rebuilt files again and compares the
+tape with `++replay-file-writes=1`, judges the rebuilt files again and compares the
 verdict with the recorded one, and runs the reference agent on the task
 against a store filled from the tape, which must leave files judged the
 same. It also judges the starting files, which must not pass the checks
@@ -883,7 +883,7 @@ as before.
 
 Both run through one command, `backendstore tool -name NAME -input FILE
 -cx CX -spiffs DIR -checks DIR -task TASK`, which prints the output. A
-CX port calls it from `liveToolRun` with `++tool-command` and keeps
+CX port calls it from `liveToolRun` with `++code-tool-command` and keeps
 each output on its tape as a `tool-run` record (`toolRun`). A replay
 takes the output from the tape and runs no cx. The C reference registers
 the same tools when `CODE_TOOLS` names them and takes their output from
@@ -901,7 +901,7 @@ library and runs the image on the vm. It returns compile errors and the
 exit code, but not what the program printed, since skycoin-cx cannot
 capture the output of an image run. That output goes to the terminal.
 check answers that it is not available, since the phone has no task
-checks. The phone app does not turn the tools on, `++code-tools` does.
+checks. The phone app does not turn the tools on, `++code-tools-enabled` does.
 
 The report check now expects `TESTS: ran` when the agent called run_cx
 or check, and `not-run` otherwise. The judge runs a program with
@@ -987,7 +987,7 @@ and harness, with network and non-network work apart. The harnesses are
 the C reference (`c-reference`), the CX port on the old loop
 (`cx-old-loop`) and the CX port on cx.wasm (`cx-wasm`).
 
-Each harness measures its own rounds. The CX ports take `++metrics=FILE`
+Each harness measures its own rounds. The CX ports take `++round-timings-file=FILE`
 and read `time.UnixNano` in `llmChatTools` and the host call. The C
 harnesses take a fourth argument, `METRICS_FILE`, and read clock_gettime
 around `llm_chat_tools` of the core, which the harness renames and wraps,
@@ -1068,7 +1068,7 @@ in microseconds. Non-network time is encode, decode and other together.
 
 ## Images
 
-An agent can be given images with `++image=/spiffs/a.png,/spiffs/b.png`.
+An agent can be given images with `++image-paths=/spiffs/a.png,/spiffs/b.png`.
 They are attached to each user message the process receives, before its
 text, as reference blocks. The agent never reads the image itself.
 
@@ -1120,7 +1120,7 @@ Both replay in `make test` and `make test-wasm`: run-tests replays the
 replay of both runs is identical on the old loop, vm and cx.wasm.
 
 The Android app posts with `app.ModelRequest`, which does not read images
-yet, so `++image` works on the desktop only.
+yet, so `++image-paths` works on the desktop only.
 
 ## Recording
 
@@ -1132,7 +1132,7 @@ This runs the port in record mode on `TEST.inbound.txt` and the spiffs
 files of the test and writes its tape and expected output, and for a test
 that is not generated its store, back into the test. It records against the
 stub. For a real model add `++upstream=https://api.anthropic.com/v1/messages`
-and set `ANTHROPIC_API_KEY`, and `++provider` and `++model` choose the
+and set `ANTHROPIC_API_KEY`, and `++provider` and `++model-name` choose the
 provider and model. Recording listens on 127.0.0.1:18080, since femtoclaw
 puts that URL in its tape records, so only one recording can run on a
 host at a time; the providers tests record too. When the port is taken,

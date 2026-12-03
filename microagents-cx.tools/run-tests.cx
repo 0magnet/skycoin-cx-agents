@@ -14,7 +14,7 @@ package main
 // ++record=AGENT/TEST records that test instead, and ++record=AGENT runs
 // testgen and records the generated tests that have no recording. The model
 // is the stub unless ++upstream=URL is set, ++provider=openai speaks OpenAI
-// chat completions and ++model=M sends every request to model M.
+// chat completions and ++model-name=M sends every request to model M.
 //
 // The runner builds the C references with AGENT-cx.tools/build-reference.sh
 // and starts the backendstore stub and serve beside the command under test
@@ -177,7 +177,7 @@ func portCommand(agent str, arguments str) (command str) { global gCx
 // output.txt there and returns the exit code.
 func portReplay(agent str, output str) (ok bool, exitCode i32) { global gRun
 	var stderr str = string.Concatenation(output, "-stderr")
-	runOk, code, storeCode, misses := commandRun(gRun, output, stderr, "", "", "", portCommand(agent, "++mode=replay ++tape=tape.txt"))
+	runOk, code, storeCode, misses := commandRun(gRun, output, stderr, "", "", "", portCommand(agent, "++host-calls=replay ++recording-file=tape.txt"))
 	ok = runOk
 	exitCode = code
 }
@@ -564,7 +564,7 @@ func testExecutors(test str, expected str) (passed bool) { global gRun, gMessage
 	var executors []str = []str{"old", "vm"}
 	for e := 0; e < len(executors); e++ {
 		var output str = string.Concatenation(executors[e], ".txt")
-		ok, code, storeCode, misses := commandRun(gRun, output, string.Concatenation(output, "-stderr"), "", "", "", cxAgentCommand(string.Concatenation("--executor=", executors[e]), "++mode=replay ++tape=tape.txt"))
+		ok, code, storeCode, misses := commandRun(gRun, output, string.Concatenation(output, "-stderr"), "", "", "", cxAgentCommand(string.Concatenation("--executor=", executors[e]), "++host-calls=replay ++recording-file=tape.txt"))
 		if !ok {
 			return
 		}
@@ -598,7 +598,7 @@ func cxAgentPartTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilt
 			files = joinStrings([]str{files, " ", quote(repoPath(string.Concatenation("cx-agent-cx/", names[i])))})
 		}
 	}
-	var command str = joinStrings([]str{quote(gCx), " --enable=file,osproc", files, " ", quote(repoPath("cx-agent-cx.test/part-tests.cx")), " ++mode=record ++model=test-model ++code-tools=check ++apply=1"})
+	var command str = joinStrings([]str{quote(gCx), " --enable=file,osproc", files, " ", quote(repoPath("cx-agent-cx.test/part-tests.cx")), " ++host-calls=record ++model-name=test-model ++code-tools-enabled=check ++replay-file-writes=1"})
 	ok, code, storeCode, misses := commandRun(gRun, "parts.txt", "parts-stderr.txt", "", "", "", command)
 	var lines []str = splitLines(runText("parts.txt"))
 	var failures i32 = 0
@@ -697,9 +697,9 @@ func portRecord(agent str, stubFlags str, serveFlags str) (passed bool) { global
 	var clockOption str = ""
 	clockText, clockFound := os.ReadAllText(joinStrings([]str{gRunRelative, "/clock.txt"}))
 	if clockFound {
-		clockOption = " ++clock=clock.txt"
+		clockOption = " ++clock-override-file=clock.txt"
 	}
-	var command str = portCommand(agent, joinStrings([]str{"++mode=record ++tape=tape.txt ++inbound=inbound.txt ++client=", tool("backendstore"), " ++backend={url}", clockOption}))
+	var command str = portCommand(agent, joinStrings([]str{"++host-calls=record ++recording-file=tape.txt ++inbound-file=inbound.txt ++host-client-command=", tool("backendstore"), " ++model-backend-url={url}", clockOption}))
 	ok, code, storeCode, misses := commandRun(gRun, "recorded.txt", "record-stderr.txt", stubFlags, serveFlags, "store-stderr.txt", command)
 	passed = ok
 	if !passed {

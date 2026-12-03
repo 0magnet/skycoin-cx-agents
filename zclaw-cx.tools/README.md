@@ -174,6 +174,6 @@ uptime in milliseconds and text.
 ## Running the port
 
 ```
-cx zclaw-cx ++mode=replay ++tape=tape.txt
-cx zclaw-cx ++mode=record ++tape=tape.txt ++inbound=inbound.txt ++client=backendstore ++backend=http://127.0.0.1:18080
+cx zclaw-cx ++host-calls=replay ++recording-file=tape.txt
+cx zclaw-cx ++host-calls=record ++recording-file=tape.txt ++inbound-file=inbound.txt ++host-client-command=backendstore ++model-backend-url=http://127.0.0.1:18080
 ```

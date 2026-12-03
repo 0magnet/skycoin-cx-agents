@@ -1,7 +1,7 @@
 package main
 
 // How every file, network, clock and inbound operation is served, chosen at
-// start by ++mode=live|record|replay.
+// start by ++host-calls=live|record|replay.
 
 var HostCallModeLive i32 = 0
 var HostCallModeRecord i32 = 1

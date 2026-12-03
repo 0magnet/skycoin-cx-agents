@@ -41,7 +41,7 @@ replaySteps() {
 		cp "$f" "$work/run/spiffs/$name"
 	done
 	message=$(inboundMessage "$work/run/tape.txt")
-	(cd "$work/run" && "$cx" --executor="$4" --enable=file,net,osproc "$root/$1-cx" ++mode=replay ++tape=tape.txt ++apply=1 "++code-tools=$codeTools" "++p=$message" > out.txt 2> err.txt) || {
+	(cd "$work/run" && "$cx" --executor="$4" --enable=file,net,osproc "$root/$1-cx" ++host-calls=replay ++recording-file=tape.txt ++replay-file-writes=1 "++code-tools-enabled=$codeTools" "++task=$message" > out.txt 2> err.txt) || {
 		echo "steps-compare.sh: $1 $3 on $4 failed: $(grep -v '^warning' "$work/run/err.txt" "$work/run/out.txt" | head -1)" >&2
 		exit 1
 	}

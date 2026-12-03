@@ -3,7 +3,7 @@ package main
 import "sys/string"
 import "sys/time"
 
-// clockNow is the clock host call, the port of time(NULL). The ++clock values stand in for
+// clockNow is the clock host call, the port of time(NULL). The ++clock-override-file values stand in for
 // the clock when given.
 func clockNow() (epoch i64) { global gHostCallState, HostCallModeReplay, HostCallModeRecord
 	if gHostCallState.mode == HostCallModeReplay || (gHostCallState.resuming && gHostCallState.tapePosition < len(gHostCallState.tapeLines)) {

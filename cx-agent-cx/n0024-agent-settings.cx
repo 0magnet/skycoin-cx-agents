@@ -3,19 +3,19 @@ package main
 // AgentSettings is the command line, read once by agentSettingsRead.
 type AgentSettings struct {
 	hostCallMode i32
-	tapePath str
-	inboundPath str
-	clockPath str
+	recordingFilePath str
+	inboundFilePath str
+	clockOverrideFilePath str
 	hostClientCommand str
-	backendUrl str
+	modelBackendUrl str
 	modelUrl str
 	modelName str
-	toolCommand str
-	transcriptPath str
-	metricsPath str
+	codeToolCommand str
+	transcriptFilePath str
+	roundTimingsFilePath str
 	oneShotTask str
 	oneShot bool
-	applyWrites bool
+	replayFileWrites bool
 	codeToolRunCx bool
 	codeToolCheck bool
 	imagePaths str

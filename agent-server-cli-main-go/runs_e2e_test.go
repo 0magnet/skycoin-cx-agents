@@ -65,9 +65,9 @@ func tapeReplay(t *testing.T, cx, agent, tape, message string, codeTools []strin
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(dir, "tape.txt"), content, 0o600)
-	command := exec.Command(cx, "--enable=file,net,osproc", filepath.Join("..", agent+"-cx"), "++mode=replay", "++tape=tape.txt", "++p="+message)
+	command := exec.Command(cx, "--enable=file,net,osproc", filepath.Join("..", agent+"-cx"), "++host-calls=replay", "++recording-file=tape.txt", "++task="+message)
 	if len(codeTools) > 0 {
-		command.Args = append(command.Args, "++code-tools="+strings.Join(codeTools, ","))
+		command.Args = append(command.Args, "++code-tools-enabled="+strings.Join(codeTools, ","))
 	}
 	command.Dir = dir
 	if abs, err := filepath.Abs(filepath.Join("..", agent+"-cx")); err == nil {

@@ -78,15 +78,15 @@ messages point at pull requests there.
 
 cx-agent is a coding agent of our own in CX. It uses the three ports as a
 reference but not as a model for its structure. It takes the arguments of
-femtoclaw (`++p`, `++mode=live|record|replay`, `++tape`, `++backend`,
-`++client`, `++code-tools`, `++tool-command`, `++transcript`, `++metrics`,
-`++apply`) and writes the same tape, so codingbench, the record and replay
+femtoclaw (`++task`, `++host-calls=live|record|replay`, `++recording-file`, `++model-backend-url`,
+`++host-client-command`, `++code-tools-enabled`, `++code-tool-command`, `++transcript-file`, `++round-timings-file`,
+`++replay-file-writes`) and writes the same tape, so codingbench, the record and replay
 scripts and the TUI run it unchanged. Its tools are `get_current_time`,
 `read_file`, `write_file`, `edit_file`, `list_dir`, and `run_cx` and `check`
-with `++code-tools`.
+with `++code-tools-enabled`.
 
 ```
-cx --enable=file,net,osproc cx-agent-cx ++p="Write /spiffs/hello.cx" ++backend=http://127.0.0.1:18080 ++client=build/microagents/backendstore
+cx --enable=file,net,osproc cx-agent-cx ++task="Write /spiffs/hello.cx" ++model-backend-url=http://127.0.0.1:18080 ++host-client-command=build/microagents/backendstore
 codingbench -mode record -scripted -run NAME -agents cx-agent ...
 sh cxtui-cx.tools/run.sh cx-agent
 ```
@@ -100,7 +100,7 @@ outside it. Three parts work on it:
   Record mode appends to it and replay mode answers from it and stops at
   the first difference.
 - The storage, `agentStorageLoad` and `agentStorageSave`, is the only code
-  that loads or saves state: the recording, the inbound file, the `++clock`
+  that loads or saves state: the recording, the inbound file, the `++clock-override-file`
   values, the round timings and the transcript. It saves once, at the end
   of a run.
 
@@ -117,7 +117,7 @@ fixed arrays of plain values, sized once:
 
 | Part | What it holds |
 |---|---|
-| `AgentClock` | the stand-in times of `++clock` |
+| `AgentClock` | the stand-in times of `++clock-override-file` |
 | `AgentWorkspace` | the file host calls of the tools on /spiffs, and `FileAccessEntry`, a log of them |
 | `AgentInboundQueue` | `InboundMessage`, the messages to the agent |
 | `AgentConversation` | `ConversationMessage`, the conversation as typed messages |

@@ -3,14 +3,14 @@ package main
 import "sys/string"
 import "sys/time"
 
-// AgentClock reads the clock, or the stand-in times of ++clock in turn.
+// AgentClock reads the clock, or the stand-in times of ++clock-override-file in turn.
 type AgentClock struct {
 	overrideSeconds [256]i64
 	overrideCount i32
 	overridePosition i32
 }
 
-// OverridesParse keeps the ++clock values of text, one unix time per line,
+// OverridesParse keeps the ++clock-override-file values of text, one unix time per line,
 // which AgentStorage loaded. They stand in for the clock in live and
 // record mode.
 func (clock *AgentClock) OverridesParse(text str) {
@@ -28,7 +28,7 @@ func (clock *AgentClock) OverridesParse(text str) {
 }
 
 // SecondsRead returns the unix time in seconds through the recording. The
-// ++clock values are used in turn and the last one again when they run
+// ++clock-override-file values are used in turn and the last one again when they run
 // out.
 func (clock *AgentClock) SecondsRead(recording *AgentRecording, mode i32) (seconds i64) {
 	if mode == HostCallModeReplay {

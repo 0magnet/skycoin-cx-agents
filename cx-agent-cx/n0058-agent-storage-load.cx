@@ -3,17 +3,17 @@ package main
 import "sys/string"
 
 // agentStorageLoad loads what a run starts from: the recording of a
-// replay, or the ++clock values and the inbound file of live and record
+// replay, or the ++clock-override-file values and the inbound file of live and record
 // mode.
 func agentStorageLoad(state *AgentState) {
 	if state.settings.hostCallMode == HostCallModeReplay {
-		agentStorageRecordingLoad(&state.fileSystem, &state.recording, state.settings.tapePath)
+		agentStorageRecordingLoad(&state.fileSystem, &state.recording, state.settings.recordingFilePath)
 		return
 	}
-	if string.ByteLength(state.settings.clockPath) > 0 {
-		clockText, clockFound := state.fileSystem.TextRead(state.settings.clockPath)
+	if string.ByteLength(state.settings.clockOverrideFilePath) > 0 {
+		clockText, clockFound := state.fileSystem.TextRead(state.settings.clockOverrideFilePath)
 		if !clockFound {
-			agentStopFatal(string.Concatenation("cannot read clock values ", state.settings.clockPath))
+			agentStopFatal(string.Concatenation("cannot read clock values ", state.settings.clockOverrideFilePath))
 		}
 		state.clock.OverridesParse(clockText)
 	}
@@ -21,9 +21,9 @@ func agentStorageLoad(state *AgentState) {
 		state.inbound.MessageAdd("cli", "1", state.settings.oneShotTask)
 		return
 	}
-	inboundText, inboundFound := state.fileSystem.TextRead(state.settings.inboundPath)
+	inboundText, inboundFound := state.fileSystem.TextRead(state.settings.inboundFilePath)
 	if !inboundFound {
-		agentStopFatal(string.Concatenation("cannot read inbound messages ", state.settings.inboundPath))
+		agentStopFatal(string.Concatenation("cannot read inbound messages ", state.settings.inboundFilePath))
 	}
 	state.inbound.LinesParse(inboundText)
 }

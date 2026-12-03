@@ -28,7 +28,7 @@ type turnLive struct {
 	startSnapshot string
 	// clockFile says the turn has a clock values file.
 	clockFile bool
-	// resume runs the turn with ++mode=resume on the tape it left at a
+	// resume runs the turn with ++host-calls=resume on the tape it left at a
 	// checkpoint (T58j), so it needs no cache.
 	resume bool
 }
@@ -159,23 +159,23 @@ func (s *server) turnArguments(info api.Run, n int, clockFile, resume bool) []st
 		"--executor=" + info.Executor,
 		fmt.Sprintf("--trace=%s/turn-%d.cxtrace", liveDir, n),
 		s.agentFolder(info.Agent),
-		"++p=" + info.Turns[n-1].Message,
-		"++mode=" + mode,
-		"++backend=" + api.BackendURLName,
-		"++client=" + client,
+		"++task=" + info.Turns[n-1].Message,
+		"++host-calls=" + mode,
+		"++model-backend-url=" + api.BackendURLName,
+		"++host-client-command=" + client,
 	}
 	args = append(s.cxProfileArguments(info, liveDir, n), args...)
 	if images := info.Turns[n-1].Images; len(images) > 0 {
-		args = append(args, "++image="+strings.Join(images, ","))
+		args = append(args, "++image-paths="+strings.Join(images, ","))
 	}
 	if info.Mode == api.ModeRecord {
-		args = append(args, fmt.Sprintf("++tape=%s/turn-%d.tape", liveDir, n), "++tape-sync=1")
+		args = append(args, fmt.Sprintf("++recording-file=%s/turn-%d.tape", liveDir, n), "++recording-stream=1")
 	}
 	if clockFile {
-		args = append(args, fmt.Sprintf("++clock=%s/turn-%d.clock", liveDir, n))
+		args = append(args, fmt.Sprintf("++clock-override-file=%s/turn-%d.clock", liveDir, n))
 	}
 	if len(info.CodeTools) > 0 {
-		args = append(args, "++code-tools="+strings.Join(info.CodeTools, ","), "++tool-command="+client+" tool")
+		args = append(args, "++code-tools-enabled="+strings.Join(info.CodeTools, ","), "++code-tool-command="+client+" tool")
 	}
 	return args
 }
@@ -355,7 +355,7 @@ func isExitError(err error) bool {
 }
 
 // turnFilesCollect keeps the cx trace of a turn beside the run, and the
-// tape of an interrupted turn, which ++tape-sync wrote up to the point it
+// tape of an interrupted turn, which ++recording-stream wrote up to the point it
 // ended, for a resume.
 func (s *server) turnFilesCollect(info api.Run, n int, liveDir, suffix string) {
 	keep := []string{"cxtrace", "cxrecord"}

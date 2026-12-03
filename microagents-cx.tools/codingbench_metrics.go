@@ -1,7 +1,7 @@
 package main
 
 // The metrics of a coding benchmark run. Each harness writes the times of
-// its model rounds to a file (++metrics=FILE for the CX ports, a fourth
+// its model rounds to a file (++round-timings-file=FILE for the CX ports, a fourth
 // argument for the C references): one line "round N ENCODE NETWORK DECODE
 // BEFORE" per model request, in nanoseconds, and a last line "total TOTAL
 // TAIL". Encode builds the request body, network runs from sending the
@@ -41,7 +41,7 @@ type harnessRound struct {
 // harnessRun is what one harness measured on one agent and task.
 type harnessRun struct {
 	harness, phase, networkSource, solved string
-	// agentWithoutMetrics is set for zclaw, which writes no ++metrics file.
+	// agentWithoutMetrics is set for zclaw, which writes no ++round-timings-file file.
 	agentWithoutMetrics bool
 	rounds              []harnessRound
 	total, tail, wall   time.Duration
@@ -137,7 +137,7 @@ func harnessMetricsRead(path string) ([]harnessRound, time.Duration, time.Durati
 func harnessRunRead(run *harnessRun, path string, tape []byte) error {
 	rounds, total, tail, err := harnessMetricsRead(path)
 	if errors.Is(err, fs.ErrNotExist) && run.agentWithoutMetrics {
-		// zclaw writes no ++metrics, so its rounds have no times.
+		// zclaw writes no ++round-timings-file, so its rounds have no times.
 		rounds, err = make([]harnessRound, len(tapeRounds(tape))), nil
 	}
 	if err != nil {

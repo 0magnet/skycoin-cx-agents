@@ -5,7 +5,7 @@ import "sys/os"
 
 // fileAppend is the file system host call for appending to a file. A replay
 // checks that the port appends what the recording did, and writes only with
-// ++apply=1.
+// ++replay-file-writes=1.
 func fileAppend(path str, content str) (appended bool) { global gHostCallState, HostCallModeReplay, HostCallModeRecord
 	appended = true
 	if gHostCallState.mode == HostCallModeReplay || (gHostCallState.resuming && gHostCallState.tapePosition < len(gHostCallState.tapeLines)) {

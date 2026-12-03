@@ -14,7 +14,7 @@
 // the reason the task is not run.
 //
 // Record runs each agent one-shot on each task, R times (-repeats): the
-// task's spiffs files become /spiffs, the prompt is the one message (++p
+// task's spiffs files become /spiffs, the prompt is the one message (++task
 // for a CX port, pi -p for pi, see codingbench_oneshot.go), and model requests go through backendstore serve -mode
 // record, which forwards to -upstream (a real model of -provider, key in
 // -api-key-env) or, with -scripted, to the stub with the task's solution as
@@ -25,7 +25,7 @@
 // above 1 adds .repeat-K before the part), NAME.run.txt with the settings and
 // NAME.results.md with the tables.
 //
-// Replay needs no model. It replays each tape with ++apply=1, which rebuilds
+// Replay needs no model. It replays each tape with ++replay-file-writes=1, which rebuilds
 // the files the port wrote, and judges them again. It also runs the
 // reference agent on the task against a store filled from the tape, and
 // judges its files too. -status writes one line per agent and task, with
@@ -47,7 +47,7 @@
 // -task-set names another folder of tasks, such as imagebench-cx, whose
 // tasks give the agent images: TASK.meta.txt then has an "images" line, a
 // comma separated list of /spiffs/ paths the one-shot message attaches with
-// ++image. Its tasks have the image categories, and a replay checks each
+// ++image-paths. Its tasks have the image categories, and a replay checks each
 // image of the tape against the task's file before it starts.
 package main
 
@@ -76,7 +76,7 @@ var agents = []string{"femtoclaw", "mimiclaw"}
 // reference to replay beside it.
 const agentCxAgent = "cx-agent"
 
-// agentZclaw has no file tools and writes no ++metrics; it runs the image
+// agentZclaw has no file tools and writes no ++round-timings-file; it runs the image
 // tasks only.
 const agentZclaw = "zclaw"
 
@@ -549,7 +549,7 @@ tasks:
 
 // recordOne runs one agent once on a task, as a user runs it: one-shot,
 // with the task as its only message, until it ends its turn. The port's
-// standard output is its final report, and ++transcript keeps every
+// standard output is its final report, and ++transcript-file keeps every
 // outbound message in the form the replays compare.
 func recordOne(c *config, t task, agent string, repeat int) (result, error) {
 	r := result{task: t, agent: agent, repeat: repeat}
@@ -575,15 +575,15 @@ func recordOne(c *config, t task, agent string, repeat int) (result, error) {
 	if stub != nil {
 		defer stub.stop()
 	}
-	args := []string{cxEnable, c.portFolder(agent), "++mode=record", "++tape=tape.txt", "++p=" + message, "++transcript=output.txt",
-		"++client=" + c.backendstore, "++backend=" + store.url, "++metrics=metrics.txt"}
+	args := []string{cxEnable, c.portFolder(agent), "++host-calls=record", "++recording-file=tape.txt", "++task=" + message, "++transcript-file=output.txt",
+		"++host-client-command=" + c.backendstore, "++model-backend-url=" + store.url, "++round-timings-file=metrics.txt"}
 	args = append(args, imageArguments(t)...)
 	if len(c.codeTools) > 0 {
 		command, err := c.codeToolsCommand(t.name, work, "spiffs", "code-tools")
 		if err != nil {
 			return r, err
 		}
-		args = append(args, "++code-tools="+strings.Join(c.codeTools, ","), "++tool-command="+command)
+		args = append(args, "++code-tools-enabled="+strings.Join(c.codeTools, ","), "++code-tool-command="+command)
 	}
 	start := time.Now()
 	report, stderr, exit, runErr := runOneShot(work, c.cx, args...)
@@ -837,17 +837,17 @@ func replayOne(c *config, t task, agent string, repeat int) (result, error) {
 	if err := modelbackend.ImageTapeCheck(tape, work); err != nil {
 		return r, fmt.Errorf("the images of the task differ from the recording: %w", err)
 	}
-	args := []string{cxEnable, c.portFolder(agent), "++mode=replay", "++tape=tape.txt", "++apply=1", "++metrics=port-metrics.txt"}
+	args := []string{cxEnable, c.portFolder(agent), "++host-calls=replay", "++recording-file=tape.txt", "++replay-file-writes=1", "++round-timings-file=port-metrics.txt"}
 	args = append(args, imageArguments(t)...)
 	if len(c.codeTools) > 0 {
-		args = append(args, "++code-tools="+strings.Join(c.codeTools, ","))
+		args = append(args, "++code-tools-enabled="+strings.Join(c.codeTools, ","))
 	}
 	if reportErr == nil {
 		message, found := tapeInboundMessage(tape)
 		if !found {
 			return r, errors.New("the one-shot tape holds no inbound message")
 		}
-		args = append(args, "++p="+message, "++transcript=transcript.txt")
+		args = append(args, "++task="+message, "++transcript-file=transcript.txt")
 	}
 	start := time.Now()
 	stdout, stderr, exit, err := runOneShot(work, c.cx, args...)
@@ -1501,12 +1501,12 @@ func taskCategoriesOf(taskSet string) []string {
 	return imageTaskCategories
 }
 
-// imageArguments is the ++image argument of a task with images.
+// imageArguments is the ++image-paths argument of a task with images.
 func imageArguments(t task) []string {
 	if t.images == "" {
 		return nil
 	}
-	return []string{"++image=" + t.images}
+	return []string{"++image-paths=" + t.images}
 }
 
 // answerCheck runs an answer-has or answer-equals check on the final reply.

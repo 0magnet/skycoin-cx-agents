@@ -1,7 +1,7 @@
 package main
 
 // HostCallMode chooses how each host call is served, from
-// ++mode=live|record|replay. A host call is any operation on the world
+// ++host-calls=live|record|replay. A host call is any operation on the world
 // outside the agent: the clock, a file, a listing, the next inbound
 // message, a model request or a code tool. Live makes the call, record
 // makes it and appends it to the recording, and replay reads its result

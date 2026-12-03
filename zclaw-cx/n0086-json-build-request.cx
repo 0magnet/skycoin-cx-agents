@@ -6,7 +6,7 @@ import "sys/string"
 // cJSON_PrintUnformatted prints it. The user message is already in the
 // history. The user tools of the host mock follow the built-in tools. A tool_use input that cJSON_Parse
 // rejects, because history_add cut it, is sent as {}.
-// ++image attaches its images, as references, to the last user message
+// ++image-paths attaches its images, as references, to the last user message
 // that is not a tool result: the message of the turn.
 func jsonBuildRequest(systemPrompt str, history []ConversationMessage, tools []ToolDefinition) (request str) { global ZclawModel, ZclawMaxTokens, gAgentState, gHostCallState
 	request = joinStrings([]str{"{\"model\":", jsonEscapeString(ZclawModel), ",\"max_tokens\":", i32.str(ZclawMaxTokens), ",\"system\":", jsonEscapeString(systemPrompt), ",\"messages\":["})

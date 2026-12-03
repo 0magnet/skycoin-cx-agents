@@ -53,15 +53,15 @@ func (files *AgentWorkspace) Read(recording *AgentRecording, fileSystem *AgentFi
 }
 
 // Write replaces the file at path with content. A replay checks the write
-// against the recording and writes the file only with ++apply=1.
-func (files *AgentWorkspace) Write(recording *AgentRecording, fileSystem *AgentFileSystem, mode i32, applyWrites bool, path str, content str) (written bool) {
+// against the recording and writes the file only with ++replay-file-writes=1.
+func (files *AgentWorkspace) Write(recording *AgentRecording, fileSystem *AgentFileSystem, mode i32, replayFileWrites bool, path str, content str) (written bool) {
 	var expected str = ""
 	if mode != HostCallModeLive {
 		expected = textJoin([]str{recording.PrefixFormat(HostCallKindFileWrite), recordingFieldEscape(path), "\t", recordingFieldEscape(content), "\t"})
 	}
 	if mode == HostCallModeReplay {
 		written = string.EqualityByByteValue(recording.Take(HostCallKindFileWrite, expected), "ok")
-		if written && applyWrites {
+		if written && replayFileWrites {
 			written = fileSystem.TextWrite(filePathLocalize(path), content)
 		}
 	} else {

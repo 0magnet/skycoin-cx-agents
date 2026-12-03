@@ -4,7 +4,7 @@ import "sys/string"
 
 // fileWrite is the file system host call for replacing a whole file, the port
 // of fopen with "w" and fwrite. A replay checks the write against the tape
-// and returns the recorded result; with ++apply=1 it also writes the file.
+// and returns the recorded result; with ++replay-file-writes=1 it also writes the file.
 func fileWrite(path str, content str) (written bool) { global gHostCallState, HostCallModeReplay, HostCallModeRecord
 	if gHostCallState.mode == HostCallModeReplay || (gHostCallState.resuming && gHostCallState.tapePosition < len(gHostCallState.tapeLines)) {
 		var fields []str = tapeNext("file-write", 4)

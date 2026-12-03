@@ -2,9 +2,9 @@ package main
 
 import "sys/string"
 
-// AgentOutboundQueue is the queue of replies of the agent. Without ++p
-// each reply is printed as it is rendered, with a header line; with ++p
-// only the last reply is printed at exit and ++transcript keeps all of
+// AgentOutboundQueue is the queue of replies of the agent. Without ++task
+// each reply is printed as it is rendered, with a header line; with ++task
+// only the last reply is printed at exit and ++transcript-file keeps all of
 // them.
 type AgentOutboundQueue struct {
 	messages [64]OutboundMessage
@@ -24,7 +24,7 @@ func (outbound *AgentOutboundQueue) MessagePush(channel str, chatId str, content
 	outbound.messageCount = count + 1
 }
 
-// Render prints the replies not printed yet. With ++p it prints nothing,
+// Render prints the replies not printed yet. With ++task it prints nothing,
 // and the queue is kept for the transcript; otherwise the queue empties.
 func (outbound *AgentOutboundQueue) Render(oneShot bool) {
 	if oneShot {
@@ -38,7 +38,7 @@ func (outbound *AgentOutboundQueue) Render(oneShot bool) {
 	outbound.messageCount = 0
 }
 
-// TranscriptFormat is every reply with its header, as ++transcript keeps
+// TranscriptFormat is every reply with its header, as ++transcript-file keeps
 // them.
 func (outbound *AgentOutboundQueue) TranscriptFormat() (text str) {
 	text = ""

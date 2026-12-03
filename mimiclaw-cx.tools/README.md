@@ -87,7 +87,7 @@ net-head	https://api.telegram.org/	ok	Mon, 23 Nov 2026 10:44:24 GMT
 The fields are the URL, `ok` or `error`, and the Date header. In live and
 record mode the port gets them from `backendstore head`. Model requests keep
 the URL the agent asked for, `https://api.anthropic.com/v1/messages`, on the
-tape; the host call and the harness send them to the `++backend` server with the
+tape; the host call and the harness send them to the `++model-backend-url` server with the
 same path.
 
 ## File mapping
@@ -150,8 +150,8 @@ same path.
 ## Running the port
 
 ```
-cx mimiclaw-cx ++mode=replay ++tape=tape.txt
-cx mimiclaw-cx ++mode=record ++tape=tape.txt ++inbound=inbound.txt ++client=backendstore ++backend=http://127.0.0.1:18080
+cx mimiclaw-cx ++host-calls=replay ++recording-file=tape.txt
+cx mimiclaw-cx ++host-calls=record ++recording-file=tape.txt ++inbound-file=inbound.txt ++host-client-command=backendstore ++model-backend-url=http://127.0.0.1:18080
 ```
 
 Run it in the directory that holds `spiffs/`. `inbound.txt` has the format of

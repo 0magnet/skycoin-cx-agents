@@ -5,8 +5,8 @@ import "sys/os"
 import "sys/time"
 
 // hostCallsFinish writes the recorded tape, or checks that a replay read all of
-// it, and writes the round times when ++metrics names a file. In one-shot
-// mode it writes the outbound messages to ++transcript, prints the final
+// it, and writes the round times when ++round-timings-file names a file. In one-shot
+// mode it writes the outbound messages to ++transcript-file, prints the final
 // reply and exits with 1 when the agent ended its turn with an error.
 func hostCallsFinish() { global gHostCallState, HostCallModeRecord, HostCallModeReplay
 	if gHostCallState.mode == HostCallModeRecord {

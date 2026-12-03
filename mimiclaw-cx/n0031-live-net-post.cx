@@ -5,7 +5,7 @@ import "sys/osproc"
 
 // liveNetPost posts body through the backendstore client, since the CX tcp
 // package has no read or write. It keeps the path of url and sends it to the
-// ++backend server. The client prints the status line and then the body.
+// ++model-backend-url server. The client prints the status line and then the body.
 // A status line with images goes on with a net-image group for each,
 // which a recording keeps before the request.
 func liveNetPost(url str, body str) (status i32, reply str) { global gHostCallState, HostCallModeRecord

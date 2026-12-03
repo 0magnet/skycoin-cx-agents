@@ -5,7 +5,7 @@ package main
 // n0067-agent-main.cx and runs it in a folder that holds only an empty
 // spiffs folder, with
 //
-//	++mode=record ++model=test-model ++code-tools=check ++apply=1
+//	++host-calls=record ++model-name=test-model ++code-tools-enabled=check ++replay-file-writes=1
 //
 // It prints one PASS or FAIL line per part and exits 1 when one fails.
 
@@ -49,9 +49,9 @@ func testSettings() (failed bool) {
 	testExpectNumber(settings.hostCallMode, HostCallModeRecord, "mode")
 	testExpectText(settings.modelName, "test-model", "model")
 	testExpect(settings.codeToolCheck && !settings.codeToolRunCx, "code tools")
-	testExpect(settings.applyWrites, "apply")
+	testExpect(settings.replayFileWrites, "apply")
 	testExpectText(settings.modelUrl, "http://127.0.0.1:18080/v1/messages", "model url")
-	testExpectText(settings.tapePath, "tape.txt", "tape default")
+	testExpectText(settings.recordingFilePath, "tape.txt", "tape default")
 	failed = testReport("settings", "++ arguments read once, defaults and the model URL")
 }
 
@@ -107,7 +107,7 @@ func testClock() (failed bool) {
 	testExpectNumber(recording.lineCount, 3, "clock records")
 	recording.replayPosition = 0
 	testExpect(clock.SecondsRead(&recording, HostCallModeReplay) == 10L, "replay")
-	failed = testReport("clock", "yymmdd hhmmss, ++clock values in turn, record and replay")
+	failed = testReport("clock", "yymmdd hhmmss, ++clock-override-file values in turn, record and replay")
 }
 
 func testWorkspace() (failed bool) {
@@ -230,7 +230,7 @@ func testModelExchange() (failed bool) {
 	testExpectText(model.JsonQuote("a\"b\\c\nd\te\001f"), "\"a\\\"b\\\\c\\nd\\te\\u0001f\"", "quote")
 	model.PrefixBuild(&settings, &tools)
 	testExpect(textStartsWith(model.prefixWire, "{\"model\":\"m\",\"max_tokens\":4096,\"system\":\"You are cx-agent"), "prefix")
-	testExpect(string.ByteIndexOfFirstSubstring(model.prefixWire, "\"run_cx\"") < 0, "no run_cx without ++code-tools")
+	testExpect(string.ByteIndexOfFirstSubstring(model.prefixWire, "\"run_cx\"") < 0, "no run_cx without ++code-tools-enabled")
 	var reply str = "{\"id\":\"msg\",\"content\":[{\"type\":\"text\",\"text\":\"Doing \\\"it\\\" \\u00e9\\ud83d\\ude00\"},{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"write_file\",\"input\":{\"path\":\"/spiffs/a.cx\",\"content\":\"x \\u003c y\\n\",\"extra\":[1,{\"k\":\"v\"}]}},{\"type\":\"tool_use\",\"id\":\"toolu_2\",\"name\":\"list_dir\",\"input\":{}}],\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":12}}"
 	testExpect(model.ReplyParse(reply, &tools), "parse")
 	testExpectNumber(model.replyStopReason, ReplyStopReasonToolUse, "stop reason")

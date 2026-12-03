@@ -5,7 +5,7 @@ import "sys/time"
 
 // json-bench-zclaw.cx measures the JSON layer of zclaw. It is compiled with
 // every file of the agent but NNN-main.cx, see json-bench.sh. It replays one
-// test tape (++tape), rebuilds the history of every model round from the
+// test tape (++recording-file), rebuilds the history of every model round from the
 // recorded request, and runs one part ++bench-iterations times:
 //   build      jsonBuildRequest for every recorded request
 //   parse      jsonParseResponse for every recorded 200 reply

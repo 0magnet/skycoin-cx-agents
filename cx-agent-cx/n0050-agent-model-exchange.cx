@@ -390,7 +390,7 @@ func (model *AgentModelExchange) UserTextEncode(text str) (wire str) {
 	wire = textJoin([]str{"{\"role\":\"user\",\"content\":", model.JsonQuote(text), "}"})
 }
 
-// UserMessageEncode is a user message of text with the images of ++image
+// UserMessageEncode is a user message of text with the images of ++image-paths
 // before it, as references: the client that posts the request reads each
 // file and puts its bytes in. With no images it is UserTextEncode.
 func (model *AgentModelExchange) UserMessageEncode(text str, images str) (wire str) {
@@ -540,9 +540,9 @@ func (model *AgentModelExchange) TimingAdd(encodeStart i64, networkStart i64, de
 	model.lastRoundEndNano = decodeEnd
 }
 
-// MetricsFormat formats the round times for ++metrics at exit, in the form
+// RoundTimingsFormat formats the round times for ++round-timings-file at exit, in the form
 // codingbench reads: one round line each and a total line.
-func (model *AgentModelExchange) MetricsFormat() (text str) {
+func (model *AgentModelExchange) RoundTimingsFormat() (text str) {
 	var now i64 = time.UnixNano()
 	text = ""
 	var count i32 = model.timingCount

@@ -4,7 +4,7 @@ import "sys/string"
 import "sys/os"
 
 // hostCallsFinish writes the recorded tape, or checks that a replay read all of
-// it. In one-shot mode it writes the responses to ++transcript, prints the
+// it. In one-shot mode it writes the responses to ++transcript-file, prints the
 // final reply and exits with 1 when the agent ended its turn with an error.
 func hostCallsFinish() { global gHostCallState, HostCallModeRecord, HostCallModeReplay
 	if gHostCallState.mode == HostCallModeRecord {

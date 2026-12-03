@@ -17,7 +17,7 @@ import (
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 )
 
-// clientMain is the run client: the ++client and ++tool-command of a run.
+// clientMain is the run client: the ++host-client-command and ++code-tool-command of a run.
 // It holds no key and runs no tool. It sends the request to the server
 // with the run token and prints the answer, as backendstore does.
 //

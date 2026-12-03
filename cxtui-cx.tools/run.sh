@@ -4,7 +4,7 @@
 # the TUI files and the TUI overrides of cxtui-cx.AGENT in one folder under
 # build/cxtui and runs cx there. Live by default, the model requests go
 # through backendstore post to BACKEND (http://127.0.0.1:18080). Later
-# arguments override the default ones, e.g. ++mode=replay ++tape=FILE.
+# arguments override the default ones, e.g. ++host-calls=replay ++recording-file=FILE.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 agent=${1:?usage: run.sh femtoclaw|mimiclaw|zclaw|cx-agent [++arguments]}
@@ -18,4 +18,4 @@ cx=${CX:-$build/cx}
 [ -x "$cx" ] || (cd "$root" && go build -o "$build/cx" github.com/skycoin/skycoin-cx)
 sh "$root/cxtui-cx.tools/compose.sh" "$agent" "$dir"
 cd "$dir"
-exec "$cx" --enable=file,net,osproc,compiler,cxir . ++mode=live ++inbound=tui-inbound-none.txt "++client=$build/backendstore" "++backend=${BACKEND:-http://127.0.0.1:18080}" "$@"
+exec "$cx" --enable=file,net,osproc,compiler,cxir . ++host-calls=live ++inbound-file=tui-inbound-none.txt "++host-client-command=$build/backendstore" "++model-backend-url=${BACKEND:-http://127.0.0.1:18080}" "$@"

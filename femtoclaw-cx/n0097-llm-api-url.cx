@@ -3,7 +3,7 @@ package main
 import "sys/string"
 
 // Port of llm_api_url of llm/llm_proxy.c for the anthropic provider with a
-// custom base URL, which here is the ++backend URL.
+// custom base URL, which here is the ++model-backend-url URL.
 func llmApiUrl() (url str) { global gHostCallState, FemtoApiPath
 	var base str = gHostCallState.backendUrl
 	var length i32 = string.ByteLength(base)
