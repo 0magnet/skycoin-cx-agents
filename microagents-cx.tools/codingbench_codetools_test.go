@@ -199,7 +199,7 @@ func TestCodeToolsRan(t *testing.T) {
 func TestCodeToolNamesMatchedWhole(t *testing.T) {
 	c := realCX(t)
 	helpers := map[string][2]string{
-		"cx-agent":  {"cx-agent-cx/n0009-text-comma-list-contains.cx", "textCommaListContains"},
+		"cx-agent":  {"cx-agent-cx/n0039-text-comma-list-contains.cx", "textCommaListContains"},
 		"femtoclaw": {"femtoclaw-cx/n0022-code-tool-enabled.cx", "codeToolEnabled"},
 		"mimiclaw":  {"mimiclaw-cx/n0022-code-tool-enabled.cx", "codeToolEnabled"},
 	}

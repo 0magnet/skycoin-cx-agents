@@ -29,10 +29,10 @@ func tuiRoundShow(model *AgentModelExchange, tools *AgentTools) { global gTuiSta
 	var count i32 = tools.replyCallCount
 	for callOffset := 0; callOffset < count; callOffset++ {
 		var index i32 = tools.replyCallStart + callOffset
-		var input str = tools.calls[index].inputJson
+		var input str = tools.calls[index].inputJson.AgentBuiltinToolCallInputJsonTextStr
 		if string.ByteLength(input) > 120 {
 			input = joinStrings([]str{string.SubstringByByteRange(input, 0, 117), "..."})
 		}
-		tuiPrint(TuiCodeCyan, joinStrings([]str{"    tool ", tools.calls[index].name, " ", input}))
+		tuiPrint(TuiCodeCyan, joinStrings([]str{"    tool ", tools.calls[index].name.AgentBuiltinToolIdentifierNameStr, " ", input}))
 	}
 }

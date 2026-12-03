@@ -1,0 +1,11 @@
+package main
+
+// AgentModelConversationEntry is one message of the conversation, typed. The
+// calls of a tool calls or tool results message are the AgentTools calls
+// from callStart, callCount of them.
+type AgentModelConversationEntry struct {
+	role i32
+	kind i32
+	callStart i32
+	callCount i32
+}

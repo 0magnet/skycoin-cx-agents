@@ -121,16 +121,19 @@ fixed arrays of plain values, sized once:
 |---|---|
 | `AgentClock` | the stand-in times of `++clock-override-file` |
 | `AgentWorkspace` | the file host calls of the tools on /spiffs, and `FileAccessEntry`, a log of them |
-| `AgentInboundQueue` | `InboundMessage`, the messages to the agent |
-| `AgentConversation` | `ConversationMessage`, the conversation as typed messages |
+| `AgentChatUserRequestQueue` | `AgentChatUserRequest`, the requests people sent to the agent |
+| `AgentConversation` | `AgentModelConversationEntry`, the conversation as typed messages |
 | `AgentTools` | `ToolDefinition` and `ToolCall`, arguments decoded once |
 | `AgentModelExchange` | the request prefix and every message, encoded once, the reply parse state and `ModelRoundTiming` |
-| `AgentOutboundQueue` | `OutboundMessage`, the replies |
+| `AgentChatReplyQueue` | `AgentChatReply`, the replies |
 
 Every file of `cx-agent-cx` holds one function, one type with its methods, or
-one constant group, and is named `n0001-name.cx` in import order.
+one constant group, and is named `n0001-name.cx` in import order. A str that
+carries meaning is held in a one-field struct named for what it holds, such as
+`AgentChatUserRequestText` or `AgentFileSystemPathSandboxText`, as CX takes no
+`type X str`. Only the text helpers work on plain str.
 
-`main` in `n0068-agent-main.cx` runs one loop like a game loop: poll input,
+`main` in `n0100-agent-main.cx` runs one loop like a game loop: poll input,
 send a model request, run the tools, queue the reply, render, in that order on
 every pass until the messages run out. Each step acts only in its own phase.
 There is no recursion, no callback and no interface; tools are dispatched on

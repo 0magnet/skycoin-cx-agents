@@ -47,15 +47,15 @@ func testSettings() (failed bool) {
 	var settings AgentSettings
 	agentSettingsRead(&settings)
 	testExpectNumber(settings.hostCallMode, HostCallModeRecord, "mode")
-	testExpectText(settings.modelName, "test-model", "model")
+	testExpectText(settings.modelName.AgentModelIdentifierNameStr, "test-model", "model")
 	testExpect(settings.codeToolCheck && !settings.codeToolRunCx, "code tools")
 	testExpect(!textCommaListContains("precheck", "check"), "precheck is not check")
 	testExpect(!textCommaListContains("run_cx_extra", "run_cx"), "run_cx_extra is not run_cx")
 	testExpect(!textCommaListContains("", "check"), "an empty list holds nothing")
 	testExpect(textCommaListContains("run_cx,check", "run_cx") && textCommaListContains("run_cx,check", "check"), "run_cx,check holds both")
 	testExpect(settings.replayFileWrites, "apply")
-	testExpectText(settings.modelUrl, "http://127.0.0.1:18080/v1/messages", "model url")
-	testExpectText(settings.recordingFilePath, "tape.txt", "tape default")
+	testExpectText(settings.modelUrl.AgentModelEndpointUrlStr, "http://127.0.0.1:18080/v1/messages", "model url")
+	testExpectText(settings.recordingFilePath.AgentFileSystemPathHostTextStr, "tape.txt", "tape default")
 	failed = testReport("settings", "++ arguments read once, defaults, code tool names matched whole and the model URL")
 }
 
@@ -75,29 +75,29 @@ func testText() (failed bool) {
 func testRecording() (failed bool) {
 	var recording AgentRecording
 	recording.KindNamesSet()
-	testExpectNumber(recording.KindResolve("net-reply"), HostCallKindNetReply, "kind of name")
-	testExpectNumber(recording.KindResolve("nothing"), HostCallKindUnknown, "unknown kind")
-	recording.Append(HostCallKindClock, recording.PrefixFormat(HostCallKindClock), "1796227200")
-	recording.Append(HostCallKindFileRead, "file-read\t/spiffs/a\t", "found\tline\\none")
-	recording.Append(HostCallKindInboundEnd, "inbound-end", "")
+	testExpectNumber(recording.KindResolve(AgentHostCallKindName{AgentHostCallKindNameStr: "net-reply"}), HostCallKindNetReply, "kind of name")
+	testExpectNumber(recording.KindResolve(AgentHostCallKindName{AgentHostCallKindNameStr: "nothing"}), HostCallKindUnknown, "unknown kind")
+	recording.Append(HostCallKindClock, recording.PrefixFormat(HostCallKindClock), AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "1796227200"})
+	recording.Append(HostCallKindFileRead, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "file-read\t/spiffs/a\t"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "found\tline\\none"})
+	recording.Append(HostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""})
 	var fileSystem AgentFileSystem
-	testExpect(agentStorageRecordingSave(&fileSystem, &recording, "test-tape.txt"), "storage save")
+	testExpect(agentStorageRecordingSave(&fileSystem, &recording, AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "test-tape.txt"}), "storage save")
 	var loaded AgentRecording
 	loaded.KindNamesSet()
-	agentStorageRecordingLoad(&fileSystem, &loaded, "test-tape.txt")
+	agentStorageRecordingLoad(&fileSystem, &loaded, AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "test-tape.txt"})
 	testExpectNumber(loaded.lineCount, 3, "loaded records")
 	testExpectNumber(loaded.KindPeek(), HostCallKindClock, "peek")
-	testExpectText(loaded.Take(HostCallKindClock, "clock\t"), "1796227200", "take clock")
-	testExpectText(loaded.Take(HostCallKindFileRead, "file-read\t/spiffs/a\t"), "found\tline\\none", "take file read")
-	testExpectText(loaded.Take(HostCallKindInboundEnd, "inbound-end"), "", "take end")
+	testExpectText(loaded.Take(HostCallKindClock, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "clock\t"}).AgentHostCallRecordingEscapedTextStr, "1796227200", "take clock")
+	testExpectText(loaded.Take(HostCallKindFileRead, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "file-read\t/spiffs/a\t"}).AgentHostCallRecordingEscapedTextStr, "found\tline\\none", "take file read")
+	testExpectText(loaded.Take(HostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"}).AgentHostCallRecordingEscapedTextStr, "", "take end")
 	loaded.FinishCheck()
 	testExpectNumber(loaded.KindPeek(), HostCallKindUnknown, "peek at end")
 	failed = testReport("recording", "append, storage save and load with kinds parsed once, take in order")
 }
 
 func testClock() (failed bool) {
-	testExpectText(clockTimestampFormat(1796227200L), "261202 160000", "format")
-	testExpectText(clockTimestampFormat(0L), "700101 000000", "epoch")
+	testExpectText(clockTimestampFormat(1796227200L).AgentClockTimestampTextStr, "261202 160000", "format")
+	testExpectText(clockTimestampFormat(0L).AgentClockTimestampTextStr, "700101 000000", "epoch")
 	var clock AgentClock
 	var recording AgentRecording
 	recording.KindNamesSet()
@@ -119,39 +119,44 @@ func testWorkspace() (failed bool) {
 	var fileSystem AgentFileSystem
 	var recording AgentRecording
 	recording.KindNamesSet()
-	testExpect(files.Write(&recording, &fileSystem, HostCallModeRecord, false, "/spiffs/f.txt", "a\tb\n"), "write")
-	content, found := files.Read(&recording, &fileSystem, HostCallModeRecord, "/spiffs/f.txt")
+	var path AgentFileSystemPathSandboxText = AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/f.txt"}
+	var written AgentFileSystemFileContentText = AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: "a\tb\n"}
+	testExpect(files.Write(&recording, &fileSystem, HostCallModeRecord, false, path, written), "write")
+	content, found := files.Read(&recording, &fileSystem, HostCallModeRecord, path)
 	testExpect(found, "found")
-	testExpectText(content, "a\tb\n", "content")
-	missing, missingFound := files.Read(&recording, &fileSystem, HostCallModeRecord, "/spiffs/none.txt")
-	testExpect(!missingFound && string.ByteLength(missing) == 0, "missing")
+	testExpectText(content.AgentFileSystemFileContentTextStr, "a\tb\n", "content")
+	missing, missingFound := files.Read(&recording, &fileSystem, HostCallModeRecord, AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/none.txt"})
+	testExpect(!missingFound && string.ByteLength(missing.AgentFileSystemFileContentTextStr) == 0, "missing")
 	testExpectNumber(files.accessLogCount, 3, "operations")
 	testExpect(files.accessLog[2].kind == FileAccessKindRead && !files.accessLog[2].succeeded, "operation log")
+	testExpectText(recording.lines[0].line.AgentHostCallRecordingEscapedTextStr, "file-write\t/spiffs/f.txt\ta\\tb\\n\tok", "write record")
+	testExpectText(recording.lines[1].line.AgentHostCallRecordingEscapedTextStr, "file-read\t/spiffs/f.txt\tfound\ta\\tb\\n", "found record")
+	testExpectText(recording.lines[2].line.AgentHostCallRecordingEscapedTextStr, "file-read\t/spiffs/none.txt\tmissing\t", "missing record")
 	recording.replayPosition = 0
-	testExpect(files.Write(&recording, &fileSystem, HostCallModeReplay, false, "/spiffs/f.txt", "a\tb\n"), "replay write")
-	replayed, replayFound := files.Read(&recording, &fileSystem, HostCallModeReplay, "/spiffs/f.txt")
+	testExpect(files.Write(&recording, &fileSystem, HostCallModeReplay, false, path, written), "replay write")
+	replayed, replayFound := files.Read(&recording, &fileSystem, HostCallModeReplay, path)
 	testExpect(replayFound, "replay found")
-	testExpectText(replayed, "a\tb\n", "replay content")
-	testExpectText(filePathLocalize("/spiffs/x/y.cx"), "spiffs/x/y.cx", "local path")
+	testExpectText(replayed.AgentFileSystemFileContentTextStr, "a\tb\n", "replay content")
+	testExpectText(filePathLocalize(AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/x/y.cx"}).AgentFileSystemPathHostTextStr, "spiffs/x/y.cx", "local path")
 	failed = testReport("workspace", "write and read live, the access log, replay from the recording")
 }
 
 func testInboundQueue() (failed bool) {
-	var inbound AgentInboundQueue
+	var inbound AgentChatUserRequestQueue
 	var recording AgentRecording
 	var settings AgentSettings
 	recording.KindNamesSet()
 	settings.hostCallMode = HostCallModeRecord
-	inbound.MessageAdd("cli", "7", "first\tline")
+	inbound.UserRequestAdd(AgentChatChannelName{AgentChatChannelNameStr: "cli"}, AgentChatConversationIdentifier{AgentChatConversationIdentifierStr: "7"}, AgentChatUserRequestText{AgentChatUserRequestTextStr: "first\tline"})
 	testExpect(inbound.MessageTake(&recording, &settings), "next")
-	testExpectText(inbound.currentMessage.content, "first\tline", "content")
+	testExpectText(inbound.currentMessage.content.AgentChatUserRequestTextStr, "first\tline", "content")
 	testExpect(!inbound.MessageTake(&recording, &settings), "end")
 	testExpectNumber(recording.lineCount, 2, "records")
 	settings.hostCallMode = HostCallModeReplay
 	recording.replayPosition = 0
 	testExpect(inbound.MessageTake(&recording, &settings), "replay next")
-	testExpectText(inbound.currentMessage.chatId, "7", "replay chat id")
-	testExpectText(inbound.currentMessage.content, "first\tline", "replay content")
+	testExpectText(inbound.currentMessage.chatId.AgentChatConversationIdentifierStr, "7", "replay chat id")
+	testExpectText(inbound.currentMessage.content.AgentChatUserRequestTextStr, "first\tline", "replay content")
 	testExpect(!inbound.MessageTake(&recording, &settings), "replay end")
 	failed = testReport("inbound-queue", "queue, record and replay of inbound and inbound-end")
 }
@@ -159,8 +164,8 @@ func testInboundQueue() (failed bool) {
 func testConversation() (failed bool) {
 	var conversation AgentConversation
 	testExpect(!conversation.TurnBegin(AgentExecutionTurnRoundLimit), "room at start")
-	testExpectNumber(conversation.MessageAppend(MessageRoleUser, MessageKindText, "hi", 0, 0), 0, "first index")
-	testExpectNumber(conversation.MessageAppend(MessageRoleAssistant, MessageKindToolCalls, "", 3, 2), 1, "second index")
+	testExpectNumber(conversation.MessageAppend(MessageRoleUser, MessageKindText, 0, 0), 0, "first index")
+	testExpectNumber(conversation.MessageAppend(MessageRoleAssistant, MessageKindToolCalls, 3, 2), 1, "second index")
 	testExpectNumber(conversation.messages[1].callCount, 2, "call count")
 	conversation.TurnRollback()
 	testExpectNumber(conversation.messageCount, 0, "rollback")
@@ -180,46 +185,46 @@ func testTools() (failed bool) {
 	recording.KindNamesSet()
 	settings.hostCallMode = HostCallModeLive
 	tools.DefinitionsSet(false, true)
-	testExpectNumber(tools.KindResolve("edit_file"), ToolKindEditFile, "kind of edit_file")
-	testExpectNumber(tools.KindResolve("run_cx"), ToolKindUnknown, "disabled run_cx")
-	testExpectNumber(tools.KindResolve("check"), ToolKindTaskCheck, "enabled check")
+	testExpectNumber(tools.KindResolve(AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "edit_file"}), ToolKindEditFile, "kind of edit_file")
+	testExpectNumber(tools.KindResolve(AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "run_cx"}), ToolKindUnknown, "disabled run_cx")
+	testExpectNumber(tools.KindResolve(AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: "check"}), ToolKindTaskCheck, "enabled check")
 	var write i32 = tools.CallReserve()
 	tools.calls[write].kind = ToolKindWriteFile
-	tools.calls[write].path = "/spiffs/t.txt"
+	tools.calls[write].path.AgentFileSystemPathSandboxTextStr = "/spiffs/t.txt"
 	tools.calls[write].pathPresent = true
-	tools.calls[write].fileContent = "old text"
+	tools.calls[write].fileContent.AgentFileSystemFileContentTextStr = "old text"
 	tools.calls[write].fileContentPresent = true
 	tools.CallRun(write, &files, &fileSystem, &recording, &clock, &settings)
-	testExpectText(tools.calls[write].result, "OK: wrote 8 bytes to /spiffs/t.txt", "write")
+	testExpectText(tools.calls[write].result.AgentBuiltinToolCallOutputTextStr, "OK: wrote 8 bytes to /spiffs/t.txt", "write")
 	var edit i32 = tools.CallReserve()
 	tools.calls[edit].kind = ToolKindEditFile
-	tools.calls[edit].path = "/spiffs/t.txt"
+	tools.calls[edit].path.AgentFileSystemPathSandboxTextStr = "/spiffs/t.txt"
 	tools.calls[edit].pathPresent = true
-	tools.calls[edit].oldText = "old"
+	tools.calls[edit].oldText.AgentFileSystemEditSearchTextStr = "old"
 	tools.calls[edit].oldTextPresent = true
-	tools.calls[edit].newText = "new"
+	tools.calls[edit].newText.AgentFileSystemEditReplacementTextStr = "new"
 	tools.calls[edit].newTextPresent = true
 	tools.CallRun(edit, &files, &fileSystem, &recording, &clock, &settings)
-	testExpectText(tools.calls[edit].result, "OK: edited /spiffs/t.txt (replaced 3 bytes with 3 bytes)", "edit")
+	testExpectText(tools.calls[edit].result.AgentBuiltinToolCallOutputTextStr, "OK: edited /spiffs/t.txt (replaced 3 bytes with 3 bytes)", "edit")
 	var read i32 = tools.CallReserve()
 	tools.calls[read].kind = ToolKindReadFile
-	tools.calls[read].path = "/spiffs/t.txt"
+	tools.calls[read].path.AgentFileSystemPathSandboxTextStr = "/spiffs/t.txt"
 	tools.calls[read].pathPresent = true
 	tools.CallRun(read, &files, &fileSystem, &recording, &clock, &settings)
-	testExpectText(tools.calls[read].result, "new text", "read")
+	testExpectText(tools.calls[read].result.AgentBuiltinToolCallOutputTextStr, "new text", "read")
 	var outside i32 = tools.CallReserve()
 	tools.calls[outside].kind = ToolKindReadFile
-	tools.calls[outside].path = "/spiffs/../x"
+	tools.calls[outside].path.AgentFileSystemPathSandboxTextStr = "/spiffs/../x"
 	tools.calls[outside].pathPresent = true
 	tools.CallRun(outside, &files, &fileSystem, &recording, &clock, &settings)
-	testExpectText(tools.calls[outside].result, "Error: path must start with /spiffs/ and must not contain '..'", "path check")
+	testExpectText(tools.calls[outside].result.AgentBuiltinToolCallOutputTextStr, "Error: path must start with /spiffs/ and must not contain '..'", "path check")
 	var unknown i32 = tools.CallReserve()
-	tools.calls[unknown].name = "fly"
+	tools.calls[unknown].name.AgentBuiltinToolIdentifierNameStr = "fly"
 	tools.CallRun(unknown, &files, &fileSystem, &recording, &clock, &settings)
-	testExpectText(tools.calls[unknown].result, "Error: unknown tool 'fly'", "unknown")
+	testExpectText(tools.calls[unknown].result.AgentBuiltinToolCallOutputTextStr, "Error: unknown tool 'fly'", "unknown")
 	testExpectNumber(tools.callCount, 5, "calls")
 	var cleared i32 = tools.CallReserve()
-	testExpectText(tools.calls[cleared].inputJson, "{}", "reserved call is cleared")
+	testExpectText(tools.calls[cleared].inputJson.AgentBuiltinToolCallInputJsonTextStr, "{}", "reserved call is cleared")
 	failed = testReport("tools", "table once, kind by name, dispatch by kind, file tools and errors")
 }
 
@@ -229,43 +234,49 @@ func testModelExchange() (failed bool) {
 	var settings AgentSettings
 	model.TablesBuild()
 	tools.DefinitionsSet(false, false)
-	settings.modelName = "m"
-	settings.modelUrl = "http://h/v1/messages"
+	settings.modelName.AgentModelIdentifierNameStr = "m"
+	settings.modelUrl.AgentModelEndpointUrlStr = "http://h/v1/messages"
 	testExpectText(model.JsonQuote("a\"b\\c\nd\te\001f"), "\"a\\\"b\\\\c\\nd\\te\\u0001f\"", "quote")
 	model.PrefixBuild(&settings, &tools)
-	testExpect(textStartsWith(model.prefixWire, "{\"model\":\"m\",\"max_tokens\":4096,\"system\":\"You are cx-agent"), "prefix")
-	testExpect(string.ByteIndexOfFirstSubstring(model.prefixWire, "\"run_cx\"") < 0, "no run_cx without ++code-tools-enabled")
-	var reply str = "{\"id\":\"msg\",\"content\":[{\"type\":\"text\",\"text\":\"Doing \\\"it\\\" \\u00e9\\ud83d\\ude00\"},{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"write_file\",\"input\":{\"path\":\"/spiffs/a.cx\",\"content\":\"x \\u003c y\\n\",\"extra\":[1,{\"k\":\"v\"}]}},{\"type\":\"tool_use\",\"id\":\"toolu_2\",\"name\":\"list_dir\",\"input\":{}}],\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":12}}"
-	testExpect(model.ReplyParse(reply, &tools), "parse")
+	testExpect(textStartsWith(model.prefixWire.AgentModelRequestJsonTextStr, "{\"model\":\"m\",\"max_tokens\":4096,\"system\":\"You are cx-agent"), "prefix")
+	testExpect(string.ByteIndexOfFirstSubstring(model.prefixWire.AgentModelRequestJsonTextStr, "\"run_cx\"") < 0, "no run_cx without ++code-tools-enabled")
+	var reply AgentModelResponseJsonText = AgentModelResponseJsonText{AgentModelResponseJsonTextStr: "{\"id\":\"msg\",\"content\":[{\"type\":\"text\",\"text\":\"Doing \\\"it\\\" \\u00e9\\ud83d\\ude00\"},{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"write_file\",\"input\":{\"path\":\"/spiffs/a.cx\",\"content\":\"x \\u003c y\\n\",\"extra\":[1,{\"k\":\"v\"}]}},{\"type\":\"tool_use\",\"id\":\"toolu_2\",\"name\":\"list_dir\",\"input\":{}}],\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":12}}"}
+	testExpect(model.ReplyParse(&reply, &tools), "parse")
 	testExpectNumber(model.replyStopReason, ReplyStopReasonToolUse, "stop reason")
-	testExpectText(model.replyText, "Doing \"it\" \303\251\360\237\230\200", "text with escapes")
+	testExpectText(model.replyText.AgentModelOutputTextStr, "Doing \"it\" \303\251\360\237\230\200", "text with escapes")
 	testExpectNumber(tools.replyCallCount, 2, "calls")
 	var first i32 = tools.replyCallStart
 	testExpectNumber(tools.calls[first].kind, ToolKindWriteFile, "first kind")
-	testExpectText(tools.calls[first].id, "toolu_1", "first id")
-	testExpectText(tools.calls[first].path, "/spiffs/a.cx", "path")
-	testExpectText(tools.calls[first].fileContent, "x < y\n", "content")
+	testExpectText(tools.calls[first].path.AgentFileSystemPathSandboxTextStr, "/spiffs/a.cx", "path")
+	testExpectText(tools.calls[first].fileContent.AgentFileSystemFileContentTextStr, "x < y\n", "content")
 	testExpect(!tools.calls[first].listPrefixPresent, "no prefix")
-	testExpectText(tools.calls[first].inputJson, "{\"path\":\"/spiffs/a.cx\",\"content\":\"x \\u003c y\\n\",\"extra\":[1,{\"k\":\"v\"}]}", "raw input")
-	testExpectText(model.callIdsWire[first], "\"toolu_1\"", "quoted id")
+	testExpectText(tools.calls[first].inputJson.AgentBuiltinToolCallInputJsonTextStr, "{\"path\":\"/spiffs/a.cx\",\"content\":\"x \\u003c y\\n\",\"extra\":[1,{\"k\":\"v\"}]}", "raw input")
+	testExpectText(model.callIdsWire[first].AgentBuiltinToolCallIdentifierStr, "\"toolu_1\"", "quoted id")
 	testExpectNumber(tools.calls[first + 1].kind, ToolKindListDir, "second kind")
-	testExpect(textStartsWith(model.AssistantBlocksEncode(), "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\""), "assistant blocks as sent")
-	testExpect(!model.ReplyParse("{\"content\":[{\"type\":\"text\",\"text\":\"cut", &tools), "unterminated string")
-	testExpect(!model.ReplyParse("{\"content\":[}", &tools), "mismatched bracket")
-	testExpect(model.ReplyParse("{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}", &tools), "final reply")
+	testExpect(textStartsWith(model.AssistantBlocksEncode().AgentModelRequestJsonTextStr, "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\""), "assistant blocks as sent")
+	var unterminated AgentModelResponseJsonText = AgentModelResponseJsonText{AgentModelResponseJsonTextStr: "{\"content\":[{\"type\":\"text\",\"text\":\"cut"}
+	testExpect(!model.ReplyParse(&unterminated, &tools), "unterminated string")
+	var mismatched AgentModelResponseJsonText = AgentModelResponseJsonText{AgentModelResponseJsonTextStr: "{\"content\":[}"}
+	testExpect(!model.ReplyParse(&mismatched, &tools), "mismatched bracket")
+	var finalReply AgentModelResponseJsonText = AgentModelResponseJsonText{AgentModelResponseJsonTextStr: "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}"}
+	testExpect(model.ReplyParse(&finalReply, &tools), "final reply")
 	testExpectNumber(model.replyStopReason, ReplyStopReasonEndTurn, "end turn")
-	testExpectText(model.replyText, "done", "final text")
-	model.MessageEncodedSet(0, model.UserTextEncode("hi"), HostCallModeRecord)
-	testExpectText(model.BodyBuild(1, true), string.Concatenation(model.prefixWire, "{\"role\":\"user\",\"content\":\"hi\"}]}"), "body")
-	testExpectText(model.BodyBuild(1, false), recordingFieldEscape(model.BodyBuild(1, true)), "recording body")
+	testExpectText(model.replyText.AgentModelOutputTextStr, "done", "final text")
+	model.MessageEncodedSet(0, model.UserTextEncode(AgentChatUserRequestText{AgentChatUserRequestTextStr: "hi"}), HostCallModeRecord)
+	testExpectText(model.BodyWireBuild(1).AgentModelRequestJsonTextStr, string.Concatenation(model.prefixWire.AgentModelRequestJsonTextStr, "{\"role\":\"user\",\"content\":\"hi\"}]}"), "body")
+	testExpectText(model.BodyRecordingBuild(1).AgentHostCallRecordingEscapedTextStr, recordingFieldEscape(model.BodyWireBuild(1).AgentModelRequestJsonTextStr), "recording body")
+	var images []AgentFileSystemPathSandboxText
+	images = append(images, AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/a.png"})
+	images = append(images, AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/b.png"})
+	testExpectText(model.UserRequestEncode(AgentChatUserRequestText{AgentChatUserRequestTextStr: "look"}, images).AgentModelRequestJsonTextStr, "{\"role\":\"user\",\"content\":[{\"type\":\"image\",\"source\":{\"type\":\"spiffs\",\"path\":\"/spiffs/a.png\"}},{\"type\":\"image\",\"source\":{\"type\":\"spiffs\",\"path\":\"/spiffs/b.png\"}},{\"type\":\"text\",\"text\":\"look\"}]}", "user request with images")
 	failed = testReport("model-exchange", "prefix once, JSON quote, one pass reply parse, body from encoded messages")
 }
 
 func testOutboundQueue() (failed bool) {
-	var outbound AgentOutboundQueue
-	outbound.MessagePush("cli", "1", "one", false)
-	outbound.MessagePush("cli", "1", "two", true)
-	testExpectText(outbound.TranscriptFormat(), "--- outbound channel=cli chat_id=1 bytes=3\none\n--- outbound channel=cli chat_id=1 bytes=3\ntwo\n", "transcript")
+	var outbound AgentChatReplyQueue
+	outbound.ReplyPush(AgentChatChannelName{AgentChatChannelNameStr: "cli"}, AgentChatConversationIdentifier{AgentChatConversationIdentifierStr: "1"}, AgentChatReplyText{AgentChatReplyTextStr: "one"}, false)
+	outbound.ReplyPush(AgentChatChannelName{AgentChatChannelNameStr: "cli"}, AgentChatConversationIdentifier{AgentChatConversationIdentifierStr: "1"}, AgentChatReplyText{AgentChatReplyTextStr: "two"}, true)
+	testExpectText(outbound.TranscriptFormat().AgentFileSystemFileContentTextStr, "--- outbound channel=cli chat_id=1 bytes=3\none\n--- outbound channel=cli chat_id=1 bytes=3\ntwo\n", "transcript")
 	testExpect(outbound.messages[1].failed, "failed flag")
 	outbound.Render(true)
 	testExpectNumber(outbound.messageCount, 2, "one-shot keeps the queue")

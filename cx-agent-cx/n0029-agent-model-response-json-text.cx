@@ -1,0 +1,6 @@
+package main
+
+// AgentModelResponseJsonText is JSON text of a model reply: the whole body or some of its content blocks.
+type AgentModelResponseJsonText struct {
+	AgentModelResponseJsonTextStr str
+}

@@ -1,4 +1,0 @@
-package main
-
-// agentExecutionErrorReply is the reply of a turn that failed, as femtoclaw sends.
-const agentExecutionErrorReply = "Sorry, I encountered an error."

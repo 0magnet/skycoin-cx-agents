@@ -1,0 +1,9 @@
+package main
+
+// AgentChatUserRequest is one request a person sent to the agent: a
+// channel, a chat id and the text.
+type AgentChatUserRequest struct {
+	channel AgentChatChannelName
+	chatId AgentChatConversationIdentifier
+	content AgentChatUserRequestText
+}

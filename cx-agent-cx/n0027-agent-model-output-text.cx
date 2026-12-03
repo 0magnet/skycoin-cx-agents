@@ -1,0 +1,6 @@
+package main
+
+// AgentModelOutputText is the text of the text blocks of a model reply.
+type AgentModelOutputText struct {
+	AgentModelOutputTextStr str
+}

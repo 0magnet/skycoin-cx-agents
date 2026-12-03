@@ -1,0 +1,10 @@
+package main
+
+// AgentHostCallRecordingOutcomeCode is the outcome of a file host call. A
+// recording line holds it as the word agentHostCallRecordingOutcomeWordFormat gives.
+const (
+	AgentHostCallRecordingOutcomeFound = iota
+	AgentHostCallRecordingOutcomeMissing
+	AgentHostCallRecordingOutcomeOk
+	AgentHostCallRecordingOutcomeFailed
+)
