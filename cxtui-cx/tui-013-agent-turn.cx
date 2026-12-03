@@ -3,13 +3,13 @@ package main
 import "sys/string"
 
 // tuiAgentTurn hands one typed message to the agent through its inbound
-// wrapper, so record and replay keep working: live and record take the
+// host call, so record and replay keep working: live and record take the
 // message, and replay takes the recorded one instead.
-func tuiAgentTurn(text str) { global gTuiState, gWrapperState, TuiCodeDim
+func tuiAgentTurn(text str) { global gTuiState, gHostCallState, TuiCodeDim
 	gTuiState.turns = gTuiState.turns + 1
 	gTuiState.turnModelRounds = 0
-	gWrapperState.inboundLines = []str{string.Concatenation(tuiAgentInboundPrefix(), tapeEscape(text))}
-	gWrapperState.inboundPosition = 0
+	gHostCallState.inboundLines = []str{string.Concatenation(tuiAgentInboundPrefix(), tapeEscape(text))}
+	gHostCallState.inboundPosition = 0
 	message, found := inboundNext()
 	if !found {
 		tuiPrint(TuiCodeDim, "the tape holds no further message")

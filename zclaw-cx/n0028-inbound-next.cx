@@ -1,0 +1,43 @@
+package main
+
+import "sys/string"
+
+// inboundNext is the host call for the input queue that agent_task reads.
+// Live messages come from the ++inbound file, one per line as source
+// (telegram or channel), chat id, arrival uptime in milliseconds and text,
+// separated by tabs. The uptime is an input of the message: the agent's
+// clock does not move while it processes one.
+func inboundNext() (message InboundMessage, found bool) { global gHostCallState, HostCallModeReplay, HostCallModeRecord
+	found = false
+	if gHostCallState.mode == HostCallModeReplay || (gHostCallState.resuming && gHostCallState.tapePosition < len(gHostCallState.tapeLines)) {
+		var kind str = tapePeekKind()
+		if string.EqualityByByteValue(kind, "inbound-end") {
+			var end []str = tapeNext("inbound-end", 1)
+			return
+		}
+		var fields []str = tapeNext("inbound", 5)
+		if gHostCallState.oneShot && !string.EqualityByByteValue(fields[4], gHostCallState.oneShotTask) {
+			fatalStop("the tape's inbound message differs from ++p")
+		}
+		message = InboundMessage{source: fields[1], chatId: string.ParseDecimalI64(fields[2]), uptimeUs: string.ParseDecimalI64(fields[3]), text: fields[4]}
+		gHostCallState.inboundPosition = gHostCallState.inboundPosition + 1
+		found = true
+		return
+	}
+	if gHostCallState.inboundPosition >= len(gHostCallState.inboundLines) {
+		if gHostCallState.mode == HostCallModeRecord {
+			tapeRecord([]str{"inbound-end"})
+		}
+		return
+	}
+	var fields []str = tapeSplitFields(gHostCallState.inboundLines[gHostCallState.inboundPosition])
+	gHostCallState.inboundPosition = gHostCallState.inboundPosition + 1
+	if len(fields) != 4 {
+		fatalStop(joinStrings([]str{"inbound line ", i32.str(gHostCallState.inboundPosition), " needs source, chat id, uptime and text"}))
+	}
+	message = InboundMessage{source: fields[0], chatId: string.ParseDecimalI64(fields[1]), uptimeUs: string.ParseDecimalI64(fields[2]) * 1000L, text: fields[3]}
+	found = true
+	if gHostCallState.mode == HostCallModeRecord {
+		tapeRecord([]str{"inbound", message.source, i64.str(message.chatId), i64.str(message.uptimeUs), message.text})
+	}
+}

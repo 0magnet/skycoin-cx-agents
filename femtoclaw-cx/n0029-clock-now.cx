@@ -1,0 +1,27 @@
+package main
+
+import "sys/string"
+import "sys/time"
+
+// clockNow is the clock host call, the port of time(NULL). The ++clock values stand in for
+// the clock when given.
+func clockNow() (epoch i64) { global gHostCallState, HostCallModeReplay, HostCallModeRecord
+	if gHostCallState.mode == HostCallModeReplay || (gHostCallState.resuming && gHostCallState.tapePosition < len(gHostCallState.tapeLines)) {
+		var fields []str = tapeNext("clock", 2)
+		epoch = string.ParseDecimalI64(fields[1])
+		return
+	}
+	epoch = time.UnixMilli() / 1000L
+	var clockCount i32 = len(gHostCallState.clockLines)
+	if clockCount > 0 {
+		var line i32 = gHostCallState.clockPosition
+		if line >= clockCount {
+			line = clockCount - 1
+		}
+		epoch = string.ParseDecimalI64(gHostCallState.clockLines[line])
+		gHostCallState.clockPosition = gHostCallState.clockPosition + 1
+	}
+	if gHostCallState.mode == HostCallModeRecord {
+		tapeRecord([]str{"clock", i64.str(epoch)})
+	}
+}

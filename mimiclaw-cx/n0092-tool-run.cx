@@ -1,0 +1,22 @@
+package main
+
+import "sys/string"
+
+// toolRun is the host call of the code tools run_cx and check. A recording
+// keeps each output as a tool-run record, and a replay takes it from there
+// and runs nothing. The C reference reads the same records.
+func toolRun(name str, inputJson str) (output str) { global gHostCallState, HostCallModeReplay, HostCallModeRecord
+	if gHostCallState.mode == HostCallModeReplay || (gHostCallState.resuming && gHostCallState.tapePosition < len(gHostCallState.tapeLines)) {
+		var fields []str = tapeNext("tool-run", 4)
+		// JSON outside the LLM path: (replay) tool-run record keyed by tool name and JSON input text; key it by tool id and typed arguments
+		if !string.EqualityByByteValue(fields[1], name) || !string.EqualityByByteValue(fields[2], inputJson) {
+			fatalStop(joinStrings([]str{"tool-run of ", name, " ", inputJson, ", the tape has ", fields[1], " ", fields[2]}))
+		}
+		output = fields[3]
+		return
+	}
+	output = liveToolRun(name, inputJson)
+	if gHostCallState.mode == HostCallModeRecord {
+		tapeRecord([]str{"tool-run", name, inputJson, output})
+	}
+}

@@ -81,7 +81,7 @@ reference but not as a model for its structure. It takes the arguments of
 femtoclaw (`++p`, `++mode=live|record|replay`, `++tape`, `++backend`,
 `++client`, `++code-tools`, `++tool-command`, `++transcript`, `++metrics`,
 `++apply`) and writes the same tape, so codingbench, the record and replay
-wrappers and the TUI run it unchanged. Its tools are `get_current_time`,
+scripts and the TUI run it unchanged. Its tools are `get_current_time`,
 `read_file`, `write_file`, `edit_file`, `list_dir`, and `run_cx` and `check`
 with `++code-tools`.
 

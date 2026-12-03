@@ -2,7 +2,7 @@
 
 The stretch goal of the Android emulator rig spec (section 9, R13 to R16):
 three micro agents ported to CX file by file, every input of each port
-behind a wrapper that can record and replay, a memoizing model backend, and
+behind a host call that can record and replay, a memoizing model backend, and
 tests that compare the port with the reference.
 
 | Agent | C and header lines | C lines the harness compiles | Port files (CX lines) | Tests passing | License |
@@ -23,7 +23,7 @@ for its tests and `.tools` for what builds and runs them.
 
 ```
 femtoclaw-c/            upstream files with the date patch, folders in the name: main-agent-agent_loop.c
-femtoclaw-cx/           the CX port, 000-....cx to nnn-main.cx
+femtoclaw-cx/           the CX port, n0001-....cx to n0106-main.cx
 femtoclaw-cx.test/      the tests as flat files, and tests.table
 femtoclaw-cx.tools/     host harness, ESP-IDF shims, build-reference.sh, README
 mimiclaw-c/ ...         the same for mimiclaw and for zclaw
@@ -50,10 +50,10 @@ is named after or the one its first argument names. `run-tests.sh` builds it
 once and copies it to each name. The folder is its own Go module, so its
 bbolt dependency stays out of the app's vendor tree.
 
-## Wrappers (R14)
+## Host calls (R14)
 
 Every file read, write and append, directory listing, model request, clock
-read and inbound message of a port goes through a wrapper in the port chosen
+read and inbound message of a port goes through a host call in the port chosen
 at start with `++mode=live|record|replay`. Live does the operation. Record
 does it and appends a record to the tape. Replay takes the result from the next tape
 record and stops with exit code 3 when the port asks for something else: a
@@ -179,7 +179,7 @@ later call can depend on an earlier one.
 harnesses use, since the CX tcp package cannot read or write a connection,
 and `backendstore head` prints the Date header of a HEAD request for the
 mimiclaw clock. `backendstore listdir` lists the files below a folder as
-the flat SPIFFS namespace, for the `dir-list` wrapper and the harness, and
+the flat SPIFFS namespace, for the `dir-list` host call and the harness, and
 `backendstore import` fills a store from the model records of a tape.
 
 ## Trace of a run
@@ -988,7 +988,7 @@ the C reference (`c-reference`), the CX port on the old loop
 (`cx-old-loop`) and the CX port on cx.wasm (`cx-wasm`).
 
 Each harness measures its own rounds. The CX ports take `++metrics=FILE`
-and read `time.UnixNano` in `llmChatTools` and the wrapper. The C
+and read `time.UnixNano` in `llmChatTools` and the host call. The C
 harnesses take a fourth argument, `METRICS_FILE`, and read clock_gettime
 around `llm_chat_tools` of the core, which the harness renames and wraps,
 and around `esp_http_client_perform`. A file holds one line per round and
@@ -1154,7 +1154,7 @@ workaround until they are moved off it:
   the byte table uses octal escapes such as `"\101"`.
 - There was no conversion between `str` and `[]ui8` (now
   `string.BytesOfString` and `string.StringOfBytes`), so raw file writes of
-  the wrappers go through a 256 entry byte table and `os.WriteUI8Slice`.
+  the host calls go through a 256 entry byte table and `os.WriteUI8Slice`.
   The JSON layer and the report file use `string.BytesOfString`.
 - `sys/tcp` could not read or write (now `sys/net`), so model requests go
   through `osproc.Run` of `backendstore post`.
@@ -1164,7 +1164,7 @@ workaround until they are moved off it:
 - The smallest i32 could not be written as a literal. The zclaw port
   writes `-2147483647 - 1`.
 - `sys/os` could not list a directory (now `os.DirectoryList`), so the
-  `dir-list` wrapper runs `backendstore listdir` with `osproc.Run`.
+  `dir-list` host call runs `backendstore listdir` with `osproc.Run`.
 - A slice literal inside a call inside another slice literal did not
   compile.
 

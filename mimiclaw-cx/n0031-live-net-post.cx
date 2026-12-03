@@ -1,0 +1,39 @@
+package main
+
+import "sys/string"
+import "sys/osproc"
+
+// liveNetPost posts body through the backendstore client, since the CX tcp
+// package has no read or write. It keeps the path of url and sends it to the
+// ++backend server. The client prints the status line and then the body.
+// A status line with images goes on with a net-image group for each,
+// which a recording keeps before the request.
+func liveNetPost(url str, body str) (status i32, reply str) { global gHostCallState, HostCallModeRecord
+	status = 0
+	reply = ""
+	if !liveFileWrite("net-request.json", body) {
+		return
+	}
+	var command str = joinStrings([]str{gHostCallState.clientCommand, " post -url ", gHostCallState.backendUrl, urlPath(url), " -body net-request.json"})
+	runError, exitCode, output := osproc.Run(command, 0, 300000, ".")
+	if runError != 0 || exitCode != 0 {
+		return
+	}
+	var newline i32 = string.ByteIndexOfFirstSubstring(output, "\n")
+	if newline < 0 {
+		return
+	}
+	var statusLine str = string.SubstringByByteRange(output, 0, newline)
+	var tab i32 = string.ByteIndexOfFirstSubstring(statusLine, "\t")
+	if tab >= 0 {
+		var images []str = tapeSplitFields(string.SubstringByByteRange(statusLine, tab + 1, string.ByteLength(statusLine)))
+		for i := 0; i + 4 < len(images); i = i + 5 {
+			if gHostCallState.mode == HostCallModeRecord {
+				tapeRecord([]str{images[i], images[i + 1], images[i + 2], images[i + 3], images[i + 4]})
+			}
+		}
+		statusLine = string.SubstringByByteRange(statusLine, 0, tab)
+	}
+	status = string.ParseDecimalI32(statusLine)
+	reply = string.SubstringByByteRange(output, newline + 1, string.ByteLength(output))
+}

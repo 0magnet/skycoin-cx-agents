@@ -17,7 +17,7 @@ var agentNamesKnown = []string{"femtoclaw", "mimiclaw", "zclaw"}
 var (
 	agentToolPattern     = regexp.MustCompile(`ToolDefinition\{name: "([a-z_]+)"`)
 	agentToolNamePattern = regexp.MustCompile(`\bname: "([a-z_]+)"`)
-	agentArgumentPattern = regexp.MustCompile(`wrapperArgument\("([a-z-]+)"`)
+	agentArgumentPattern = regexp.MustCompile(`argumentValueRead\("([a-z-]+)"`)
 	agentCXPattern       = regexp.MustCompile(`(?m)^\s*github\.com/skycoin/skycoin-cx (\S+)`)
 )
 
@@ -29,8 +29,8 @@ func (s *server) agentFolder(name string) string {
 }
 
 // agentsLoad reads each agent folder once: its tree hash, its tools and the
-// wrapper arguments it reads. A run records the tree hash, which names the
-// exact agent code it ran.
+// arguments it reads with argumentValueRead. A run records the tree hash,
+// which names the exact agent code it ran.
 func (s *server) agentsLoad() error {
 	s.agents = map[string]api.Agent{}
 	cxTested := ""

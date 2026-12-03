@@ -125,15 +125,15 @@ func benchLine(part str, iterations i32, elapsed i64, detail str) {
 	string.PrintLine(joinStrings([]str{"bench\t", part, "\titerations=", i32.str(iterations), "\tns_per_iteration=", i64.str(perIteration), "\t", detail}))
 }
 
-func main() { global gWrapperState
-	var part str = wrapperArgument("bench-part", "none")
-	var iterations i32 = string.ParseDecimalI32(wrapperArgument("bench-iterations", "0"))
-	var setup bool = !string.EqualityByByteValue(wrapperArgument("bench-setup", "1"), "0")
-	wrapperInit()
+func main() { global gHostCallState
+	var part str = argumentValueRead("bench-part", "none")
+	var iterations i32 = string.ParseDecimalI32(argumentValueRead("bench-iterations", "0"))
+	var setup bool = !string.EqualityByByteValue(argumentValueRead("bench-setup", "1"), "0")
+	hostCallsSetup()
 	var turnStart i64 = time.UnixNano()
 	agentLoopRun()
 	var turnEnd i64 = time.UnixNano()
-	wrapperFinish()
+	hostCallsFinish()
 	benchLine("turn", 1, turnEnd - turnStart, "")
 	if !setup {
 		return
@@ -142,8 +142,8 @@ func main() { global gWrapperState
 	var bodies []str
 	var replies []str
 	var texts []str
-	for i := 0; i < len(gWrapperState.tapeLines); i++ {
-		var fields []str = tapeSplitFields(gWrapperState.tapeLines[i])
+	for i := 0; i < len(gHostCallState.tapeLines); i++ {
+		var fields []str = tapeSplitFields(gHostCallState.tapeLines[i])
 		if string.EqualityByByteValue(fields[0], "net-request") {
 			bodies = append(bodies, fields[2])
 		} else if string.EqualityByByteValue(fields[0], "net-reply") && string.EqualityByByteValue(fields[1], "200") {

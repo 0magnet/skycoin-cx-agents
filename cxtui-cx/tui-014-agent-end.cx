@@ -2,9 +2,9 @@ package main
 
 // tuiAgentEnd ends the inbound queue the way the agent loop does, so a
 // recorded tape ends in inbound-end and a replay reads it.
-func tuiAgentEnd() { global gWrapperState
+func tuiAgentEnd() { global gHostCallState
 	var none []str
-	gWrapperState.inboundLines = none
-	gWrapperState.inboundPosition = 0
+	gHostCallState.inboundLines = none
+	gHostCallState.inboundPosition = 0
 	message, found := inboundNext()
 }

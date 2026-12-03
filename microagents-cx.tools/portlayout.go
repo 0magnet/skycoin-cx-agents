@@ -17,7 +17,7 @@ import (
 )
 
 var (
-	fileNamePattern    = regexp.MustCompile(`^(n[0-9]{4}|[0-9]{3})-[a-z0-9-]+\.cx$`)
+	fileNamePattern    = regexp.MustCompile(`^n[0-9]{4}-[a-z0-9-]+\.cx$`)
 	funcPattern        = regexp.MustCompile(`(?m)^func\s+([A-Za-z_][A-Za-z0-9_]*)`)
 	typePattern        = regexp.MustCompile(`(?m)^type\s+([A-Za-z_][A-Za-z0-9_]*)`)
 	varPattern         = regexp.MustCompile(`(?m)^var\s+([A-Za-z_][A-Za-z0-9_]*)`)
@@ -55,9 +55,6 @@ func portlayoutMain() {
 			problems = append(problems, name+": name is not n0001-name.cx")
 		}
 		want := fmt.Sprintf("n%04d-", i+1)
-		if !strings.HasPrefix(name, "n") {
-			want = fmt.Sprintf("%03d-", i)
-		}
 		if !strings.HasPrefix(name, want) {
 			problems = append(problems, name+": expected number "+want)
 		}

@@ -101,7 +101,7 @@ func layerSharedCheck(t *testing.T, layer string, layerFiles []string) {
 		paths, _ := filepath.Glob("../" + agent + "-cx/*.cx")
 		layers[agent] = map[string]string{}
 		for _, path := range paths {
-			name := filepath.Base(path)[4:]
+			name := filepath.Base(path)[len("n0001-"):]
 			if slices.Contains(layerFiles, name) {
 				data, err := os.ReadFile(path)
 				if err != nil {

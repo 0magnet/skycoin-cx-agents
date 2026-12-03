@@ -8,7 +8,7 @@ files and the port, which is a derivative work.
 zclaw does not share code with femtoclaw and mimiclaw. It keeps the
 conversation in RAM, stores user memory and settings in NVS, has slash
 commands, cooldowns against repeated messages, a rate limiter, retries and
-personas. The port shares only the wrappers, the tape and the JSON helpers
+personas. The port shares only the host calls, the tape and the JSON helpers
 with the other two.
 
 - [`zclaw-c/`](../zclaw-c) holds the C reference the host harness compiles: the
@@ -18,7 +18,7 @@ with the other two.
   a `-` for each `/`, so `test/host/driver/gpio.h` is
   `test-host-driver-gpio.h`.
 - [`zclaw-cx/`](../zclaw-cx) is the CX port, one declaration per
-  `nnn-name.cx` file.
+  `n0001-name.cx` file, numbered in import order.
 - [`zclaw-cx.test/`](../zclaw-cx.test) holds the tests, as flat files
   named after the test. The `tool-`, `pair-` and `chain-` tests are
   generated from `tests.table`, see the
@@ -109,67 +109,67 @@ uptime in milliseconds and text.
 
 | Reference file : function | Port file |
 |---|---|
-| config.h, nvs_keys.h, memory_keys.h, mock_memory.c limits | 000-configuration-values.cx |
-| (new) text building without sprintf | 001-join-strings.cx |
-| (new) wrappers: mode, state, byte table, tape | 002 to 022 |
-| (new) port-report.txt, the reports of what C passes over | 015-port-report-values.cx, 016-port-report.cx |
-| messages.h : channel_msg_t, with the uptime | 013-inbound-message.cx |
-| (new) clock wrapper, the port of `time()` | 023-clock-now.cx |
-| (new) network wrapper | 024-url-path.cx to 026-net-post.cx |
-| agent.c : agent_task, xQueueReceive (wrapper) | 027-inbound-next.cx |
+| config.h, nvs_keys.h, memory_keys.h, mock_memory.c limits | n0001-configuration-values.cx |
+| (new) text building without sprintf | n0002-join-strings.cx |
+| (new) host calls: mode, state, byte table, tape | n0003 to n0023 |
+| (new) port-report.txt, the reports of what C passes over | n0016-port-report-values.cx, n0017-port-report.cx |
+| messages.h : channel_msg_t, with the uptime | n0014-inbound-message.cx |
+| (new) clock host call, the port of `time()` | n0024-clock-now.cx |
+| (new) network host call | n0025-url-path.cx to n0027-net-post.cx |
+| agent.c : agent_task, xQueueReceive (host call) | n0028-inbound-next.cx |
 | cJSON : parse into a tree, print unformatted, GetObjectItem, print_number, valueint, the shared JSON layer | 028 to 052 |
 | date_format.h : the shared date layer, date_civil on int32 time | 053 to 059 |
-| (new) strncpy and snprintf into a fixed buffer | 060-truncate-bytes.cx |
-| json_util.h : conversation_msg_t | 061-conversation-message.cx |
-| agent.c, ratelimit.c static state, mock_memory.c and mock_user_tools.c slots | 062-agent-state.cx, 063-agent-state-global.cx |
+| (new) strncpy and snprintf into a fixed buffer | n0061-truncate-bytes.cx |
+| json_util.h : conversation_msg_t | n0062-conversation-message.cx |
+| agent.c, ratelimit.c static state, mock_memory.c and mock_user_tools.c slots | n0063-agent-state.cx, n0064-agent-state-global.cx |
 | test/host/mock_memory.c : find_slot_index, memory_get, memory_set, memory_delete | 064 to 067 |
-| agent_commands.c : is_whitespace_char | 068-agent-is-whitespace.cx, 069-agent-skip-whitespace.cx |
-| agent_commands.c : agent_is_command | 070-agent-is-command.cx |
-| agent_commands.c : agent_is_slash_command | 071-agent-is-slash-command.cx |
-| agent_commands.c : agent_is_cron_trigger_message | 072-agent-is-cron-trigger.cx |
-| agent.c : is_local_admin_command, local_admin.c : local_admin_is_command | 073-local-admin-is-command.cx |
-| agent_prompt.c : persona_instruction | 074-agent-persona-instruction.cx |
-| agent_prompt.c : agent_parse_persona_name | 075-agent-parse-persona-name.cx |
-| agent_prompt.c : agent_build_system_prompt, build_gpio_policy_summary | 076-agent-build-system-prompt.cx |
-| ratelimit.c : update_time_window | 077-ratelimit-update-time-window.cx |
-| ratelimit.c : ratelimit_check | 078-ratelimit-check.cx |
-| ratelimit.c : ratelimit_record_request | 079-ratelimit-record-request.cx |
-| agent.c : history_add | 080-history-add.cx |
-| agent.c : history_rollback_to | 081-history-rollback.cx |
-| json_util.c : history_has_prior_tool_use | 082-history-has-prior-tool-use.cx |
-| tools.h : tool_def_t | 083-tool-definition.cx |
-| builtin_tools.def | 084-tool-definitions.cx |
-| json_util.c : build_anthropic_request | 085-json-build-request.cx |
-| json_util.c : json_parse_response outputs | 086-parsed-response.cx |
-| json_util.c : json_parse_response, parse_anthropic_response | 087-json-parse-response.cx |
-| llm.c : llm_request, after the HTTP exchange | 088-llm-request.cx |
-| tools_common.c : tools_validate_string_input | 089-tools-validate-string-input.cx |
-| tools_common.c : tools_validate_nvs_key, tools_validate_user_memory_key | 090-tools-validate-nvs-key.cx |
-| memory_keys.c : memory_keys_is_sensitive | 091-memory-keys-is-sensitive.cx |
-| tools_memory.c : the key checks of each handler | 092-tool-key-check.cx |
-| tools_memory.c : tools_memory_set_handler | 093-tool-memory-set.cx |
-| tools_memory.c : tools_memory_get_handler | 094-tool-memory-get.cx |
-| tools_memory.c : tools_memory_delete_handler | 095-tool-memory-delete.cx |
-| tools_persona.c : canonicalize_persona_name | 096-canonicalize-persona-name.cx |
-| tools_persona.c : tools_set_persona_handler | 097-tool-set-persona.cx |
-| tools_persona.c : tools_get_persona_handler, load_current_persona | 098-tool-get-persona.cx |
-| tools_persona.c : tools_reset_persona_handler | 099-tool-reset-persona.cx |
-| tools_gpio.c : tools_delay_handler | 100-tool-delay.cx |
-| tools_system.c : tools_get_version_handler | 101-tool-get-version.cx |
-| tools_system.c : tools_get_health_handler | 102-tool-get-health.cx |
-| tools_system.c : tools_create_tool_handler, mock_user_tools.c : user_tools_create | 103-tool-create-tool.cx |
-| tools_system.c : tools_list_user_tools_handler, mock_user_tools.c : user_tools_list | 104-tool-list-user-tools.cx |
-| tools_system.c : tools_delete_user_tool_handler, mock_user_tools.c : user_tools_delete | 105-tool-delete-user-tool.cx |
-| harness.c : tool stubs | 106-tool-unavailable.cx |
-| tools.c : tools_execute | 107-tools-execute.cx |
-| agent.c : send_response, with the harness queues | 108-send-response.cx |
-| agent.c : handle_start_command | 109-handle-start-command.cx |
-| agent.c : handle_settings_command | 110-handle-settings-command.cx |
-| agent.c : process_message, the tool step | 111-agent-tool-result.cx |
-| agent.c : process_message, the round loop | 112-agent-run-turn.cx |
-| agent.c : process_message, commands and cooldowns | 113-process-message.cx |
-| agent.c : agent_task, agent_test_reset | 114-agent-loop-run.cx |
-| main.c : app_main, reduced to start and stop | 115-main.cx |
+| agent_commands.c : is_whitespace_char | n0069-agent-is-whitespace.cx, n0070-agent-skip-whitespace.cx |
+| agent_commands.c : agent_is_command | n0071-agent-is-command.cx |
+| agent_commands.c : agent_is_slash_command | n0072-agent-is-slash-command.cx |
+| agent_commands.c : agent_is_cron_trigger_message | n0073-agent-is-cron-trigger.cx |
+| agent.c : is_local_admin_command, local_admin.c : local_admin_is_command | n0074-local-admin-is-command.cx |
+| agent_prompt.c : persona_instruction | n0075-agent-persona-instruction.cx |
+| agent_prompt.c : agent_parse_persona_name | n0076-agent-parse-persona-name.cx |
+| agent_prompt.c : agent_build_system_prompt, build_gpio_policy_summary | n0077-agent-build-system-prompt.cx |
+| ratelimit.c : update_time_window | n0078-ratelimit-update-time-window.cx |
+| ratelimit.c : ratelimit_check | n0079-ratelimit-check.cx |
+| ratelimit.c : ratelimit_record_request | n0080-ratelimit-record-request.cx |
+| agent.c : history_add | n0081-history-add.cx |
+| agent.c : history_rollback_to | n0082-history-rollback.cx |
+| json_util.c : history_has_prior_tool_use | n0083-history-has-prior-tool-use.cx |
+| tools.h : tool_def_t | n0084-tool-definition.cx |
+| builtin_tools.def | n0085-tool-definitions.cx |
+| json_util.c : build_anthropic_request | n0086-json-build-request.cx |
+| json_util.c : json_parse_response outputs | n0087-parsed-response.cx |
+| json_util.c : json_parse_response, parse_anthropic_response | n0088-json-parse-response.cx |
+| llm.c : llm_request, after the HTTP exchange | n0089-llm-request.cx |
+| tools_common.c : tools_validate_string_input | n0090-tools-validate-string-input.cx |
+| tools_common.c : tools_validate_nvs_key, tools_validate_user_memory_key | n0091-tools-validate-nvs-key.cx |
+| memory_keys.c : memory_keys_is_sensitive | n0092-memory-keys-is-sensitive.cx |
+| tools_memory.c : the key checks of each handler | n0093-tool-key-check.cx |
+| tools_memory.c : tools_memory_set_handler | n0094-tool-memory-set.cx |
+| tools_memory.c : tools_memory_get_handler | n0095-tool-memory-get.cx |
+| tools_memory.c : tools_memory_delete_handler | n0096-tool-memory-delete.cx |
+| tools_persona.c : canonicalize_persona_name | n0097-canonicalize-persona-name.cx |
+| tools_persona.c : tools_set_persona_handler | n0098-tool-set-persona.cx |
+| tools_persona.c : tools_get_persona_handler, load_current_persona | n0099-tool-get-persona.cx |
+| tools_persona.c : tools_reset_persona_handler | n0100-tool-reset-persona.cx |
+| tools_gpio.c : tools_delay_handler | n0101-tool-delay.cx |
+| tools_system.c : tools_get_version_handler | n0102-tool-get-version.cx |
+| tools_system.c : tools_get_health_handler | n0103-tool-get-health.cx |
+| tools_system.c : tools_create_tool_handler, mock_user_tools.c : user_tools_create | n0104-tool-create-tool.cx |
+| tools_system.c : tools_list_user_tools_handler, mock_user_tools.c : user_tools_list | n0105-tool-list-user-tools.cx |
+| tools_system.c : tools_delete_user_tool_handler, mock_user_tools.c : user_tools_delete | n0106-tool-delete-user-tool.cx |
+| harness.c : tool stubs | n0107-tool-unavailable.cx |
+| tools.c : tools_execute | n0108-tools-execute.cx |
+| agent.c : send_response, with the harness queues | n0109-send-response.cx |
+| agent.c : handle_start_command | n0110-handle-start-command.cx |
+| agent.c : handle_settings_command | n0111-handle-settings-command.cx |
+| agent.c : process_message, the tool step | n0112-agent-tool-result.cx |
+| agent.c : process_message, the round loop | n0113-agent-run-turn.cx |
+| agent.c : process_message, commands and cooldowns | n0114-process-message.cx |
+| agent.c : agent_task, agent_test_reset | n0115-agent-loop-run.cx |
+| main.c : app_main, reduced to start and stop | n0116-main.cx |
 
 ## Running the port
 

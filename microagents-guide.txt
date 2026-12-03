@@ -339,7 +339,7 @@ private folder, not a shared folder.
 
 3d. Record and replay
   Every file read and write, clock read, model request and inbound
-  message goes through a wrapper. ++mode picks the behaviour:
+  message goes through a host call. ++mode picks the behaviour:
     live    do it
     record  do it and append to a tape (++tape=FILE, default tape.txt)
     replay  take every answer from the tape. No model, no network, no

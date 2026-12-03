@@ -1,0 +1,34 @@
+package main
+
+type HostCallState struct {
+	mode i32
+	byteStrings []str
+	tapePath str
+	tapeLines []str
+	tapePosition i32
+	recordedTape str
+	tapeSync bool
+	tapeHandle i32
+	resuming bool
+	inboundLines []str
+	inboundPosition i32
+	clientCommand str
+	backendUrl str
+	applyWrites bool
+	clockLines []str
+	clockPosition i32
+	metricsPath str
+	metricsText str
+	metricsStartNano i64
+	metricsLastNano i64
+	metricsRound i32
+	oneShot bool
+	oneShotTask str
+	oneShotReport str
+	oneShotFailed bool
+	transcriptPath str
+	transcriptText str
+	codeTools str
+	toolCommand str
+	images str
+}
