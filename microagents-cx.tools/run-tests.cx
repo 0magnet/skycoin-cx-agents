@@ -591,14 +591,23 @@ func cxAgentPartTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilt
 		report("cx-agent/parts", false)
 		return
 	}
-	var files str = ""
+	// The program is one folder of the run: a list of every file is too long
+	// a command line for cx.wasm under Node.
+	var program str = string.Concatenation(gRunRelative, "/part-tests")
 	var names []str = fileNames("cx-agent-cx")
 	for i := 0; i < len(names); i++ {
 		if endsWith(names[i], ".cx") && !string.EqualityByByteValue(names[i], "n0067-agent-main.cx") {
-			files = joinStrings([]str{files, " ", quote(repoPath(string.Concatenation("cx-agent-cx/", names[i])))})
+			if !fileCopy(string.Concatenation("cx-agent-cx/", names[i]), joinStrings([]str{program, "/", names[i]})) {
+				report("cx-agent/parts", false)
+				return
+			}
 		}
 	}
-	var command str = joinStrings([]str{quote(gCx), " --enable=file,osproc", files, " ", quote(repoPath("cx-agent-cx.test/part-tests.cx")), " ++host-calls=record ++model-name=test-model ++code-tools-enabled=check ++replay-file-writes=1"})
+	if !fileCopy("cx-agent-cx.test/part-tests.cx", string.Concatenation(program, "/part-tests.cx")) {
+		report("cx-agent/parts", false)
+		return
+	}
+	var command str = joinStrings([]str{quote(gCx), " --enable=file,osproc part-tests ++host-calls=record ++model-name=test-model ++code-tools-enabled=check ++replay-file-writes=1"})
 	ok, code, storeCode, misses := commandRun(gRun, "parts.txt", "parts-stderr.txt", "", "", "", command)
 	var lines []str = splitLines(runText("parts.txt"))
 	var failures i32 = 0
