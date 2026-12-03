@@ -261,7 +261,7 @@ func (s *server) runReplay(w http.ResponseWriter, r *http.Request) error {
 	}
 	now := time.Now()
 	info := original
-	if info.ID, err = runIDMake(now); err != nil {
+	if info.ID, err = s.runIDMake(now); err != nil {
 		return err
 	}
 	info.Mode = api.ModeReplay

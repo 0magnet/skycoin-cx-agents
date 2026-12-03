@@ -62,6 +62,11 @@ type server struct {
 	logs     map[string]*runLog
 	cachesMu sync.Mutex
 	caches   map[string]*modelCache
+	// runIDLast is the greatest run id made or found in the runs folder,
+	// which is read once, when runIDLastRead is still false.
+	runIDMu       sync.Mutex
+	runIDLast     string
+	runIDLastRead bool
 }
 
 func serverOpen(options serverOptions) (*server, error) {

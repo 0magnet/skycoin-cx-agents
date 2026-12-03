@@ -302,7 +302,7 @@ func (s *server) runImport(w http.ResponseWriter, r *http.Request) error {
 		return invalid("run/run.txt is missing or not a run")
 	}
 	now := time.Now()
-	id, err := runIDMake(now)
+	id, err := s.runIDMake(now)
 	if err != nil {
 		return err
 	}

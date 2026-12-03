@@ -42,13 +42,54 @@ func (r *run) changeSignal() {
 	r.changed = make(chan struct{})
 }
 
-func runIDMake(now time.Time) (string, error) {
-	suffix, err := randomHex(2)
+// runIDMake returns a run id that sorts after every run id made before it,
+// so the name order of the runs folder is the order the runs were made in.
+// A run in the second of the last id takes the last id's suffix plus one.
+func (s *server) runIDMake(now time.Time) (string, error) {
+	s.runIDMu.Lock()
+	defer s.runIDMu.Unlock()
+	if !s.runIDLastRead {
+		entries, err := os.ReadDir(filepath.Join(s.dataDir, "runs"))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+		for _, e := range entries {
+			if runIDPattern.MatchString(e.Name()) && e.Name() > s.runIDLast {
+				s.runIDLast = e.Name()
+			}
+		}
+		s.runIDLastRead = true
+	}
+	randomText, err := randomHex(2)
 	if err != nil {
 		return "", err
 	}
-	return "r-" + now.UTC().Format("20060102T150405") + "-" + suffix, nil
+	random, err := strconv.ParseUint(randomText, 16, 16)
+	if err != nil {
+		return "", err
+	}
+	// The first suffix of a second stays below 8000 to leave room for the
+	// runs made after it in the same second.
+	stamp, suffix := now.UTC().Format(runIDStampLayout), random&0x7fff
+	if id := fmt.Sprintf("r-%s-%04x", stamp, suffix); id <= s.runIDLast {
+		lastSuffix, err := strconv.ParseUint(s.runIDLast[18:], 16, 16)
+		if err != nil {
+			return "", err
+		}
+		stamp, suffix = s.runIDLast[2:17], lastSuffix+1
+		if lastSuffix == 0xffff {
+			lastTime, err := time.Parse(runIDStampLayout, stamp)
+			if err != nil {
+				return "", err
+			}
+			stamp, suffix = lastTime.Add(time.Second).Format(runIDStampLayout), 0
+		}
+	}
+	s.runIDLast = fmt.Sprintf("r-%s-%04x", stamp, suffix)
+	return s.runIDLast, nil
 }
+
+const runIDStampLayout = "20060102T150405"
 
 var runIDPattern = regexp.MustCompile(`^r-[0-9]{8}T[0-9]{6}-[0-9a-f]{4}$`)
 
@@ -295,7 +336,7 @@ func (s *server) runStart(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	now := time.Now()
-	if info.ID, err = runIDMake(now); err != nil {
+	if info.ID, err = s.runIDMake(now); err != nil {
 		return err
 	}
 	info.Created = now
