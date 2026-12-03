@@ -36,7 +36,9 @@ make test-tui     # each agent through the TUI
 ## Layout
 
 Every folder sits at the root and holds only files, named `NAME-LANGUAGE`,
-with `.test` for its tests and `.tools` for what builds and runs them.
+with `.test` for its tests and `.tools` for what builds and runs them. The
+files of each agent folder are named `n0001-name` in import order, and its
+`FILES.txt` says in one sentence what each file holds.
 
 ```
 femtoclaw-c/ femtoclaw-cx/ femtoclaw-cx.app/ femtoclaw-cx.test/ femtoclaw-cx.tools/

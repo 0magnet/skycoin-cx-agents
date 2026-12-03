@@ -1,0 +1,61 @@
+The files of zclaw-c in include order, each with what it holds. Every file is the upstream source of the pinned commit, with the date patch where it says so.
+
+LICENSE  This file is the MIT license of zclaw, which covers the upstream files and the port.
+n0001-test-host-mock_esp.h  This file is the upstream test/host/mock_esp.h, the mock ESP-IDF types of the host tests.
+n0002-test-host-esp_err.h  This file is the upstream test/host/esp_err.h, the ESP-IDF error codes of the host tests.
+n0003-test-host-freertos-FreeRTOS.h  This file is the upstream test/host/freertos/FreeRTOS.h, the FreeRTOS types of the host tests.
+n0004-test-host-freertos-queue.h  This file is the upstream test/host/freertos/queue.h, the FreeRTOS queues of the host tests.
+n0005-main-agent.h  This file is the upstream main/agent.h, which declares the start of the agent task and its test hooks.
+n0006-test-host-cJSON.h  This file is the upstream test/host/cJSON.h, which includes the system cJSON for the host tests.
+n0007-main-agent_commands.h  This file is the upstream main/agent_commands.h, which declares the command checks of agent_commands.c.
+n0008-main-agent_prompt.h  This file is the upstream main/agent_prompt.h, which declares the persona enum and the prompt functions.
+n0009-main-config.h  This file is the upstream main/config.h, which defines the buffer sizes, limits and timing constants of the agent.
+n0010-main-json_util.h  This file is the upstream main/json_util.h, which declares the conversation message type and the JSON functions.
+n0011-main-llm.h  This file is the upstream main/llm.h, which declares the model client.
+n0012-main-local_admin.h  This file is the upstream main/local_admin.h, which declares the local administration actions.
+n0013-main-memory.h  This file is the upstream main/memory.h, which declares the key value storage in NVS.
+n0014-main-messages.h  This file is the upstream main/messages.h, which defines the queue message type of the channels and the agent.
+n0015-main-nvs_keys.h  This file is the upstream main/nvs_keys.h, which names the system keys stored in NVS.
+n0016-main-ratelimit.h  This file is the upstream main/ratelimit.h, which declares the rate limit functions.
+n0017-main-telegram.h  This file is the upstream main/telegram.h, which declares the Telegram client.
+n0018-main-tools.h  This file is the upstream main/tools.h, which declares the tool definition type and the tool functions.
+n0019-main-user_tools.h  This file is the upstream main/user_tools.h, which declares the user defined tools stored in NVS.
+n0020-test-host-esp_log.h  This file is the upstream test/host/esp_log.h, the logging macros of the host tests.
+n0021-test-host-freertos-task.h  This file is the upstream test/host/freertos/task.h, the FreeRTOS tasks of the host tests.
+n0022-main-agent.c  This file is the upstream main/agent.c, the agent task that takes each message from the queue, runs the model rounds and the tools, and sends the reply.
+n0023-main-agent_commands.c  This file is the upstream main/agent_commands.c, which recognizes the slash commands and the cron trigger messages.
+n0024-main-agent_prompt.c  This file is the upstream main/agent_prompt.c, which builds the system prompt and parses the persona names.
+n0025-main-boot_guard.h  This file is the upstream main/boot_guard.h, which declares the boot counter functions.
+n0026-main-boot_guard.c  This file is the upstream main/boot_guard.c, which counts failed boots for the safe mode.
+n0027-main-builtin_tools.def  This file is the upstream main/builtin_tools.def, the table of the built-in tools with their names, descriptions, schemas and handlers.
+n0028-main-channel.h  This file is the upstream main/channel.h, which declares the USB serial channel.
+n0029-main-cron.h  This file is the upstream main/cron.h, which declares the cron entry types and functions.
+n0030-main-date_format.h  This file is the date patch added to the upstream sources, the one date format the agent prints, see docs/DateFormat.md.
+n0031-main-gpio_policy.h  This file is the upstream main/gpio_policy.h, which declares the GPIO pin checks.
+n0032-test-host-driver-gpio.h  This file is the upstream test/host/driver/gpio.h, the GPIO driver stand-in of the host tests.
+n0033-main-gpio_policy.c  This file is the upstream main/gpio_policy.c, which checks which GPIO pins the tools may use.
+n0034-main-json_util.c  This file is the upstream main/json_util.c, which builds the model requests and parses the model replies.
+n0035-main-wifi_credentials.h  This file is the upstream main/wifi_credentials.h, which declares the Wi-Fi credential checks.
+n0036-test-host-esp_system.h  This file is the upstream test/host/esp_system.h, the system functions of the host tests.
+n0037-test-host-esp_wifi.h  This file is the upstream test/host/esp_wifi.h, the Wi-Fi functions of the host tests.
+n0038-main-local_admin.c  This file is the upstream main/local_admin.c, which recognizes the local administration commands.
+n0039-main-memory_keys.h  This file is the upstream main/memory_keys.h, which declares the memory key checks and prefixes.
+n0040-main-memory_keys.c  This file is the upstream main/memory_keys.c, which tells the sensitive memory keys apart.
+n0041-main-ota.h  This file is the upstream main/ota.h, which declares the firmware update functions.
+n0042-main-ratelimit.c  This file is the upstream main/ratelimit.c with the date patch, the hourly and daily request limits.
+n0043-main-tools_handlers.h  This file is the upstream main/tools_handlers.h, which declares every tool handler.
+n0044-main-tools.c  This file is the upstream main/tools.c, the tool registry and the dispatch of a tool call to its handler.
+n0045-main-tools_common.h  This file is the upstream main/tools_common.h, which declares the input checks of the tools.
+n0046-main-tools_common.c  This file is the upstream main/tools_common.c, which validates the string and key inputs of the tools.
+n0047-main-tools_gpio.c  This file is the upstream main/tools_gpio.c, the GPIO and delay tools.
+n0048-main-tools_memory.c  This file is the upstream main/tools_memory.c, the memory set, get and delete tools.
+n0049-main-tools_persona.c  This file is the upstream main/tools_persona.c, the persona tools.
+n0050-test-host-esp_heap_caps.h  This file is the upstream test/host/esp_heap_caps.h, the heap functions of the host tests.
+n0051-main-tools_system.c  This file is the upstream main/tools_system.c, the version, health and user tool tools.
+n0052-test-host-mock_esp.c  This file is the upstream test/host/mock_esp.c, the mock ESP-IDF functions of the host tests.
+n0053-test-host-mock_freertos.h  This file is the upstream test/host/mock_freertos.h, which declares the mock FreeRTOS functions.
+n0054-test-host-mock_freertos.c  This file is the upstream test/host/mock_freertos.c, the mock FreeRTOS queues and tasks of the host tests.
+n0055-test-host-mock_memory.h  This file is the upstream test/host/mock_memory.h, which declares the in-memory NVS.
+n0056-test-host-mock_memory.c  This file is the upstream test/host/mock_memory.c, the in-memory NVS of the host tests.
+n0057-test-host-mock_system_diag_deps.c  This file is the upstream test/host/mock_system_diag_deps.c, the system diagnostics stand-ins of the host tests.
+n0058-test-host-mock_user_tools.c  This file is the upstream test/host/mock_user_tools.c, the mock user defined tools of the host tests.

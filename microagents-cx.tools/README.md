@@ -345,7 +345,7 @@ and the rest passed.
 
 | Test | What passes |
 |---|---|
-| file-layout | R13: every file of an agent folder, n0001-name.cx numbered in byte order, holds one function, one type with its methods, or one constant group, and uses only names from files that sort before it |
+| file-layout | R13: every file of an agent folder, n0001-name.cx numbered in byte order, holds one function, one type with its methods, or one constant group, uses only names from files that sort before it, and has its line in FILES.txt |
 | replay-determinism | two replays of the port from the tape print byte identical output, equal to the recorded output |
 | before-after | the reference core, fed the inbound messages and clock reads of the tape (and for zclaw the uptimes), prints the same bytes as the port, and every one of its model requests is found in the store the port recorded |
 | replay-detects-divergence | a tape with one byte changed (SOUL.md for femtoclaw and mimiclaw, an inbound message for zclaw) stops the replay at the first model request it changes |
@@ -364,17 +364,17 @@ PASS femtoclaw/generated-tests: femtoclaw: 61 generated tests match tests.table
 PASS mimiclaw/generated-tests: mimiclaw: 49 generated tests match tests.table
 PASS zclaw/generated-tests: zclaw: 168 generated tests match tests.table
 PASS femtoclaw/before-after: before and after: 1357 identical bytes, every request of the reference found in the store
-PASS femtoclaw/file-layout: 104 files, one declaration each, every name declared before use
+PASS femtoclaw/file-layout: 104 files, one declaration each, every name declared before use, all in FILES.txt
 PASS femtoclaw/replay-detects-divergence: the replay stopped at the diverging request: FATAL net-request body of 8732 bytes differs from the 8732 recorded bytes
 PASS femtoclaw/replay-determinism: two replays: 1006 identical bytes, equal to expected-output.txt
 PASS femtoclaw/store-detects-divergence: the store refused 7 diverging requests and the reference printed only errors
 PASS mimiclaw/before-after: before and after: 1704 identical bytes, every request of the reference found in the store
-PASS mimiclaw/file-layout: 105 files, one declaration each, every name declared before use
+PASS mimiclaw/file-layout: 105 files, one declaration each, every name declared before use, all in FILES.txt
 PASS mimiclaw/replay-detects-divergence: the replay stopped at the diverging request: FATAL net-request body of 7273 bytes differs from the 7273 recorded bytes
 PASS mimiclaw/replay-determinism: two replays: 782 identical bytes, equal to expected-output.txt
 PASS mimiclaw/store-detects-divergence: the store refused 9 diverging requests and the reference printed only errors
 PASS zclaw/before-after: before and after: 7323 identical bytes, every request of the reference found in the store
-PASS zclaw/file-layout: 116 files, one declaration each, every name declared before use
+PASS zclaw/file-layout: 116 files, one declaration each, every name declared before use, all in FILES.txt
 PASS zclaw/replay-detects-divergence: the replay stopped at the diverging request: FATAL net-request body of 6416 bytes differs from the 6416 recorded bytes
 PASS zclaw/replay-determinism: two replays: 1605 identical bytes, equal to expected-output.txt
 PASS zclaw/store-detects-divergence: the store refused 4 diverging requests and the reference printed 4 retry errors

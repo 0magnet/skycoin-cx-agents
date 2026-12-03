@@ -102,13 +102,43 @@ func portlayoutMain() {
 		}
 	}
 
+	problems = append(problems, fileListCheck(os.Args[1], files)...)
 	if len(problems) > 0 {
 		for _, p := range problems {
 			fmt.Println(p)
 		}
 		os.Exit(1)
 	}
-	fmt.Printf("%d files, one declaration each, every name declared before use\n", len(files))
+	fmt.Printf("%d files, one declaration each, every name declared before use, all in FILES.txt\n", len(files))
+}
+
+// fileListCheck checks that FILES.txt of dir names every .cx file in
+// order, one line each as "NAME  SENTENCE", after its heading paragraph.
+func fileListCheck(dir string, files []portFile) (problems []string) {
+	text, err := os.ReadFile(filepath.Join(dir, "FILES.txt"))
+	if err != nil {
+		return []string{"FILES.txt: " + err.Error()}
+	}
+	var listed []string
+	for _, line := range strings.Split(string(text), "\n") {
+		name, sentence, found := strings.Cut(line, "  ")
+		if found && strings.HasSuffix(name, ".cx") {
+			if !strings.HasSuffix(sentence, ".") {
+				problems = append(problems, "FILES.txt: the line of "+name+" is not a full sentence")
+			}
+			listed = append(listed, name)
+		}
+	}
+	if len(listed) != len(files) {
+		problems = append(problems, fmt.Sprintf("FILES.txt lists %d files, the folder holds %d", len(listed), len(files)))
+		return problems
+	}
+	for i, file := range files {
+		if listed[i] != file.name {
+			problems = append(problems, fmt.Sprintf("FILES.txt line %d names %s, the folder's file is %s", i+1, listed[i], file.name))
+		}
+	}
+	return problems
 }
 
 // stripCommentsAndStrings blanks line comments and the contents of string
