@@ -1,18 +1,17 @@
 package main
 
 import "sys/string"
-import "sys/os"
-import "sys/osproc"
 
-// AgentFileStore makes the file host calls of the tools and keeps a log of
+// AgentWorkspace makes the file host calls of the tools on the /spiffs
+// files, through the recording and AgentFileSystem, and keeps a log of
 // them, which the tests read.
-type AgentFileStore struct {
+type AgentWorkspace struct {
 	accessLog [512]FileAccessEntry
 	accessLogCount i32
 }
 
 // AccessLogAppend keeps one access, while the log has room.
-func (files *AgentFileStore) AccessLogAppend(kind i32, path str, byteCount i32, succeeded bool) {
+func (files *AgentWorkspace) AccessLogAppend(kind i32, path str, byteCount i32, succeeded bool) {
 	var count i32 = files.accessLogCount
 	if count >= FileAccessLogCapacity {
 		return
@@ -25,7 +24,7 @@ func (files *AgentFileStore) AccessLogAppend(kind i32, path str, byteCount i32, 
 }
 
 // Read returns the content of the file at path, an agent path.
-func (files *AgentFileStore) Read(recording *AgentRecording, mode i32, path str) (content str, found bool) {
+func (files *AgentWorkspace) Read(recording *AgentRecording, fileSystem *AgentFileSystem, mode i32, path str) (content str, found bool) {
 	var expected str = ""
 	if mode != HostCallModeLive {
 		expected = textJoin([]str{recording.PrefixFormat(HostCallKindFileRead), recordingFieldEscape(path), "\t"})
@@ -38,7 +37,7 @@ func (files *AgentFileStore) Read(recording *AgentRecording, mode i32, path str)
 			content = recordingFieldUnescape(string.SubstringByByteRange(rest, 6, string.ByteLength(rest)))
 		}
 	} else {
-		content, found = os.ReadAllText(filePathLocalize(path))
+		content, found = fileSystem.TextRead(filePathLocalize(path))
 		if !found {
 			content = ""
 		}
@@ -55,7 +54,7 @@ func (files *AgentFileStore) Read(recording *AgentRecording, mode i32, path str)
 
 // Write replaces the file at path with content. A replay checks the write
 // against the recording and writes the file only with ++apply=1.
-func (files *AgentFileStore) Write(recording *AgentRecording, mode i32, applyWrites bool, path str, content str) (written bool) {
+func (files *AgentWorkspace) Write(recording *AgentRecording, fileSystem *AgentFileSystem, mode i32, applyWrites bool, path str, content str) (written bool) {
 	var expected str = ""
 	if mode != HostCallModeLive {
 		expected = textJoin([]str{recording.PrefixFormat(HostCallKindFileWrite), recordingFieldEscape(path), "\t", recordingFieldEscape(content), "\t"})
@@ -63,10 +62,10 @@ func (files *AgentFileStore) Write(recording *AgentRecording, mode i32, applyWri
 	if mode == HostCallModeReplay {
 		written = string.EqualityByByteValue(recording.Take(HostCallKindFileWrite, expected), "ok")
 		if written && applyWrites {
-			written = fileWriteLocal(filePathLocalize(path), content)
+			written = fileSystem.TextWrite(filePathLocalize(path), content)
 		}
 	} else {
-		written = fileWriteLocal(filePathLocalize(path), content)
+		written = fileSystem.TextWrite(filePathLocalize(path), content)
 		if mode == HostCallModeRecord {
 			var result str = "failed"
 			if written {
@@ -80,7 +79,7 @@ func (files *AgentFileStore) Write(recording *AgentRecording, mode i32, applyWri
 
 // List returns the files below /spiffs, one path relative to it per line
 // in byte order, as backendstore listdir prints them.
-func (files *AgentFileStore) List(recording *AgentRecording, mode i32, hostClientCommand str) (listing str, listed bool) {
+func (files *AgentWorkspace) List(recording *AgentRecording, fileSystem *AgentFileSystem, mode i32) (listing str, listed bool) {
 	var expected str = ""
 	if mode != HostCallModeLive {
 		expected = string.Concatenation(recording.PrefixFormat(HostCallKindDirList), "/spiffs\t")
@@ -93,11 +92,7 @@ func (files *AgentFileStore) List(recording *AgentRecording, mode i32, hostClien
 			listing = recordingFieldUnescape(string.SubstringByByteRange(rest, 3, string.ByteLength(rest)))
 		}
 	} else {
-		runError, exitCode, output := osproc.Run(string.Concatenation(hostClientCommand, " listdir -root spiffs"), 0, 300000, ".")
-		listed = runError == 0 && exitCode == 0
-		if listed {
-			listing = output
-		}
+		listing, listed = fileSystem.List("spiffs")
 		if mode == HostCallModeRecord {
 			var result str = "failed\t"
 			if listed {

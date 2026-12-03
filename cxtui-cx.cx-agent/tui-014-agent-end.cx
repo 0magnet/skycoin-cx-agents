@@ -9,7 +9,7 @@ func tuiAgentEnd() { global gAgentState
 	state = &gAgentState
 	state.inbound.messageCount = 0
 	state.inbound.nextIndex = 0
-	if state.turn.phase != AgentPhaseDone {
-		agentInputPoll(state)
+	if state.execution.phase != AgentExecutionPhaseDone {
+		agentExecutionInputPoll(state)
 	}
 }

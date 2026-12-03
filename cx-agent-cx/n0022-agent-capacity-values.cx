@@ -17,5 +17,5 @@ const (
 	ReplyDepthLimit = 32
 	ReplyKeyCount = 13
 	OutboundMessageCapacity = 64
-	AgentTurnRoundLimit = 20
+	AgentExecutionTurnRoundLimit = 20
 )

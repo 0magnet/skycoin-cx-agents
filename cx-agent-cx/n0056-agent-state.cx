@@ -1,0 +1,25 @@
+package main
+
+// AgentState is the whole agent, all of its state in RAM and the only
+// place state lives. Three parts work on it: the execution core (the
+// AgentExecution steps and AgentExecutionState), the recording of the host
+// calls (AgentRecording), and the storage (AgentStorage), which alone saves
+// and loads it through AgentFileSystem. Every array is sized here, so the
+// agent allocates no value after start. Each type is declared before the
+// types that hold it, as cx sizes a struct and a global from the types
+// declared before them (skycoin/skycoin-cx#727). An index into an array is
+// read into a local before the write, as p.lines[p.count] writes element 0
+// (#726).
+type AgentState struct {
+	settings AgentSettings
+	execution AgentExecutionState
+	recording AgentRecording
+	fileSystem AgentFileSystem
+	clock AgentClock
+	workspace AgentWorkspace
+	inbound AgentInboundQueue
+	conversation AgentConversation
+	tools AgentTools
+	model AgentModelExchange
+	outbound AgentOutboundQueue
+}

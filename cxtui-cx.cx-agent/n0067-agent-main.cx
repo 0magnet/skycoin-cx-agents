@@ -4,7 +4,7 @@ package main
 // the terminal and runs the steps of the root loop for it, see
 // tui-013-agent-turn.cx.
 func main() { global gAgentState
-	agentSetup(&gAgentState)
+	agentExecutionSetup(&gAgentState)
 	tuiRun("cx-agent")
-	agentFinish(&gAgentState)
+	agentExecutionFinish(&gAgentState)
 }

@@ -6,13 +6,13 @@ package main
 // game.
 func main() { global gAgentState
 	var state *AgentState = &gAgentState
-	agentSetup(state)
-	for state.turn.phase != AgentPhaseDone {
-		agentInputPoll(state)
-		agentModelRoundRun(state)
-		agentToolRun(state)
-		agentReplyPush(state)
+	agentExecutionSetup(state)
+	for state.execution.phase != AgentExecutionPhaseDone {
+		agentExecutionInputPoll(state)
+		agentExecutionModelRoundRun(state)
+		agentExecutionToolRun(state)
+		agentExecutionReplyPush(state)
 		state.outbound.Render(state.settings.oneShot)
 	}
-	agentFinish(state)
+	agentExecutionFinish(state)
 }

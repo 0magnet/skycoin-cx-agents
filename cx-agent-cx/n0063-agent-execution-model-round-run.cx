@@ -3,18 +3,18 @@ package main
 import "sys/string"
 import "sys/time"
 
-// agentModelRoundRun sends one round to the model and reads the reply into
+// agentExecutionModelRoundRun sends one round to the model and reads the reply into
 // the tool calls to run, or the final text.
-func agentModelRoundRun(state *AgentState) {
-	if state.turn.phase != AgentPhaseModelRequest {
+func agentExecutionModelRoundRun(state *AgentState) {
+	if state.execution.phase != AgentExecutionPhaseModelRequest {
 		return
 	}
-	if state.turn.roundCount >= AgentTurnRoundLimit {
-		state.turn.failed = true
-		state.turn.phase = AgentPhaseReplyPush
+	if state.execution.roundCount >= AgentExecutionTurnRoundLimit {
+		state.execution.failed = true
+		state.execution.phase = AgentExecutionPhaseReplyPush
 		return
 	}
-	state.turn.roundCount = state.turn.roundCount + 1
+	state.execution.roundCount = state.execution.roundCount + 1
 	var encodeStart i64 = time.UnixNano()
 	var mode i32 = state.settings.hostCallMode
 	var count i32 = state.conversation.messageCount
@@ -27,7 +27,7 @@ func agentModelRoundRun(state *AgentState) {
 		bodyRecording = state.model.BodyBuild(count, false)
 	}
 	var networkStart i64 = time.UnixNano()
-	status, reply := state.model.ModelPost(&state.recording, &state.settings, bodyWire, bodyRecording)
+	status, reply := state.model.ModelPost(&state.recording, &state.fileSystem, &state.settings, bodyWire, bodyRecording)
 	state.model.replyHttpStatus = status
 	var decodeStart i64 = time.UnixNano()
 	var parsed bool = status == 200 && state.model.ReplyParse(reply, &state.tools)
@@ -35,23 +35,23 @@ func agentModelRoundRun(state *AgentState) {
 	var replyCallStart i32 = state.tools.replyCallStart
 	if !parsed {
 		state.tools.callCount = replyCallStart
-		state.turn.failed = true
-		state.turn.phase = AgentPhaseReplyPush
+		state.execution.failed = true
+		state.execution.phase = AgentExecutionPhaseReplyPush
 		return
 	}
 	var text str = state.model.replyText
 	if state.model.replyStopReason == ReplyStopReasonToolUse && state.tools.replyCallCount > 0 {
 		var callsIndex i32 = state.conversation.MessageAppend(MessageRoleAssistant, MessageKindToolCalls, text, replyCallStart, state.tools.replyCallCount)
 		state.model.MessageEncodedSet(callsIndex, state.model.AssistantBlocksEncode(), mode)
-		state.turn.phase = AgentPhaseToolRun
+		state.execution.phase = AgentExecutionPhaseToolRun
 		return
 	}
 	state.tools.callCount = replyCallStart
 	if string.ByteLength(text) == 0 {
-		state.turn.failed = true
+		state.execution.failed = true
 	} else {
 		var textIndex i32 = state.conversation.MessageAppend(MessageRoleAssistant, MessageKindText, text, 0, 0)
 		state.model.MessageEncodedSet(textIndex, state.model.AssistantTextEncode(text), mode)
 	}
-	state.turn.phase = AgentPhaseReplyPush
+	state.execution.phase = AgentExecutionPhaseReplyPush
 }

@@ -1,7 +1,6 @@
 package main
 
 import "sys/string"
-import "sys/os"
 import "sys/time"
 
 // AgentClock reads the clock, or the stand-in times of ++clock in turn.
@@ -11,13 +10,10 @@ type AgentClock struct {
 	overridePosition i32
 }
 
-// OverridesLoad reads the ++clock values, one unix time per line, which stand
-// in for the clock in live and record mode.
-func (clock *AgentClock) OverridesLoad(path str) {
-	text, found := os.ReadAllText(path)
-	if !found {
-		agentStopFatal(string.Concatenation("cannot read clock values ", path))
-	}
+// OverridesParse keeps the ++clock values of text, one unix time per line,
+// which AgentStorage loaded. They stand in for the clock in live and
+// record mode.
+func (clock *AgentClock) OverridesParse(text str) {
 	var length i32 = string.ByteLength(text)
 	var start i32 = 0
 	for start < length {

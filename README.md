@@ -91,31 +91,44 @@ codingbench -mode record -scripted -run NAME -agents cx-agent ...
 sh cxtui-cx.tools/run.sh cx-agent
 ```
 
-One `AgentState` holds the settings, the current `AgentTurn` and the parts of
-the agent. Each part is a type named with the `Agent` prefix and holds fixed
-arrays of plain values, sized once:
+One `AgentState` holds all of the agent's state in RAM; no state lives
+outside it. Three parts work on it:
+
+- The execution core, the `agentExecution` steps of the root loop and
+  `AgentExecutionState`, decides what the agent does next.
+- The recording, `AgentRecording`, holds every host call and its result.
+  Record mode appends to it and replay mode answers from it and stops at
+  the first difference.
+- The storage, `agentStorageLoad` and `agentStorageSave`, is the only code
+  that loads or saves state: the recording, the inbound file, the `++clock`
+  values, the round timings and the transcript. It saves once, at the end
+  of a run.
+
+Every file operation goes through `AgentFileSystem`, the file driver held
+in `AgentState`. Its backing is chosen at start; disk is the only backing
+today. A host call is any operation on the world outside the agent: the
+clock, a file, a listing, the next inbound message, a model request or a
+code tool. `HostCallMode` chooses whether each is made live, made and
+recorded, or replayed from the recording, and `HostCallKind` names the kind
+of host call on each line of the recording.
+
+The other parts of `AgentState` are named with the `Agent` prefix and hold
+fixed arrays of plain values, sized once:
 
 | Part | What it holds |
 |---|---|
-| `AgentRecording` | `AgentRecordingLine`, each line of the recording with its host call kind parsed once |
 | `AgentClock` | the stand-in times of `++clock` |
-| `AgentFileStore` | `FileAccessEntry`, a log of reads, writes and listings |
+| `AgentWorkspace` | the file host calls of the tools on /spiffs, and `FileAccessEntry`, a log of them |
 | `AgentInboundQueue` | `InboundMessage`, the messages to the agent |
 | `AgentConversation` | `ConversationMessage`, the conversation as typed messages |
 | `AgentTools` | `ToolDefinition` and `ToolCall`, arguments decoded once |
 | `AgentModelExchange` | the request prefix and every message, encoded once, the reply parse state and `ModelRoundTiming` |
 | `AgentOutboundQueue` | `OutboundMessage`, the replies |
 
-A host call is any operation on the world outside the agent: the clock, a
-file, a listing, the next inbound message, a model request or a code tool.
-`HostCallMode` chooses whether each is made live, made and recorded, or
-replayed from the recording, and `HostCallKind` names the kind of host call
-on each line of the recording.
-
 Every file of `cx-agent-cx` holds one function, one type with its methods, or
 one constant group, and is named `n0001-name.cx` in import order.
 
-`main` in `n0062-agent-main.cx` runs one loop like a game loop: poll input,
+`main` in `n0067-agent-main.cx` runs one loop like a game loop: poll input,
 send a model request, run the tools, queue the reply, render, in that order on
 every pass until the messages run out. Each step acts only in its own phase.
 There is no recursion, no callback and no interface; tools are dispatched on

@@ -1,0 +1,19 @@
+package main
+
+// agentExecutionReplyPush queues the reply of the turn, or the error reply after
+// dropping the messages of a failed turn.
+func agentExecutionReplyPush(state *AgentState) {
+	if state.execution.phase != AgentExecutionPhaseReplyPush {
+		return
+	}
+	var channel str = state.inbound.currentMessage.channel
+	var chatId str = state.inbound.currentMessage.chatId
+	if state.execution.failed {
+		state.conversation.TurnRollback()
+		state.tools.callCount = state.execution.callStart
+		state.outbound.MessagePush(channel, chatId, agentExecutionErrorReply, true)
+	} else {
+		state.outbound.MessagePush(channel, chatId, state.model.replyText, false)
+	}
+	state.execution.phase = AgentExecutionPhaseInputPoll
+}

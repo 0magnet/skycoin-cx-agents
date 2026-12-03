@@ -1,0 +1,18 @@
+package main
+
+import "sys/string"
+
+// agentStorageSave saves the state a run leaves: the recording of a record
+// run, the round timings, and the transcript of a one-shot run. It runs once
+// at the end of a run, the one point where the state in RAM goes to disk.
+func agentStorageSave(state *AgentState) {
+	if state.settings.hostCallMode == HostCallModeRecord && !agentStorageRecordingSave(&state.fileSystem, &state.recording, state.settings.tapePath) {
+		agentStopFatal(string.Concatenation("cannot write tape ", state.settings.tapePath))
+	}
+	if string.ByteLength(state.settings.metricsPath) > 0 && !state.fileSystem.TextWrite(state.settings.metricsPath, state.model.MetricsFormat()) {
+		agentStopFatal(string.Concatenation("cannot write metrics ", state.settings.metricsPath))
+	}
+	if state.settings.oneShot && string.ByteLength(state.settings.transcriptPath) > 0 && !state.fileSystem.TextWrite(state.settings.transcriptPath, state.outbound.TranscriptFormat()) {
+		agentStopFatal(string.Concatenation("cannot write transcript ", state.settings.transcriptPath))
+	}
+}

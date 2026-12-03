@@ -456,7 +456,7 @@ func (model *AgentModelExchange) BodyBuild(count i32, wire bool) (body str) {
 // the reply, through the recording, which holds the request as
 // bodyRecording. A replay checks that the request is byte for byte the
 // recorded one.
-func (model *AgentModelExchange) ModelPost(recording *AgentRecording, settings *AgentSettings, bodyWire str, bodyRecording str) (status i32, reply str) {
+func (model *AgentModelExchange) ModelPost(recording *AgentRecording, fileSystem *AgentFileSystem, settings *AgentSettings, bodyWire str, bodyRecording str) (status i32, reply str) {
 	var mode i32 = settings.hostCallMode
 	status = 0
 	reply = ""
@@ -475,7 +475,7 @@ func (model *AgentModelExchange) ModelPost(recording *AgentRecording, settings *
 		reply = recordingFieldUnescape(string.SubstringByByteRange(rest, tab + 1, string.ByteLength(rest)))
 		return
 	}
-	if fileWriteLocal("net-request.json", bodyWire) {
+	if fileSystem.TextWrite("net-request.json", bodyWire) {
 		runError, exitCode, output := osproc.Run(textJoin([]str{settings.hostClientCommand, " post -url ", settings.modelUrl, " -body net-request.json"}), 0, 300000, ".")
 		var newline i32 = string.ByteIndexOfFirstSubstring(output, "\n")
 		if runError == 0 && exitCode == 0 && newline >= 0 {

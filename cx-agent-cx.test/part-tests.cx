@@ -2,7 +2,7 @@ package main
 
 // part-tests.cx tests each part of cx-agent, each type of AgentState, on
 // its own. run-tests.cx compiles it with every file of cx-agent-cx but
-// n0062-agent-main.cx and runs it in a folder that holds only an empty
+// n0067-agent-main.cx and runs it in a folder that holds only an empty
 // spiffs folder, with
 //
 //	++mode=record ++model=test-model ++code-tools=check ++apply=1
@@ -76,10 +76,11 @@ func testRecording() (failed bool) {
 	recording.Append(HostCallKindClock, recording.PrefixFormat(HostCallKindClock), "1796227200")
 	recording.Append(HostCallKindFileRead, "file-read\t/spiffs/a\t", "found\tline\\none")
 	recording.Append(HostCallKindInboundEnd, "inbound-end", "")
-	testExpect(recording.Write("test-tape.txt"), "write")
+	var fileSystem AgentFileSystem
+	testExpect(agentStorageRecordingSave(&fileSystem, &recording, "test-tape.txt"), "storage save")
 	var loaded AgentRecording
 	loaded.KindNamesSet()
-	loaded.Load("test-tape.txt")
+	agentStorageRecordingLoad(&fileSystem, &loaded, "test-tape.txt")
 	testExpectNumber(loaded.lineCount, 3, "loaded records")
 	testExpectNumber(loaded.KindPeek(), HostCallKindClock, "peek")
 	testExpectText(loaded.Take(HostCallKindClock, "clock\t"), "1796227200", "take clock")
@@ -87,7 +88,7 @@ func testRecording() (failed bool) {
 	testExpectText(loaded.Take(HostCallKindInboundEnd, "inbound-end"), "", "take end")
 	loaded.FinishCheck()
 	testExpectNumber(loaded.KindPeek(), HostCallKindUnknown, "peek at end")
-	failed = testReport("recording", "append, write, load with kinds parsed once, take in order")
+	failed = testReport("recording", "append, storage save and load with kinds parsed once, take in order")
 }
 
 func testClock() (failed bool) {
@@ -109,25 +110,26 @@ func testClock() (failed bool) {
 	failed = testReport("clock", "yymmdd hhmmss, ++clock values in turn, record and replay")
 }
 
-func testFileStore() (failed bool) {
-	var files AgentFileStore
+func testWorkspace() (failed bool) {
+	var files AgentWorkspace
+	var fileSystem AgentFileSystem
 	var recording AgentRecording
 	recording.KindNamesSet()
-	testExpect(files.Write(&recording, HostCallModeRecord, false, "/spiffs/f.txt", "a\tb\n"), "write")
-	content, found := files.Read(&recording, HostCallModeRecord, "/spiffs/f.txt")
+	testExpect(files.Write(&recording, &fileSystem, HostCallModeRecord, false, "/spiffs/f.txt", "a\tb\n"), "write")
+	content, found := files.Read(&recording, &fileSystem, HostCallModeRecord, "/spiffs/f.txt")
 	testExpect(found, "found")
 	testExpectText(content, "a\tb\n", "content")
-	missing, missingFound := files.Read(&recording, HostCallModeRecord, "/spiffs/none.txt")
+	missing, missingFound := files.Read(&recording, &fileSystem, HostCallModeRecord, "/spiffs/none.txt")
 	testExpect(!missingFound && string.ByteLength(missing) == 0, "missing")
 	testExpectNumber(files.accessLogCount, 3, "operations")
 	testExpect(files.accessLog[2].kind == FileAccessKindRead && !files.accessLog[2].succeeded, "operation log")
 	recording.replayPosition = 0
-	testExpect(files.Write(&recording, HostCallModeReplay, false, "/spiffs/f.txt", "a\tb\n"), "replay write")
-	replayed, replayFound := files.Read(&recording, HostCallModeReplay, "/spiffs/f.txt")
+	testExpect(files.Write(&recording, &fileSystem, HostCallModeReplay, false, "/spiffs/f.txt", "a\tb\n"), "replay write")
+	replayed, replayFound := files.Read(&recording, &fileSystem, HostCallModeReplay, "/spiffs/f.txt")
 	testExpect(replayFound, "replay found")
 	testExpectText(replayed, "a\tb\n", "replay content")
 	testExpectText(filePathLocalize("/spiffs/x/y.cx"), "spiffs/x/y.cx", "local path")
-	failed = testReport("file-store", "write and read live, the access log, replay from the recording")
+	failed = testReport("workspace", "write and read live, the access log, replay from the recording")
 }
 
 func testInboundQueue() (failed bool) {
@@ -152,21 +154,22 @@ func testInboundQueue() (failed bool) {
 
 func testConversation() (failed bool) {
 	var conversation AgentConversation
-	testExpect(!conversation.TurnBegin(AgentTurnRoundLimit), "room at start")
+	testExpect(!conversation.TurnBegin(AgentExecutionTurnRoundLimit), "room at start")
 	testExpectNumber(conversation.MessageAppend(MessageRoleUser, MessageKindText, "hi", 0, 0), 0, "first index")
 	testExpectNumber(conversation.MessageAppend(MessageRoleAssistant, MessageKindToolCalls, "", 3, 2), 1, "second index")
 	testExpectNumber(conversation.messages[1].callCount, 2, "call count")
 	conversation.TurnRollback()
 	testExpectNumber(conversation.messageCount, 0, "rollback")
 	conversation.messageCount = 30
-	testExpect(conversation.TurnBegin(AgentTurnRoundLimit), "full conversation starts over")
+	testExpect(conversation.TurnBegin(AgentExecutionTurnRoundLimit), "full conversation starts over")
 	testExpectNumber(conversation.messageCount, 0, "cleared")
 	failed = testReport("conversation", "typed messages, turn rollback, start over when full")
 }
 
 func testTools() (failed bool) {
 	var tools AgentTools
-	var files AgentFileStore
+	var files AgentWorkspace
+	var fileSystem AgentFileSystem
 	var recording AgentRecording
 	var clock AgentClock
 	var settings AgentSettings
@@ -182,7 +185,7 @@ func testTools() (failed bool) {
 	tools.calls[write].pathPresent = true
 	tools.calls[write].fileContent = "old text"
 	tools.calls[write].fileContentPresent = true
-	tools.CallRun(write, &files, &recording, &clock, &settings)
+	tools.CallRun(write, &files, &fileSystem, &recording, &clock, &settings)
 	testExpectText(tools.calls[write].result, "OK: wrote 8 bytes to /spiffs/t.txt", "write")
 	var edit i32 = tools.CallReserve()
 	tools.calls[edit].kind = ToolKindEditFile
@@ -192,23 +195,23 @@ func testTools() (failed bool) {
 	tools.calls[edit].oldTextPresent = true
 	tools.calls[edit].newText = "new"
 	tools.calls[edit].newTextPresent = true
-	tools.CallRun(edit, &files, &recording, &clock, &settings)
+	tools.CallRun(edit, &files, &fileSystem, &recording, &clock, &settings)
 	testExpectText(tools.calls[edit].result, "OK: edited /spiffs/t.txt (replaced 3 bytes with 3 bytes)", "edit")
 	var read i32 = tools.CallReserve()
 	tools.calls[read].kind = ToolKindReadFile
 	tools.calls[read].path = "/spiffs/t.txt"
 	tools.calls[read].pathPresent = true
-	tools.CallRun(read, &files, &recording, &clock, &settings)
+	tools.CallRun(read, &files, &fileSystem, &recording, &clock, &settings)
 	testExpectText(tools.calls[read].result, "new text", "read")
 	var outside i32 = tools.CallReserve()
 	tools.calls[outside].kind = ToolKindReadFile
 	tools.calls[outside].path = "/spiffs/../x"
 	tools.calls[outside].pathPresent = true
-	tools.CallRun(outside, &files, &recording, &clock, &settings)
+	tools.CallRun(outside, &files, &fileSystem, &recording, &clock, &settings)
 	testExpectText(tools.calls[outside].result, "Error: path must start with /spiffs/ and must not contain '..'", "path check")
 	var unknown i32 = tools.CallReserve()
 	tools.calls[unknown].name = "fly"
-	tools.CallRun(unknown, &files, &recording, &clock, &settings)
+	tools.CallRun(unknown, &files, &fileSystem, &recording, &clock, &settings)
 	testExpectText(tools.calls[unknown].result, "Error: unknown tool 'fly'", "unknown")
 	testExpectNumber(tools.callCount, 5, "calls")
 	var cleared i32 = tools.CallReserve()
@@ -267,7 +270,7 @@ func testOutboundQueue() (failed bool) {
 
 func main() {
 	var failures i32 = 0
-	var groups []bool = []bool{testSettings(), testText(), testRecording(), testClock(), testFileStore(), testInboundQueue(), testConversation(), testTools(), testModelExchange(), testOutboundQueue()}
+	var groups []bool = []bool{testSettings(), testText(), testRecording(), testClock(), testWorkspace(), testInboundQueue(), testConversation(), testTools(), testModelExchange(), testOutboundQueue()}
 	for groupIndex := 0; groupIndex < len(groups); groupIndex++ {
 		if groups[groupIndex] {
 			failures++

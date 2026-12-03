@@ -1,7 +1,6 @@
 package main
 
 import "sys/string"
-import "sys/os"
 
 // AgentRecording holds the recording of a run: every host call and its
 // result, one line each. Record mode appends the lines and replay mode
@@ -44,13 +43,9 @@ func (recording *AgentRecording) KindResolve(name str) (kind i32) {
 	}
 }
 
-// Load reads the recording of a replay into lines, the kind of each
-// parsed once.
-func (recording *AgentRecording) Load(path str) {
-	text, found := os.ReadAllText(path)
-	if !found {
-		agentStopFatal(string.Concatenation("cannot read tape ", path))
-	}
+// LinesParse adds the lines of text, a recording that AgentStorage loaded
+// for a replay, the kind of each parsed once.
+func (recording *AgentRecording) LinesParse(text str) {
 	var length i32 = string.ByteLength(text)
 	var start i32 = 0
 	for start < length {
@@ -122,22 +117,6 @@ func (recording *AgentRecording) PrefixFormat(kind i32) (prefix str) {
 	prefix = string.Concatenation(recording.kindNames[kind], "\t")
 }
 
-// Write writes the lines of the recording to path, one at a time.
-func (recording *AgentRecording) Write(path str) (written bool) {
-	written = false
-	var handle i32 = os.Create(path)
-	if handle < 0 {
-		return
-	}
-	written = true
-	var count i32 = recording.lineCount
-	for recordIndex := 0; recordIndex < count; recordIndex++ {
-		var line str = string.Concatenation(recording.lines[recordIndex].line, "\n")
-		written = written && os.WriteUI8Slice(handle, string.BytesOfString(line))
-	}
-	var closed bool = os.Close(handle)
-	written = written && closed
-}
 
 // KindSkip passes over the lines of kind at the replay position. The
 // net-image lines are skipped so: the client wrote them, and the host

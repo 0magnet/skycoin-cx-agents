@@ -80,42 +80,42 @@ func (tools *AgentTools) CallReserve() (index i32) {
 
 // CallRun runs call index and keeps its result. The chain of compares is
 // on the integer kind, as CX has no switch.
-func (tools *AgentTools) CallRun(index i32, files *AgentFileStore, recording *AgentRecording, clock *AgentClock, settings *AgentSettings) {
+func (tools *AgentTools) CallRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, clock *AgentClock, settings *AgentSettings) {
 	var kind i32 = tools.calls[index].kind
 	var result str = ""
 	if kind == ToolKindReadFile {
-		result = tools.ReadFileRun(index, files, recording, settings.hostCallMode)
+		result = tools.ReadFileRun(index, files, fileSystem, recording, settings.hostCallMode)
 	} else if kind == ToolKindWriteFile {
-		result = tools.WriteFileRun(index, files, recording, settings)
+		result = tools.WriteFileRun(index, files, fileSystem, recording, settings)
 	} else if kind == ToolKindEditFile {
-		result = tools.EditFileRun(index, files, recording, settings)
+		result = tools.EditFileRun(index, files, fileSystem, recording, settings)
 	} else if kind == ToolKindListDir {
-		result = tools.ListDirRun(index, files, recording, settings)
+		result = tools.ListDirRun(index, files, fileSystem, recording, settings)
 	} else if kind == ToolKindGetCurrentTime {
 		var seconds i64 = clock.SecondsRead(recording, settings.hostCallMode)
 		result = textJoin([]str{clockTimestampFormat(seconds), " | epoch=", i64.str(seconds)})
 	} else if kind == ToolKindRunCx || kind == ToolKindTaskCheck {
-		result = tools.CodeToolRun(index, recording, settings)
+		result = tools.CodeToolRun(index, fileSystem, recording, settings)
 	} else {
 		result = textJoin([]str{"Error: unknown tool '", tools.calls[index].name, "'"})
 	}
 	tools.calls[index].result = result
 }
 
-func (tools *AgentTools) ReadFileRun(index i32, files *AgentFileStore, recording *AgentRecording, mode i32) (result str) {
+func (tools *AgentTools) ReadFileRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, mode i32) (result str) {
 	var path str = tools.calls[index].path
 	if !tools.calls[index].pathPresent || !toolPathValid(path) {
 		result = "Error: path must start with /spiffs/ and must not contain '..'"
 		return
 	}
-	content, found := files.Read(recording, mode, path)
+	content, found := files.Read(recording, fileSystem, mode, path)
 	result = content
 	if !found {
 		result = string.Concatenation("Error: file not found: ", path)
 	}
 }
 
-func (tools *AgentTools) WriteFileRun(index i32, files *AgentFileStore, recording *AgentRecording, settings *AgentSettings) (result str) {
+func (tools *AgentTools) WriteFileRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result str) {
 	var path str = tools.calls[index].path
 	var content str = tools.calls[index].fileContent
 	if !tools.calls[index].pathPresent || !toolPathValid(path) {
@@ -126,14 +126,14 @@ func (tools *AgentTools) WriteFileRun(index i32, files *AgentFileStore, recordin
 		result = "Error: missing 'content' field"
 		return
 	}
-	if !files.Write(recording, settings.hostCallMode, settings.applyWrites, path, content) {
+	if !files.Write(recording, fileSystem, settings.hostCallMode, settings.applyWrites, path, content) {
 		result = string.Concatenation("Error: cannot open file for writing: ", path)
 		return
 	}
 	result = textJoin([]str{"OK: wrote ", i32.str(string.ByteLength(content)), " bytes to ", path})
 }
 
-func (tools *AgentTools) EditFileRun(index i32, files *AgentFileStore, recording *AgentRecording, settings *AgentSettings) (result str) {
+func (tools *AgentTools) EditFileRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result str) {
 	var path str = tools.calls[index].path
 	var oldText str = tools.calls[index].oldText
 	var newText str = tools.calls[index].newText
@@ -145,7 +145,7 @@ func (tools *AgentTools) EditFileRun(index i32, files *AgentFileStore, recording
 		result = "Error: missing 'old_string' or 'new_string' field"
 		return
 	}
-	content, found := files.Read(recording, settings.hostCallMode, path)
+	content, found := files.Read(recording, fileSystem, settings.hostCallMode, path)
 	if !found {
 		result = string.Concatenation("Error: file not found: ", path)
 		return
@@ -158,15 +158,15 @@ func (tools *AgentTools) EditFileRun(index i32, files *AgentFileStore, recording
 		return
 	}
 	var edited str = textJoin([]str{string.SubstringByByteRange(content, 0, position), newText, string.SubstringByByteRange(content, position + oldLength, size)})
-	if !files.Write(recording, settings.hostCallMode, settings.applyWrites, path, edited) {
+	if !files.Write(recording, fileSystem, settings.hostCallMode, settings.applyWrites, path, edited) {
 		result = string.Concatenation("Error: cannot open file for writing: ", path)
 		return
 	}
 	result = textJoin([]str{"OK: edited ", path, " (replaced ", i32.str(oldLength), " bytes with ", i32.str(string.ByteLength(newText)), " bytes)"})
 }
 
-func (tools *AgentTools) ListDirRun(index i32, files *AgentFileStore, recording *AgentRecording, settings *AgentSettings) (result str) {
-	listing, listed := files.List(recording, settings.hostCallMode, settings.hostClientCommand)
+func (tools *AgentTools) ListDirRun(index i32, files *AgentWorkspace, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result str) {
+	listing, listed := files.List(recording, fileSystem, settings.hostCallMode)
 	if !listed {
 		result = "Error: cannot open /spiffs directory"
 		return
@@ -196,7 +196,7 @@ func (tools *AgentTools) ListDirRun(index i32, files *AgentFileStore, recording 
 // CodeToolRun runs run_cx or check through ++tool-command, the backendstore
 // tool command of codingbench, which takes the input as a JSON file. That
 // file is the host contract of the code tools, not agent state.
-func (tools *AgentTools) CodeToolRun(index i32, recording *AgentRecording, settings *AgentSettings) (result str) {
+func (tools *AgentTools) CodeToolRun(index i32, fileSystem *AgentFileSystem, recording *AgentRecording, settings *AgentSettings) (result str) {
 	var kind i32 = tools.calls[index].kind
 	var name str = tools.definitions[kind].name
 	var inputJson str = tools.calls[index].inputJson
@@ -210,7 +210,7 @@ func (tools *AgentTools) CodeToolRun(index i32, recording *AgentRecording, setti
 		return
 	}
 	result = textJoin([]str{"Error: tool '", name, "' could not run"})
-	if fileWriteLocal("tool-input.json", inputJson) {
+	if fileSystem.TextWrite("tool-input.json", inputJson) {
 		runError, exitCode, printed := osproc.Run(textJoin([]str{settings.toolCommand, " -name ", name, " -input tool-input.json"}), 0, 120000, ".")
 		if runError == 0 && exitCode == 0 {
 			result = printed

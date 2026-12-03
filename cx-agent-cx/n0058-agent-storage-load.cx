@@ -1,0 +1,29 @@
+package main
+
+import "sys/string"
+
+// agentStorageLoad loads what a run starts from: the recording of a
+// replay, or the ++clock values and the inbound file of live and record
+// mode.
+func agentStorageLoad(state *AgentState) {
+	if state.settings.hostCallMode == HostCallModeReplay {
+		agentStorageRecordingLoad(&state.fileSystem, &state.recording, state.settings.tapePath)
+		return
+	}
+	if string.ByteLength(state.settings.clockPath) > 0 {
+		clockText, clockFound := state.fileSystem.TextRead(state.settings.clockPath)
+		if !clockFound {
+			agentStopFatal(string.Concatenation("cannot read clock values ", state.settings.clockPath))
+		}
+		state.clock.OverridesParse(clockText)
+	}
+	if state.settings.oneShot {
+		state.inbound.MessageAdd("cli", "1", state.settings.oneShotTask)
+		return
+	}
+	inboundText, inboundFound := state.fileSystem.TextRead(state.settings.inboundPath)
+	if !inboundFound {
+		agentStopFatal(string.Concatenation("cannot read inbound messages ", state.settings.inboundPath))
+	}
+	state.inbound.LinesParse(inboundText)
+}

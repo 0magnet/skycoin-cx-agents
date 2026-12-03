@@ -1,0 +1,8 @@
+package main
+
+// AgentFileSystemBacking is the store behind AgentFileSystem, chosen when
+// the agent starts. Disk is the only backing today; a RAM disk held in
+// AgentState is the next one (T64).
+const (
+	AgentFileSystemBackingDisk = iota
+)
