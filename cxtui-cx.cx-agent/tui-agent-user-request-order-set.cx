@@ -20,7 +20,7 @@ func tuiAgentUserRequestOrderEmpty(state *AgentState) {
 func tuiAgentUserRequestOrderAppend(state *AgentState, userRequest AgentChatUserRequestText) {
 	var order *AgentChatUserRequestOrder = &state.chatUserRequestOrder
 	if order.userRequestCount >= AgentChatUserRequestCapacity || state.chatUserRequestMgn.Full() {
-		run.Abort(string.Concatenation("more inbound messages than ", i32.str(AgentChatUserRequestCapacity)))
+		run.Abort(&state.runState, string.Concatenation("more inbound messages than ", i32.str(AgentChatUserRequestCapacity)))
 	}
 	var gid AgentChatUserRequestGid = state.chatUserRequestMgn.Alloc()
 	var request *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(gid)

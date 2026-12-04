@@ -4,7 +4,8 @@
 // with its methods, the methods of one type declared earlier, or one
 // group of constants or variables. It uses only names declared in files
 // that sort before it, so byte order is import order and there are no
-// cycles.
+// cycles. A folder in the system layout also keeps nouns and verbs apart
+// (skycoin-cx-agents #27), which nounVerbCheck states.
 //
 //	portlayout DIR
 package main
@@ -30,8 +31,90 @@ var (
 	constGroupPattern     = regexp.MustCompile(`(?ms)^const\s*\((.*?)^\)`)
 	constMemberPattern    = regexp.MustCompile(`(?m)^\s*([A-Za-z_][A-Za-z0-9_]*)`)
 	identPattern          = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
-	packagePattern        = regexp.MustCompile(`(?m)^package\s+\w+`)
+	packagePattern        = regexp.MustCompile(`(?m)^package\s+(\w+)`)
+	globalPattern         = regexp.MustCompile(`(?m)^var\s`)
+	importPattern         = regexp.MustCompile(`(?m)^import\s+"([A-Za-z0-9_]+)"`)
 )
+
+// nounVerbFile is what nounVerbCheck needs of one file of a folder in the
+// system layout.
+type nounVerbFile struct {
+	fileName    string
+	packageName string
+	types       int
+	nouns       int
+	verbs       int
+	methods     int
+	globals     int
+	mainFunc    bool
+}
+
+// nounVerbCheck checks the rule of skycoin-cx-agents #27 on a folder in the
+// system layout. A noun file declares types, constants or variables and no
+// function. A verb file declares functions or methods and no type, and a
+// file of methods is named -operations.cx. In each hundred the nouns come
+// before the verbs. A library, a package other than main, declares the type
+// State, and has no main, no system and no global.
+func nounVerbCheck(files []nounVerbFile) (problems []string) {
+	verbSeen := map[string]bool{}
+	library := false
+	stateDeclared := false
+	for _, file := range files {
+		hundred := file.fileName[:4]
+		if file.nouns > 0 && file.verbs > 0 {
+			problems = append(problems, file.fileName+": declares a noun and a verb; a noun file has no function, an operations file no type")
+		} else if file.nouns > 0 && verbSeen[hundred] {
+			problems = append(problems, file.fileName+": a noun after the verbs of its hundred; the nouns of a system come first")
+		}
+		if file.verbs > 0 {
+			verbSeen[hundred] = true
+		}
+		if file.methods > 0 && !strings.HasSuffix(file.fileName, "-operations.cx") {
+			problems = append(problems, file.fileName+": holds methods, so its name ends in -operations.cx")
+		}
+		if file.packageName == "main" {
+			continue
+		}
+		library = true
+		if file.mainFunc {
+			problems = append(problems, file.fileName+": a library has no main")
+		}
+		if strings.Contains(file.fileName, "-system-") {
+			problems = append(problems, file.fileName+": a library has no system, only main has systems")
+		}
+		if file.globals > 0 {
+			problems = append(problems, file.fileName+": a library has no global; its State is handed to its operations")
+		}
+		if file.types > 0 && strings.HasSuffix(file.fileName, "-state.cx") {
+			stateDeclared = true
+		}
+	}
+	if library && !stateDeclared {
+		problems = append(problems, "a library declares its State in a file named -state.cx")
+	}
+	return problems
+}
+
+// moduleImportCheck checks that a library, a folder whose package is not
+// main, imports no module of the repository at any tier, only the sys
+// packages of cx. Only the program imports the libraries
+// (skycoin-cx-agents #27).
+func moduleImportCheck(paths []string) (problems []string) {
+	for _, path := range paths {
+		source, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		m := packagePattern.FindStringSubmatch(string(source))
+		if m == nil || m[1] == "main" {
+			continue
+		}
+		for _, m := range importPattern.FindAllStringSubmatch(string(source), -1) {
+			problems = append(problems, fmt.Sprintf("%s: a library imports %s; a library imports no module, only the program imports libraries", filepath.Base(path), m[1]))
+		}
+	}
+	return problems
+}
 
 type portFile struct {
 	name     string
@@ -52,6 +135,7 @@ func portlayoutMain() {
 	sort.Strings(paths)
 
 	var files []portFile
+	var nounVerbFiles []nounVerbFile
 	var problems []string
 	declaredIn := map[string]int{}
 	systemLayout := strings.HasPrefix(filepath.Base(paths[0]), "N")
@@ -73,6 +157,10 @@ func portlayoutMain() {
 			os.Exit(2)
 		}
 		code := stripCommentsAndStrings(string(source))
+		packageName := ""
+		if m := packagePattern.FindStringSubmatch(code); m != nil {
+			packageName = m[1]
+		}
 		code = packagePattern.ReplaceAllString(code, "")
 		funcs := funcPattern.FindAllStringSubmatch(code, -1)
 		types := typePattern.FindAllStringSubmatch(code, -1)
@@ -80,6 +168,23 @@ func portlayoutMain() {
 		vars = append(vars, constPattern.FindAllStringSubmatch(code, -1)...)
 		for _, constGroup := range constGroupPattern.FindAllStringSubmatch(code, -1) {
 			vars = append(vars, constMemberPattern.FindAllStringSubmatch(constGroup[1], -1)...)
+		}
+		if systemLayout {
+			methods := len(methodPattern.FindAllStringSubmatch(code, -1))
+			mainFunc := false
+			for _, f := range funcs {
+				mainFunc = mainFunc || f[1] == "main"
+			}
+			nounVerbFiles = append(nounVerbFiles, nounVerbFile{
+				fileName:    name,
+				packageName: packageName,
+				types:       len(types),
+				nouns:       len(types) + len(vars),
+				verbs:       len(funcs) + methods,
+				methods:     methods,
+				globals:     len(globalPattern.FindAllString(code, -1)),
+				mainFunc:    mainFunc,
+			})
 		}
 		single := (len(funcs) == 1 && len(types) == 0 && len(vars) == 0) ||
 			(len(types) == 1 && len(funcs) == 0 && len(vars) == 0) ||
@@ -112,6 +217,8 @@ func portlayoutMain() {
 		}
 	}
 
+	problems = append(problems, nounVerbCheck(nounVerbFiles)...)
+	problems = append(problems, moduleImportCheck(paths)...)
 	problems = append(problems, fileListCheck(os.Args[1], files)...)
 	if len(problems) > 0 {
 		for _, p := range problems {

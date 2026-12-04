@@ -13,7 +13,7 @@ port=$(sh "$root/cxtui-cx.tools/port-folder.sh" "$agent")
 mkdir -p "$dir"
 rm -f "$dir"/*.cx
 cp "$port/"*.cx "$root/cxtui-cx/"*.cx "$dir/"
-# A module folder of the port, such as t0-cx-agent-cx/t0-texts, is copied whole:
+# A module folder of the port, such as t0-cx-agent-cx/t0-text, is copied whole:
 # cx loads it as its own package.
 rm -rf "$dir"/t[0-9]*-*
 for module in "$port"/t[0-9]*-*/; do

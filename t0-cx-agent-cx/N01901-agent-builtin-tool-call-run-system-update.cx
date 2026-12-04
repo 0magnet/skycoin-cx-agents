@@ -53,7 +53,7 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 		if fileReadWanted {
 			var readExpected AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
 			if mode != AgentHostCallModeLive {
-				readExpected.AgentHostCallRecordingEscapedTextStr = texts.Join([]str{state.hostCallRecording.PrefixFormat(AgentHostCallKindFileRead).AgentHostCallRecordingEscapedTextStr, texts.RecordingFieldEscape(call.path.AgentFileSystemPathSandboxTextStr), "\t"})
+				readExpected.AgentHostCallRecordingEscapedTextStr = texts.Join([]str{state.hostCallRecording.PrefixFormat(AgentHostCallKindFileRead).AgentHostCallRecordingEscapedTextStr, state.hostCallRecording.FieldEscape(call.path.AgentFileSystemPathSandboxTextStr), "\t"})
 			}
 			if mode == AgentHostCallModeReplay {
 				state.hostCallRecording.TakeEndCheck(lines.Len(), AgentHostCallKindFileRead)
@@ -61,7 +61,7 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 				var foundPrefix str = string.Concatenation(agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeFound).AgentHostCallRecordingEscapedTextStr, "\t")
 				found = texts.StartsWith(readRest.AgentHostCallRecordingEscapedTextStr, foundPrefix)
 				if found {
-					content.AgentFileSystemFileContentTextStr = texts.RecordingFieldUnescape(string.SubstringByByteRange(readRest.AgentHostCallRecordingEscapedTextStr, string.ByteLength(foundPrefix), string.ByteLength(readRest.AgentHostCallRecordingEscapedTextStr)))
+					content.AgentFileSystemFileContentTextStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(readRest.AgentHostCallRecordingEscapedTextStr, string.ByteLength(foundPrefix), string.ByteLength(readRest.AgentHostCallRecordingEscapedTextStr)))
 				}
 			} else {
 				content, found = state.fileSystem.TextRead(agentFileSystemPathLocalize(call.path))
@@ -71,7 +71,7 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 						presence = AgentHostCallRecordingOutcomeFound
 					}
 					state.hostCallRecording.AppendFullCheck(lines.Full())
-					state.hostCallRecording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindFileRead, readExpected, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{agentHostCallRecordingOutcomeWordFormat(presence).AgentHostCallRecordingEscapedTextStr, "\t", texts.RecordingFieldEscape(content.AgentFileSystemFileContentTextStr)})})
+					state.hostCallRecording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindFileRead, readExpected, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{agentHostCallRecordingOutcomeWordFormat(presence).AgentHostCallRecordingEscapedTextStr, "\t", state.hostCallRecording.FieldEscape(content.AgentFileSystemFileContentTextStr)})})
 				}
 			}
 			if !accessLog.Full() {
@@ -104,7 +104,7 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 			var written bool = false
 			var writeExpected AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
 			if mode != AgentHostCallModeLive {
-				writeExpected.AgentHostCallRecordingEscapedTextStr = texts.Join([]str{state.hostCallRecording.PrefixFormat(AgentHostCallKindFileWrite).AgentHostCallRecordingEscapedTextStr, texts.RecordingFieldEscape(call.path.AgentFileSystemPathSandboxTextStr), "\t", texts.RecordingFieldEscape(fileWriteContent.AgentFileSystemFileContentTextStr), "\t"})
+				writeExpected.AgentHostCallRecordingEscapedTextStr = texts.Join([]str{state.hostCallRecording.PrefixFormat(AgentHostCallKindFileWrite).AgentHostCallRecordingEscapedTextStr, state.hostCallRecording.FieldEscape(call.path.AgentFileSystemPathSandboxTextStr), "\t", state.hostCallRecording.FieldEscape(fileWriteContent.AgentFileSystemFileContentTextStr), "\t"})
 			}
 			if mode == AgentHostCallModeReplay {
 				state.hostCallRecording.TakeEndCheck(lines.Len(), AgentHostCallKindFileWrite)
@@ -151,7 +151,7 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 				var okPrefix str = string.Concatenation(agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeOk).AgentHostCallRecordingEscapedTextStr, "\t")
 				listed = texts.StartsWith(listRest.AgentHostCallRecordingEscapedTextStr, okPrefix)
 				if listed {
-					listing.AgentFileSystemDirectoryListingTextStr = texts.RecordingFieldUnescape(string.SubstringByByteRange(listRest.AgentHostCallRecordingEscapedTextStr, string.ByteLength(okPrefix), string.ByteLength(listRest.AgentHostCallRecordingEscapedTextStr)))
+					listing.AgentFileSystemDirectoryListingTextStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(listRest.AgentHostCallRecordingEscapedTextStr, string.ByteLength(okPrefix), string.ByteLength(listRest.AgentHostCallRecordingEscapedTextStr)))
 				}
 			} else {
 				listing, listed = state.fileSystem.List(state.settings.hostClientCommand, AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "spiffs"})
@@ -161,7 +161,7 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 						listOutcome = AgentHostCallRecordingOutcomeOk
 					}
 					state.hostCallRecording.AppendFullCheck(lines.Full())
-					state.hostCallRecording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindDirectoryList, listExpected, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{agentHostCallRecordingOutcomeWordFormat(listOutcome).AgentHostCallRecordingEscapedTextStr, "\t", texts.RecordingFieldEscape(listing.AgentFileSystemDirectoryListingTextStr)})})
+					state.hostCallRecording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindDirectoryList, listExpected, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{agentHostCallRecordingOutcomeWordFormat(listOutcome).AgentHostCallRecordingEscapedTextStr, "\t", state.hostCallRecording.FieldEscape(listing.AgentFileSystemDirectoryListingTextStr)})})
 				}
 			}
 			if !accessLog.Full() {
@@ -226,11 +226,11 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 			var definition *AgentBuiltinToolDefinitionDef = state.builtinToolDefinitionMgn.Get(state.builtinToolDefinitionMgn.GidOfSlot(kind))
 			var toolExpected AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
 			if mode != AgentHostCallModeLive {
-				toolExpected.AgentHostCallRecordingEscapedTextStr = texts.Join([]str{state.hostCallRecording.PrefixFormat(AgentHostCallKindToolRun).AgentHostCallRecordingEscapedTextStr, definition.name.AgentBuiltinToolIdentifierNameStr, "\t", texts.RecordingFieldEscape(call.inputEchoJsonText.AgentBuiltinToolCallInputEchoJsonTextStr), "\t"})
+				toolExpected.AgentHostCallRecordingEscapedTextStr = texts.Join([]str{state.hostCallRecording.PrefixFormat(AgentHostCallKindToolRun).AgentHostCallRecordingEscapedTextStr, definition.name.AgentBuiltinToolIdentifierNameStr, "\t", state.hostCallRecording.FieldEscape(call.inputEchoJsonText.AgentBuiltinToolCallInputEchoJsonTextStr), "\t"})
 			}
 			if mode == AgentHostCallModeReplay {
 				state.hostCallRecording.TakeEndCheck(lines.Len(), AgentHostCallKindToolRun)
-				output = texts.RecordingFieldUnescape(state.hostCallRecording.Take(lines.Get(lines.GidOfSlot(state.hostCallRecording.replayPosition)), AgentHostCallKindToolRun, toolExpected).AgentHostCallRecordingEscapedTextStr)
+				output = state.hostCallRecording.FieldUnescape(state.hostCallRecording.Take(lines.Get(lines.GidOfSlot(state.hostCallRecording.replayPosition)), AgentHostCallKindToolRun, toolExpected).AgentHostCallRecordingEscapedTextStr)
 			} else {
 				output = texts.Join([]str{"Error: tool '", definition.name.AgentBuiltinToolIdentifierNameStr, "' could not run"})
 				if state.fileSystem.TextWrite(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "tool-input.json"}, AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: call.inputEchoJsonText.AgentBuiltinToolCallInputEchoJsonTextStr}) {
@@ -241,7 +241,7 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 				}
 				if mode == AgentHostCallModeRecord {
 					state.hostCallRecording.AppendFullCheck(lines.Full())
-					state.hostCallRecording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindToolRun, toolExpected, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.RecordingFieldEscape(output)})
+					state.hostCallRecording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindToolRun, toolExpected, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: state.hostCallRecording.FieldEscape(output)})
 				}
 			}
 		} else if kind != AgentBuiltinToolKindReadFile && kind != AgentBuiltinToolKindWriteFile && kind != AgentBuiltinToolKindEditFile {
@@ -252,7 +252,7 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 	var order *AgentLlmConversationEntryOrder = &state.llmConversationEntryOrder
 	var entryIndex i32 = order.entryCount
 	if entryIndex >= AgentLlmConversationEntryCapacity || state.llmConversationEntryMgn.Full() {
-		run.Abort("the conversation is full")
+		run.Abort(&state.runState, "the conversation is full")
 	}
 	var entryGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.Alloc()
 	var entry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(entryGid)

@@ -1,7 +1,6 @@
 package main
 
 import "run"
-import "texts"
 import "sys/string"
 
 // agentRunStageLoad is the load stage main calls after the setup: it reads
@@ -16,7 +15,7 @@ func agentRunStageLoad(state *AgentState) {
 		var tapeFound bool
 		tapeText, tapeFound = state.fileSystem.TextRead(state.settings.recordingFilePath)
 		if !tapeFound {
-			run.Abort(string.Concatenation("cannot read tape ", state.settings.recordingFilePath.AgentFileSystemPathHostTextStr))
+			run.Abort(&state.runState, string.Concatenation("cannot read tape ", state.settings.recordingFilePath.AgentFileSystemPathHostTextStr))
 		}
 		var tapeLength i32 = string.ByteLength(tapeText.AgentFileSystemFileContentTextStr)
 		var tapeStart i32 = 0
@@ -32,7 +31,7 @@ func agentRunStageLoad(state *AgentState) {
 			tapeStart = tapeNext
 			if string.ByteLength(tapeLine) > 0 {
 				if state.hostCallRecordingLineMgn.Full() {
-					run.Abort(string.Concatenation("the tape holds more records than ", i32.str(RecordingLineCapacity)))
+					run.Abort(&state.runState, string.Concatenation("the tape holds more records than ", i32.str(RecordingLineCapacity)))
 				}
 				var tab i32 = string.ByteIndexOfFirstSubstring(tapeLine, "\t")
 				var name AgentHostCallKindName = AgentHostCallKindName{AgentHostCallKindNameStr: tapeLine}
@@ -51,7 +50,7 @@ func agentRunStageLoad(state *AgentState) {
 		var clockFound bool
 		clockText, clockFound = state.fileSystem.TextRead(state.settings.clockOverrideFilePath)
 		if !clockFound {
-			run.Abort(string.Concatenation("cannot read clock values ", state.settings.clockOverrideFilePath.AgentFileSystemPathHostTextStr))
+			run.Abort(&state.runState, string.Concatenation("cannot read clock values ", state.settings.clockOverrideFilePath.AgentFileSystemPathHostTextStr))
 		}
 		var clockLength i32 = string.ByteLength(clockText.AgentFileSystemFileContentTextStr)
 		var clockStart i32 = 0
@@ -74,7 +73,7 @@ func agentRunStageLoad(state *AgentState) {
 	var order *AgentChatUserRequestOrder = &state.chatUserRequestOrder
 	if state.settings.oneShot {
 		if order.userRequestCount >= AgentChatUserRequestCapacity || state.chatUserRequestMgn.Full() {
-			run.Abort(string.Concatenation("more inbound messages than ", i32.str(AgentChatUserRequestCapacity)))
+			run.Abort(&state.runState, string.Concatenation("more inbound messages than ", i32.str(AgentChatUserRequestCapacity)))
 		}
 		var taskGid AgentChatUserRequestGid = state.chatUserRequestMgn.Alloc()
 		var task *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(taskGid)
@@ -89,7 +88,7 @@ func agentRunStageLoad(state *AgentState) {
 	var inboundFound bool
 	inboundText, inboundFound = state.fileSystem.TextRead(state.settings.inboundFilePath)
 	if !inboundFound {
-		run.Abort(string.Concatenation("cannot read inbound messages ", state.settings.inboundFilePath.AgentFileSystemPathHostTextStr))
+		run.Abort(&state.runState, string.Concatenation("cannot read inbound messages ", state.settings.inboundFilePath.AgentFileSystemPathHostTextStr))
 	}
 	var inboundLength i32 = string.ByteLength(inboundText.AgentFileSystemFileContentTextStr)
 	var inboundStart i32 = 0
@@ -111,16 +110,16 @@ func agentRunStageLoad(state *AgentState) {
 			}
 			var secondTab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallRecordingEscapedTextStr, "\t")
 			if firstTab < 0 || secondTab < 0 {
-				run.Abort("an inbound line needs channel, chat id and content")
+				run.Abort(&state.runState, "an inbound line needs channel, chat id and content")
 			}
 			if order.userRequestCount >= AgentChatUserRequestCapacity || state.chatUserRequestMgn.Full() {
-				run.Abort(string.Concatenation("more inbound messages than ", i32.str(AgentChatUserRequestCapacity)))
+				run.Abort(&state.runState, string.Concatenation("more inbound messages than ", i32.str(AgentChatUserRequestCapacity)))
 			}
 			var requestGid AgentChatUserRequestGid = state.chatUserRequestMgn.Alloc()
 			var request *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(requestGid)
-			request.channel.AgentChatChannelNameStr = texts.RecordingFieldUnescape(string.SubstringByByteRange(line, 0, firstTab))
-			request.conversationIdentifier.AgentChatConversationIdentifierStr = texts.RecordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, secondTab))
-			request.content.AgentChatUserRequestTextStr = texts.RecordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, secondTab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr)))
+			request.channel.AgentChatChannelNameStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(line, 0, firstTab))
+			request.conversationIdentifier.AgentChatConversationIdentifierStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, secondTab))
+			request.content.AgentChatUserRequestTextStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, secondTab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr)))
 			order.userRequestGids[order.userRequestCount] = requestGid
 			order.userRequestCount = order.userRequestCount + 1
 		}

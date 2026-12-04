@@ -1,10 +1,13 @@
 package texts
 
-// ByteTableBuild returns the 256 one byte strings in byte order, built once
-// at start. CX has no byte to str conversion on vm, and the reply decoder
-// needs one for the bytes of a \u escape.
-func ByteTableBuild() (table []str) {
-	table = []str{
+import "sys/string"
+
+// StateInit fills state once at start: its byte table, the 256 one byte
+// strs in byte order, and the JSON control escapes. CX has no byte to str
+// conversion on vm, and the JSON decode needs one for the bytes of a \u
+// escape.
+func StateInit(state *State) {
+	state.byteTable = []str{
 		"\000",
 		"\001",
 		"\002",
@@ -261,4 +264,17 @@ func ByteTableBuild() (table []str) {
 		"\375",
 		"\376",
 		"\377"}
+	var hexDigits str = "0123456789abcdef"
+	var controlByteTexts []str
+	var controlEscapeTexts []str
+	for controlCode := 0; controlCode < 32; controlCode++ {
+		if controlCode != 9 && controlCode != 10 && controlCode != 13 {
+			controlByteTexts = append(controlByteTexts, state.byteTable[controlCode])
+			var high str = string.SubstringByByteRange(hexDigits, controlCode / 16, controlCode / 16 + 1)
+			var low str = string.SubstringByByteRange(hexDigits, controlCode % 16, controlCode % 16 + 1)
+			controlEscapeTexts = append(controlEscapeTexts, string.Concatenation(string.Concatenation("\\u00", high), low))
+		}
+	}
+	state.jsonControlByteTexts = controlByteTexts
+	state.jsonControlEscapeTexts = controlEscapeTexts
 }

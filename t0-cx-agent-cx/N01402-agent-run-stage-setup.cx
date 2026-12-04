@@ -10,11 +10,11 @@ import "sys/time"
 // femtoclaw, so the codingbench solutions and the code tool command work
 // unchanged.
 func agentRunStageSetup(state *AgentState) {
-	agentSettingsRead(&state.settings)
+	agentSettingsRead(&state.settings, &state.runState)
 	state.fileSystem.backing = AgentFileSystemBackingDisk
 	state.runStartNanoseconds = time.UnixNano()
 	state.llmHttpCallLastEndNanoseconds = state.runStartNanoseconds
-	state.hostCallRecording.KindNamesSet()
+	state.hostCallRecording.Init(state.runState)
 	var definitions *AgentBuiltinToolDefinitionMgn = &state.builtinToolDefinitionMgn
 	var definition *AgentBuiltinToolDefinitionDef = definitions.Get(definitions.Alloc())
 	definition.kindCode = AgentBuiltinToolKindGetCurrentTime

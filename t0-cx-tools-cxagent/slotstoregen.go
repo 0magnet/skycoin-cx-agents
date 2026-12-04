@@ -19,31 +19,33 @@ import (
 )
 
 // slotStoreKind is one managed kind of cx-agent: the prefix its Def, Gid and
-// Mgn types start with, its type tag, its fixed capacity, and its files.
+// Mgn types start with, its type tag, its fixed capacity, and its files: the
+// Gid noun, the Mgn noun and the Mgn operations.
 // An append-only store never releases, so its slot order is allocation order.
 type slotStoreKind struct {
-	TypePrefix string
-	TypeTag    int
-	Capacity   int
-	AppendOnly bool
-	GidFile    string
-	StoreFile  string
+	TypePrefix     string
+	TypeTag        int
+	Capacity       int
+	AppendOnly     bool
+	GidFile        string
+	StoreFile      string
+	OperationsFile string
 }
 
 // slotStoreKinds holds the type tags of the plan of skycoin-cx-agents #14.
 var slotStoreKinds = []slotStoreKind{
-	{"AgentChatUserRequest", 0x01, 64, false, "N00607-agent-chat-user-request-gid.cx", "N00609-agent-chat-user-request-mgn.cx"},
-	{"AgentChatTurn", 0x02, 1, false, "N01202-agent-chat-turn-gid.cx", "N01204-agent-chat-turn-mgn.cx"},
-	{"AgentLlmConversationEntry", 0x03, 64, false, "N01112-agent-llm-conversation-entry-gid.cx", "N01114-agent-llm-conversation-entry-mgn.cx"},
-	{"AgentBuiltinToolDefinition", 0x04, 8, true, "N01011-agent-builtin-tool-definition-gid.cx", "N01013-agent-builtin-tool-definition-mgn.cx"},
-	{"AgentBuiltinToolCall", 0x05, 256, false, "N01008-agent-builtin-tool-call-gid.cx", "N01010-agent-builtin-tool-call-mgn.cx"},
-	{"AgentLlmRequest", 0x06, 1, false, "N01122-agent-llm-request-gid.cx", "N01124-agent-llm-request-mgn.cx"},
-	{"AgentLlmReply", 0x07, 1, false, "N01119-agent-llm-reply-gid.cx", "N01121-agent-llm-reply-mgn.cx"},
-	{"AgentLlmHttpCallTiming", 0x08, 1024, true, "N01116-agent-llm-http-call-timing-gid.cx", "N01118-agent-llm-http-call-timing-mgn.cx"},
-	{"AgentHostCallRecordingLine", 0x09, 4096, true, "N00307-agent-host-call-recording-line-gid.cx", "N00309-agent-host-call-recording-line-mgn.cx"},
-	{"AgentClockOverride", 0x0A, 256, true, "N00802-agent-clock-override-gid.cx", "N00804-agent-clock-override-mgn.cx"},
-	{"AgentWorkspaceFileAccessLogEntry", 0x0B, 512, true, "N00902-agent-workspace-file-access-log-entry-gid.cx", "N00904-agent-workspace-file-access-log-entry-mgn.cx"},
-	{"AgentChatReply", 0x0C, 64, false, "N00611-agent-chat-reply-gid.cx", "N00613-agent-chat-reply-mgn.cx"},
+	{"AgentChatUserRequest", 0x01, 64, false, "N00607-agent-chat-user-request-gid.cx", "N00609-agent-chat-user-request-mgn.cx", "N00615-agent-chat-user-request-mgn-operations.cx"},
+	{"AgentChatTurn", 0x02, 1, false, "N01202-agent-chat-turn-gid.cx", "N01204-agent-chat-turn-mgn.cx", "N01205-agent-chat-turn-mgn-operations.cx"},
+	{"AgentLlmConversationEntry", 0x03, 64, false, "N01112-agent-llm-conversation-entry-gid.cx", "N01114-agent-llm-conversation-entry-mgn.cx", "N01126-agent-llm-conversation-entry-mgn-operations.cx"},
+	{"AgentBuiltinToolDefinition", 0x04, 8, true, "N01011-agent-builtin-tool-definition-gid.cx", "N01013-agent-builtin-tool-definition-mgn.cx", "N01015-agent-builtin-tool-definition-mgn-operations.cx"},
+	{"AgentBuiltinToolCall", 0x05, 256, false, "N01008-agent-builtin-tool-call-gid.cx", "N01010-agent-builtin-tool-call-mgn.cx", "N01014-agent-builtin-tool-call-mgn-operations.cx"},
+	{"AgentLlmRequest", 0x06, 1, false, "N01122-agent-llm-request-gid.cx", "N01124-agent-llm-request-mgn.cx", "N01129-agent-llm-request-mgn-operations.cx"},
+	{"AgentLlmReply", 0x07, 1, false, "N01119-agent-llm-reply-gid.cx", "N01121-agent-llm-reply-mgn.cx", "N01128-agent-llm-reply-mgn-operations.cx"},
+	{"AgentLlmHttpCallTiming", 0x08, 1024, true, "N01116-agent-llm-http-call-timing-gid.cx", "N01118-agent-llm-http-call-timing-mgn.cx", "N01127-agent-llm-http-call-timing-mgn-operations.cx"},
+	{"AgentHostCallRecordingLine", 0x09, 4096, true, "N00307-agent-host-call-recording-line-gid.cx", "N00309-agent-host-call-recording-line-mgn.cx", "N00311-agent-host-call-recording-line-mgn-operations.cx"},
+	{"AgentClockOverride", 0x0A, 256, true, "N00802-agent-clock-override-gid.cx", "N00804-agent-clock-override-mgn.cx", "N00806-agent-clock-override-mgn-operations.cx"},
+	{"AgentWorkspaceFileAccessLogEntry", 0x0B, 512, true, "N00902-agent-workspace-file-access-log-entry-gid.cx", "N00904-agent-workspace-file-access-log-entry-mgn.cx", "N00905-agent-workspace-file-access-log-entry-mgn-operations.cx"},
+	{"AgentChatReply", 0x0C, 64, false, "N00611-agent-chat-reply-gid.cx", "N00613-agent-chat-reply-mgn.cx", "N00616-agent-chat-reply-mgn-operations.cx"},
 }
 
 const typeTagFile = "N00202-agent-gid-type-tag-values.cx"
@@ -85,10 +87,13 @@ const fixedSlotCheck = `{{define "fixedSlotCheck"}}	var slot i32 = i64.i32(gid.{
 		valid = mgn.live[slot] && i64.i32((gid.{{.TypePrefix}}GidI64 >> AgentGidGenerationShift) & AgentGidGenerationMask) == mgn.generations[slot]
 	}
 	if !valid {
-		run.Abort("stale {{.TypePrefix}}Gid")
+		run.Abort(&mgn.runState, "stale {{.TypePrefix}}Gid")
 	}{{end}}`
 
-var storeTemplate = template.Must(template.Must(template.New("store").Parse(fixedSlotCheck)).Parse(`package main
+// mgnNounTemplate writes the Mgn type alone. Under the rule of the lead
+// developer (skycoin-cx-agents #27), a noun file declares its type and no
+// function.
+var mgnNounTemplate = template.Must(template.New("mgn").Parse(`package main
 
 import "run"
 
@@ -97,22 +102,52 @@ import "run"
 {{if .AppendOnly -}}
 // {{.TypePrefix}}Mgn holds every {{.TypePrefix}}Def
 // of a run, the only place one is allocated. It is append-only: nothing is
-// released, so the slot order is the order of allocation.
+// released, so the slot order is the order of allocation. runState is the
+// State of the run module its operations stop the run with. Its operations
+// are in the file after the nouns.
 type {{.TypePrefix}}Mgn struct {
 	objects [{{.Capacity}}]{{.TypePrefix}}Def
 	count i32
+	runState run.State
 }
+{{- else -}}
+// {{.TypePrefix}}Mgn holds the live {{.TypePrefix}}Def
+// objects, the only place one is allocated and released. A released slot
+// goes back on the free list and its generation moves on, so a Gid kept
+// past its Release is caught. runState is the State of the run module its
+// operations stop the run with. Its operations are in the file after the
+// nouns.
+type {{.TypePrefix}}Mgn struct {
+	objects [{{.Capacity}}]{{.TypePrefix}}Def
+	generations [{{.Capacity}}]i32
+	live [{{.Capacity}}]bool
+	freeSlots [{{.Capacity}}]i32
+	freeCount i32
+	runState run.State
+}
+{{- end}}
+`))
 
-// Init empties the manager.
-func (mgn *{{.TypePrefix}}Mgn) Init() {
+// mgnOperationsTemplate writes the object operations of one Mgn, its
+// methods, in a file of their own.
+var mgnOperationsTemplate = template.Must(template.Must(template.New("operations").Parse(fixedSlotCheck)).Parse(`package main
+
+import "run"
+
+` + generatedNote + `
+
+{{if .AppendOnly -}}
+// Init empties the manager and keeps runState to stop the run with.
+func (mgn *{{.TypePrefix}}Mgn) Init(runState run.State) {
 	mgn.count = 0
+	mgn.runState = runState
 }
 
 // Alloc takes the next slot, zeroed, and returns its Gid. A caller with its
 // own message for a full manager checks Full first.
 func (mgn *{{.TypePrefix}}Mgn) Alloc() (gid {{.TypePrefix}}Gid) {
 	if mgn.count >= {{.Capacity}} {
-		run.Abort("{{.TypePrefix}}Mgn is full")
+		run.Abort(&mgn.runState, "{{.TypePrefix}}Mgn is full")
 	}
 	var slot i32 = mgn.count
 	var empty {{.TypePrefix}}Def
@@ -127,7 +162,7 @@ func (mgn *{{.TypePrefix}}Mgn) Alloc() (gid {{.TypePrefix}}Gid) {
 func (mgn *{{.TypePrefix}}Mgn) Get(gid {{.TypePrefix}}Gid) (object *{{.TypePrefix}}Def) {
 	var slot i32 = i64.i32(gid.{{.TypePrefix}}GidI64 & AgentGidIndexMask)
 	if (gid.{{.TypePrefix}}GidI64 >> AgentGidTypeTagShift) != {{.TypePrefix}}GidTypeTag || i64.i32((gid.{{.TypePrefix}}GidI64 >> AgentGidGenerationShift) & AgentGidGenerationMask) != AgentGidGenerationFirst || slot < 0 || slot >= mgn.count {
-		run.Abort("stale {{.TypePrefix}}Gid")
+		run.Abort(&mgn.runState, "stale {{.TypePrefix}}Gid")
 	}
 	object = &mgn.objects[slot]
 }
@@ -135,7 +170,7 @@ func (mgn *{{.TypePrefix}}Mgn) Get(gid {{.TypePrefix}}Gid) (object *{{.TypePrefi
 // GidOfSlot returns the Gid of the object allocated slot-th.
 func (mgn *{{.TypePrefix}}Mgn) GidOfSlot(slot i32) (gid {{.TypePrefix}}Gid) {
 	if slot < 0 || slot >= mgn.count {
-		run.Abort("{{.TypePrefix}}Mgn has no such slot")
+		run.Abort(&mgn.runState, "{{.TypePrefix}}Mgn has no such slot")
 	}
 	gid.{{.TypePrefix}}GidI64 = ({{.TypePrefix}}GidTypeTag << AgentGidTypeTagShift) | (i32.i64(AgentGidGenerationFirst) << AgentGidGenerationShift) | i32.i64(slot)
 }
@@ -155,33 +190,23 @@ func (mgn *{{.TypePrefix}}Mgn) Full() (full bool) {
 	full = mgn.count >= {{.Capacity}}
 }
 {{- else -}}
-// {{.TypePrefix}}Mgn holds the live {{.TypePrefix}}Def
-// objects, the only place one is allocated and released. A released slot
-// goes back on the free list and its generation moves on, so a Gid kept
-// past its Release is caught.
-type {{.TypePrefix}}Mgn struct {
-	objects [{{.Capacity}}]{{.TypePrefix}}Def
-	generations [{{.Capacity}}]i32
-	live [{{.Capacity}}]bool
-	freeSlots [{{.Capacity}}]i32
-	freeCount i32
-}
-
-// Init empties the manager. Slot 0 is the first one Alloc takes.
-func (mgn *{{.TypePrefix}}Mgn) Init() {
+// Init empties the manager and keeps runState to stop the run with. Slot 0
+// is the first one Alloc takes.
+func (mgn *{{.TypePrefix}}Mgn) Init(runState run.State) {
 	for slot := 0; slot < {{.Capacity}}; slot++ {
 		mgn.generations[slot] = AgentGidGenerationFirst
 		mgn.live[slot] = false
 		mgn.freeSlots[slot] = {{.Capacity}} - 1 - slot
 	}
 	mgn.freeCount = {{.Capacity}}
+	mgn.runState = runState
 }
 
 // Alloc takes a free slot, zeroed, and returns its Gid. A caller with its
 // own message for a full manager checks Full first.
 func (mgn *{{.TypePrefix}}Mgn) Alloc() (gid {{.TypePrefix}}Gid) {
 	if mgn.freeCount <= 0 {
-		run.Abort("{{.TypePrefix}}Mgn is full")
+		run.Abort(&mgn.runState, "{{.TypePrefix}}Mgn is full")
 	}
 	mgn.freeCount = mgn.freeCount - 1
 	var slot i32 = mgn.freeSlots[mgn.freeCount]
@@ -238,15 +263,19 @@ func generatedFilesFormat() (map[string][]byte, error) {
 	}
 	files[typeTagFile] = tags.Bytes()
 	for _, kind := range slotStoreKinds {
-		var gid, store bytes.Buffer
+		var gid, store, operations bytes.Buffer
 		if err := gidTemplate.Execute(&gid, kind); err != nil {
 			return nil, err
 		}
-		if err := storeTemplate.Execute(&store, kind); err != nil {
+		if err := mgnNounTemplate.Execute(&store, kind); err != nil {
+			return nil, err
+		}
+		if err := mgnOperationsTemplate.Execute(&operations, kind); err != nil {
 			return nil, err
 		}
 		files[kind.GidFile] = gid.Bytes()
 		files[kind.StoreFile] = store.Bytes()
+		files[kind.OperationsFile] = operations.Bytes()
 	}
 	return files, nil
 }

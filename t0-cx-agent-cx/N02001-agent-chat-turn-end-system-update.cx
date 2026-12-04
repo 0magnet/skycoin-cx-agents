@@ -36,7 +36,7 @@ func agentChatTurnEndSystemUpdate(state *AgentState) { global agentChatReplyFail
 		content.AgentChatReplyTextStr = llmReply.outputText.AgentLlmOutputTextStr
 	}
 	if state.chatReplyOrder.replyCount >= AgentChatReplyCapacity || state.chatReplyMgn.Full() {
-		run.Abort("more replies than the outbound queue holds")
+		run.Abort(&state.runState, "more replies than the outbound queue holds")
 	}
 	var chatReplyGid AgentChatReplyGid = state.chatReplyMgn.Alloc()
 	var chatReply *AgentChatReplyDef = state.chatReplyMgn.Get(chatReplyGid)

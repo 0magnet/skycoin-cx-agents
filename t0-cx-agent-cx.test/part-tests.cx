@@ -1,6 +1,6 @@
 package main
 
-import "json"
+import "run"
 import "texts"
 
 // part-tests.cx tests each part of cx-agent on its own, and the tick
@@ -47,8 +47,10 @@ func testReport(group str, summary str) (failed bool) { global gTestFailed, gTes
 }
 
 func testManagers() (failed bool) {
+	var runState run.State
+	run.StateInit(&runState)
 	var requests AgentChatUserRequestMgn
-	requests.Init()
+	requests.Init(runState)
 	testExpectNumber(requests.Cap(), 64, "capacity")
 	var first AgentChatUserRequestGid = requests.Alloc()
 	var second AgentChatUserRequestGid = requests.Alloc()
@@ -66,13 +68,13 @@ func testManagers() (failed bool) {
 	var kept *AgentChatUserRequestDef = requests.Get(second)
 	testExpectText(kept.content.AgentChatUserRequestTextStr, "kept", "object kept")
 	var turns AgentChatTurnMgn
-	turns.Init()
+	turns.Init(runState)
 	var turn AgentChatTurnGid = turns.Alloc()
 	testExpect(turns.Full(), "a capacity of 1 is full after one")
 	turns.Release(turn)
 	testExpect(!turns.Full(), "and free after its release")
 	var overrides AgentClockOverrideMgn
-	overrides.Init()
+	overrides.Init(runState)
 	var override *AgentClockOverrideDef = overrides.Get(overrides.Alloc())
 	override.unixSeconds = 5L
 	var again *AgentClockOverrideDef = overrides.Get(overrides.GidOfSlot(0))
@@ -83,7 +85,9 @@ func testManagers() (failed bool) {
 
 func testSettings() (failed bool) {
 	var settings AgentSettings
-	agentSettingsRead(&settings)
+	var runState run.State
+	run.StateInit(&runState)
+	agentSettingsRead(&settings, &runState)
 	testExpectNumber(settings.hostCallMode, AgentHostCallModeRecord, "mode")
 	testExpectText(settings.modelName.AgentModelIdentifierNameStr, "test-model", "model")
 	testExpect(settings.codeToolCheck && !settings.codeToolRunCx, "code tools")
@@ -100,9 +104,10 @@ func testSettings() (failed bool) {
 func testText() (failed bool) {
 	testExpectText(texts.ReplaceAll("a.b.c", ".", "--"), "a--b--c", "replace all")
 	testExpectText(texts.ReplaceAll("abc", "x", "y"), "abc", "replace none")
+	var recording AgentHostCallRecording
 	var raw str = "a\\b\tc\nd\re"
-	testExpectText(texts.RecordingFieldEscape(raw), "a\\\\b\\tc\\nd\\re", "recording field escape")
-	testExpectText(texts.RecordingFieldUnescape(texts.RecordingFieldEscape(raw)), raw, "recording field round trip")
+	testExpectText(recording.FieldEscape(raw), "a\\\\b\\tc\\nd\\re", "recording field escape")
+	testExpectText(recording.FieldUnescape(recording.FieldEscape(raw)), raw, "recording field round trip")
 	var line str
 	var next i32
 	line, next = texts.LineRead("one\ntwo", 0)
@@ -166,10 +171,12 @@ func testToolTurnFinish(state *AgentState) {
 }
 
 func testRecording() (failed bool) {
+	var runState run.State
+	run.StateInit(&runState)
 	var recording AgentHostCallRecording
 	var lines AgentHostCallRecordingLineMgn
-	lines.Init()
-	recording.KindNamesSet()
+	lines.Init(runState)
+	recording.Init(runState)
 	testExpectNumber(recording.KindResolve(AgentHostCallKindName{AgentHostCallKindNameStr: "net-reply"}), AgentHostCallKindNetReply, "kind of name")
 	testExpectNumber(recording.KindResolve(AgentHostCallKindName{AgentHostCallKindNameStr: "nothing"}), AgentHostCallKindUnknown, "unknown kind")
 	recording.AppendFullCheck(lines.Full())
@@ -351,27 +358,28 @@ func testConversation() (failed bool) {
 }
 
 // testDecodeExpect decodes the JSON string body encoded and wants decoded.
-func testDecodeExpect(table []str, encoded str, decoded str, what str) {
+func testDecodeExpect(textsState *texts.State, encoded str, decoded str, what str) {
 	var body AgentLlmHttpResponseBodyJsonText = AgentLlmHttpResponseBodyJsonText{AgentLlmHttpResponseBodyJsonTextStr: encoded}
 	var bytes []ui8 = string.BytesOfString(encoded)
-	testExpectText(json.StringDecode(table, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, 0, len(bytes)), decoded, what)
+	testExpectText(texts.JsonStringDecode(textsState, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, 0, len(bytes)), decoded, what)
 }
 
 // The decoded strings below are what JsonDecode of origin/main returned for
 // each case, on the old loop and on vm.
 func testLlmReplyJsonStringDecode() (failed bool) {
-	var table []str = texts.ByteTableBuild()
-	testDecodeExpect(table, "plain text", "plain text", "no backslash")
-	testDecodeExpect(table, "a\134nb\134tc\134rd\134be\134ff", "a\012b\011c\015d\010e\014f", "control escapes")
-	testDecodeExpect(table, "q\134\042b\134\134s\134/x\134a", "q\042b\134s/xa", "other escapes as the byte")
-	testDecodeExpect(table, "caf\134u00e9", "caf\303\251", "two bytes")
-	testDecodeExpect(table, "\134u20ac!", "\342\202\254!", "three bytes")
-	testDecodeExpect(table, "\134ud83d\134ude00.", "\360\237\230\200.", "surrogate pair, four bytes")
-	testDecodeExpect(table, "\134ud83dx", "\355\240\275x", "lone high surrogate as three bytes")
-	testDecodeExpect(table, "\134ud83d\134u0041", "\355\240\275A", "high surrogate without a low one")
-	testDecodeExpect(table, "\134ude00", "\355\270\200", "lone low surrogate")
-	testDecodeExpect(table, "\134u12G4z", "\357\277\275z", "bad hex as U+FFFD")
-	testDecodeExpect(table, "\134u0000end", "\000end", "NUL")
+	var textsState texts.State
+	texts.StateInit(&textsState)
+	testDecodeExpect(&textsState, "plain text", "plain text", "no backslash")
+	testDecodeExpect(&textsState, "a\134nb\134tc\134rd\134be\134ff", "a\012b\011c\015d\010e\014f", "control escapes")
+	testDecodeExpect(&textsState, "q\134\042b\134\134s\134/x\134a", "q\042b\134s/xa", "other escapes as the byte")
+	testDecodeExpect(&textsState, "caf\134u00e9", "caf\303\251", "two bytes")
+	testDecodeExpect(&textsState, "\134u20ac!", "\342\202\254!", "three bytes")
+	testDecodeExpect(&textsState, "\134ud83d\134ude00.", "\360\237\230\200.", "surrogate pair, four bytes")
+	testDecodeExpect(&textsState, "\134ud83dx", "\355\240\275x", "lone high surrogate as three bytes")
+	testDecodeExpect(&textsState, "\134ud83d\134u0041", "\355\240\275A", "high surrogate without a low one")
+	testDecodeExpect(&textsState, "\134ude00", "\355\270\200", "lone low surrogate")
+	testDecodeExpect(&textsState, "\134u12G4z", "\357\277\275z", "bad hex as U+FFFD")
+	testDecodeExpect(&textsState, "\134u0000end", "\000end", "NUL")
 	failed = testReport("llm-reply-json-string-decode", "the bytes of origin/main's decode: escapes, UTF-8 of 1 to 4 bytes, surrogates, bad hex")
 }
 
@@ -410,8 +418,9 @@ func testRequestBodyWrite(state *AgentState) (body str) {
 // for the same request and entries, on the old loop and on vm. The HTTP
 // call system writes the body it encodes to net-request.json in live mode.
 func testLlmRequestJsonEncode() (failed bool) {
-	var escapeTable json.StringEscapeTable = json.StringEscapeTableBuild(texts.ByteTableBuild())
-	testExpectText(json.StringQuote(&escapeTable, "a\"b\\c\nd\te\001f"), "\"a\\\"b\\\\c\\nd\\te\\u0001f\"", "quote")
+	var textsState texts.State
+	texts.StateInit(&textsState)
+	testExpectText(texts.JsonStringQuote(&textsState, "a\"b\\c\nd\te\001f"), "\"a\\\"b\\\\c\\nd\\te\\u0001f\"", "quote")
 	var state *AgentState = testStateStart(AgentHostCallModeLive)
 	state.settings.modelName.AgentModelIdentifierNameStr = "m\t\"x\""
 	state.settings.hostClientCommand.AgentHostCallCommandLineTextStr = "no-such-host-client"
