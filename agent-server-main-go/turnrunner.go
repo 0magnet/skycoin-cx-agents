@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 )
@@ -132,7 +131,7 @@ func (s *server) runClientCommandOutput(ctx context.Context, found *run, directo
 		return filepath.Join(directory, name)
 	}
 	if operation == "listdir" {
-		listing, err := clientListDirText(path(*root))
+		listing, err := api.RunClientListDirText(path(*root))
 		return []byte(listing), err
 	}
 	if err := s.runClientTurnCheck(found); err != nil {
@@ -159,44 +158,4 @@ func (s *server) runClientCommandOutput(ctx context.Context, found *run, directo
 		return []byte(output), err
 	}
 	return nil, fmt.Errorf("unknown client operation %q", operation)
-}
-
-// osprocCommandWords splits an osproc.Run command into its words as
-// skycoin-cx does: at spaces, tabs and line ends, with single or double
-// quotes grouping a word and no escapes. It returns false for an
-// unterminated quote.
-func osprocCommandWords(command string) ([]string, bool) {
-	var words []string
-	var word strings.Builder
-	inWord := false
-	var quote rune
-	for _, c := range command {
-		switch {
-		case quote != 0:
-			if c == quote {
-				quote = 0
-			} else {
-				word.WriteRune(c)
-			}
-		case c == '\'' || c == '"':
-			quote = c
-			inWord = true
-		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
-			if inWord {
-				words = append(words, word.String())
-				word.Reset()
-				inWord = false
-			}
-		default:
-			word.WriteRune(c)
-			inWord = true
-		}
-	}
-	if quote != 0 {
-		return words, false
-	}
-	if inWord {
-		words = append(words, word.String())
-	}
-	return words, true
 }

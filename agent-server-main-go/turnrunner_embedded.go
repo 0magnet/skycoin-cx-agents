@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 	valuetypes "github.com/skycoin/skycoin-cx/t0-cx-core-valuetypes"
 	cx "github.com/skycoin/skycoin-cx/t11-cx-command-cx"
 	fileopcodes "github.com/skycoin/skycoin-cx/t5-cx-library-fileopcodes"
@@ -100,7 +101,7 @@ func (turnRunnerEmbedded) turnProgramRun(ctx context.Context, program turnProgra
 	if err != nil {
 		return turnProgramEnd{exitCode: -1, err: err}
 	}
-	clientWords, closed := osprocCommandWords(program.clientCommand)
+	clientWords, closed := api.RunClientCommandWords(program.clientCommand)
 	if !closed || len(clientWords) == 0 {
 		return turnProgramEnd{exitCode: -1, err: fmt.Errorf("the client command %q has no words", program.clientCommand)}
 	}
@@ -134,7 +135,7 @@ func (state *turnEmbeddedRun) programRun(options turnEmbeddedOptions) (code int)
 // the answer to maxSize and traces it. A cancelled turn gets the start failed
 // result, and the stop context ends the run.
 func (state *turnEmbeddedRun) osprocAnswer(command []byte, maxSize int32, timeoutMs int32, directory []byte) (runError int32, exitCode int32, answer []byte) {
-	words, closed := osprocCommandWords(string(command))
+	words, closed := api.RunClientCommandWords(string(command))
 	switch {
 	case state.ctx.Err() != nil:
 		return state.osprocAnswerCancelled()
