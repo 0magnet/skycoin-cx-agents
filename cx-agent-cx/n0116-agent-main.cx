@@ -1,7 +1,8 @@
 package main
 
-// main empties the managers of the one AgentState, sets it up and runs the
-// tick loop until the user requests run out. One tick calls each system
+// main empties the managers of the one AgentState, sets it up, loads what
+// the run starts from and runs the tick loop until the user requests run
+// out, then finishes the run. One tick calls each system
 // once, in this order: take a user request, build the LLM request, make
 // the HTTP call, parse the reply, run the tool calls, end the turn, print
 // the replies. The loop is single threaded, like the loop of a game.
@@ -9,6 +10,7 @@ func main() { global gAgentState
 	var state *AgentState = &gAgentState
 	agentStateInit(state)
 	agentExecutionSetup(state)
+	agentStorageLoad(state)
 	for !state.chatUserRequestsExhausted {
 		agentChatUserRequestTakeSystemUpdate(state)
 		agentLlmRequestBuildSystemUpdate(state)

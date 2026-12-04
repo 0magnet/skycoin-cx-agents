@@ -6,6 +6,7 @@ package main
 func main() { global gAgentState
 	agentStateInit(&gAgentState)
 	agentExecutionSetup(&gAgentState)
+	agentStorageLoad(&gAgentState)
 	tuiSessionRun(TuiAgentName{TuiAgentNameStr: "cx-agent"})
 	agentExecutionFinish(&gAgentState)
 }

@@ -14,8 +14,8 @@ func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, g
 	}
 	gTuiState.turnCount = gTuiState.turnCount + 1
 	gTuiState.turnModelRoundCount = 0
-	agentChatUserRequestOrderEmpty(&state.chatUserRequestOrder, &state.chatUserRequestMgn)
-	agentChatUserRequestOrderAppend(&state.chatUserRequestOrder, &state.chatUserRequestMgn, AgentChatChannelName{AgentChatChannelNameStr: "cli"}, AgentChatConversationIdentifier{AgentChatConversationIdentifierStr: "1"}, userRequest)
+	tuiAgentUserRequestOrderEmpty(state)
+	tuiAgentUserRequestOrderAppend(state, userRequest)
 	agentChatUserRequestTakeSystemUpdate(state)
 	if state.chatUserRequestsExhausted {
 		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")

@@ -36,7 +36,37 @@ func agentSettingsRead(settings *AgentSettings) { global os.Args
 		var argument str = os.Args[argumentIndex]
 		var equals i32 = string.ByteIndexOfFirstSubstring(argument, "=")
 		if texts.StartsWith(argument, "++") && equals > 2 {
-			var name i32 = agentSettingsArgumentResolve(string.SubstringByByteRange(argument, 2, equals))
+			var argumentName str = string.SubstringByByteRange(argument, 2, equals)
+			var name i32 = AgentSettingsArgumentUnknown
+			if string.EqualityByByteValue(argumentName, "task") {
+				name = AgentSettingsArgumentTask
+			} else if string.EqualityByByteValue(argumentName, "host-calls") {
+				name = AgentSettingsArgumentHostCalls
+			} else if string.EqualityByByteValue(argumentName, "recording-file") {
+				name = AgentSettingsArgumentRecordingFile
+			} else if string.EqualityByByteValue(argumentName, "inbound-file") {
+				name = AgentSettingsArgumentInboundFile
+			} else if string.EqualityByByteValue(argumentName, "clock-override-file") {
+				name = AgentSettingsArgumentClockOverrideFile
+			} else if string.EqualityByByteValue(argumentName, "host-client-command") {
+				name = AgentSettingsArgumentHostClientCommand
+			} else if string.EqualityByByteValue(argumentName, "model-backend-url") {
+				name = AgentSettingsArgumentModelBackendUrl
+			} else if string.EqualityByByteValue(argumentName, "model-name") {
+				name = AgentSettingsArgumentModelName
+			} else if string.EqualityByByteValue(argumentName, "code-tools-enabled") {
+				name = AgentSettingsArgumentCodeToolsEnabled
+			} else if string.EqualityByByteValue(argumentName, "code-tool-command") {
+				name = AgentSettingsArgumentCodeToolCommand
+			} else if string.EqualityByByteValue(argumentName, "transcript-file") {
+				name = AgentSettingsArgumentTranscriptFile
+			} else if string.EqualityByByteValue(argumentName, "round-timings-file") {
+				name = AgentSettingsArgumentRoundTimingsFile
+			} else if string.EqualityByByteValue(argumentName, "replay-file-writes") {
+				name = AgentSettingsArgumentReplayFileWrites
+			} else if string.EqualityByByteValue(argumentName, "image-paths") {
+				name = AgentSettingsArgumentImagePaths
+			}
 			var value str = string.SubstringByByteRange(argument, equals + 1, string.ByteLength(argument))
 			if name == AgentSettingsArgumentTask {
 				settings.oneShotTask.AgentChatUserRequestTextStr = value

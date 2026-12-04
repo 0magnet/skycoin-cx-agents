@@ -32,18 +32,18 @@ type slotStoreKind struct {
 
 // slotStoreKinds holds the type tags of the plan of skycoin-cx-agents #14.
 var slotStoreKinds = []slotStoreKind{
-	{"AgentChatUserRequest", 0x01, 64, false, "n0075-agent-chat-user-request-gid.cx", "n0077-agent-chat-user-request-mgn.cx"},
-	{"AgentChatTurn", 0x02, 1, false, "n0128-agent-chat-turn-gid.cx", "n0130-agent-chat-turn-mgn.cx"},
-	{"AgentLlmConversationEntry", 0x03, 64, false, "n0085-agent-llm-conversation-entry-gid.cx", "n0087-agent-llm-conversation-entry-mgn.cx"},
-	{"AgentBuiltinToolDefinition", 0x04, 8, true, "n0092-agent-builtin-tool-definition-gid.cx", "n0094-agent-builtin-tool-definition-mgn.cx"},
-	{"AgentBuiltinToolCall", 0x05, 256, false, "n0082-agent-builtin-tool-call-gid.cx", "n0084-agent-builtin-tool-call-mgn.cx"},
-	{"AgentLlmRequest", 0x06, 1, false, "n0111-agent-llm-request-gid.cx", "n0113-agent-llm-request-mgn.cx"},
-	{"AgentLlmReply", 0x07, 1, false, "n0108-agent-llm-reply-gid.cx", "n0110-agent-llm-reply-mgn.cx"},
-	{"AgentLlmHttpCallTiming", 0x08, 1024, true, "n0105-agent-llm-http-call-timing-gid.cx", "n0107-agent-llm-http-call-timing-mgn.cx"},
-	{"AgentHostCallRecordingLine", 0x09, 4096, true, "n0053-agent-host-call-recording-line-gid.cx", "n0055-agent-host-call-recording-line-mgn.cx"},
-	{"AgentClockOverride", 0x0A, 256, true, "n0057-agent-clock-override-gid.cx", "n0059-agent-clock-override-mgn.cx"},
-	{"AgentWorkspaceFileAccessLogEntry", 0x0B, 512, true, "n0067-agent-workspace-file-access-log-entry-gid.cx", "n0069-agent-workspace-file-access-log-entry-mgn.cx"},
-	{"AgentChatReply", 0x0C, 64, false, "n0122-agent-chat-reply-gid.cx", "n0124-agent-chat-reply-mgn.cx"},
+	{"AgentChatUserRequest", 0x01, 64, false, "n0068-agent-chat-user-request-gid.cx", "n0070-agent-chat-user-request-mgn.cx"},
+	{"AgentChatTurn", 0x02, 1, false, "n0100-agent-chat-turn-gid.cx", "n0102-agent-chat-turn-mgn.cx"},
+	{"AgentLlmConversationEntry", 0x03, 64, false, "n0075-agent-llm-conversation-entry-gid.cx", "n0077-agent-llm-conversation-entry-mgn.cx"},
+	{"AgentBuiltinToolDefinition", 0x04, 8, true, "n0079-agent-builtin-tool-definition-gid.cx", "n0081-agent-builtin-tool-definition-mgn.cx"},
+	{"AgentBuiltinToolCall", 0x05, 256, false, "n0072-agent-builtin-tool-call-gid.cx", "n0074-agent-builtin-tool-call-mgn.cx"},
+	{"AgentLlmRequest", 0x06, 1, false, "n0089-agent-llm-request-gid.cx", "n0091-agent-llm-request-mgn.cx"},
+	{"AgentLlmReply", 0x07, 1, false, "n0086-agent-llm-reply-gid.cx", "n0088-agent-llm-reply-mgn.cx"},
+	{"AgentLlmHttpCallTiming", 0x08, 1024, true, "n0083-agent-llm-http-call-timing-gid.cx", "n0085-agent-llm-http-call-timing-mgn.cx"},
+	{"AgentHostCallRecordingLine", 0x09, 4096, true, "n0052-agent-host-call-recording-line-gid.cx", "n0054-agent-host-call-recording-line-mgn.cx"},
+	{"AgentClockOverride", 0x0A, 256, true, "n0056-agent-clock-override-gid.cx", "n0058-agent-clock-override-mgn.cx"},
+	{"AgentWorkspaceFileAccessLogEntry", 0x0B, 512, true, "n0064-agent-workspace-file-access-log-entry-gid.cx", "n0066-agent-workspace-file-access-log-entry-mgn.cx"},
+	{"AgentChatReply", 0x0C, 64, false, "n0095-agent-chat-reply-gid.cx", "n0097-agent-chat-reply-mgn.cx"},
 }
 
 const typeTagFile = "n0044-agent-gid-type-tag-values.cx"

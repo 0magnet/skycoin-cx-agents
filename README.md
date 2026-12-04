@@ -150,15 +150,24 @@ Every file of `cx-agent-cx` holds one function, one type with its methods, or
 one constant group, and is named `n0001-name.cx` in import order. A str that
 carries meaning is held in a one-field struct named for what it holds, such as
 `AgentChatUserRequestText` or `AgentFileSystemPathSandboxText`, as CX takes no
-`type X str`. Only the text helpers work on plain str.
+`type X str`. Only the module functions work on plain str.
 
-`main` in `n0147-agent-main.cx` runs one single threaded tick loop like a
-game loop until the requests run out. Each tick calls seven systems in order,
-free update functions that hold no data: take a user request, build the LLM
-request, make the HTTP call, parse the reply, run the tool calls, end the
-turn, print the replies. Each acts only on a turn in its own phase. There is
-no recursion, no callback and no interface; tools are dispatched on an
-integer kind.
+Code that would call deeper lives in module folders nested in `cx-agent-cx`,
+each its own cx package at a lower tier: `t0-texts` (the str helpers and
+the recording field escape), `t0-run` (`run.Abort`, which prints FATAL and
+exits 3) and `t1-json` (the JSON string escape, quote and decode). Inside
+one module a call chain is at most three levels: `main`, then a stage or a
+system, then a manager or object function, which calls nothing else in the
+module. Flat code in a system is preferred over a helper.
+
+`main` in `n0116-agent-main.cx` calls `agentStateInit` and the setup and
+load stages, runs one single threaded tick loop like a game loop until the
+requests run out, and calls the finish stage. Each tick calls seven systems
+in order, free update functions that hold no data: take a user request,
+build the LLM request, make the HTTP call, parse the reply, run the tool
+calls, end the turn, print the replies. Each acts only on a turn in its own
+phase. There is no recursion, no callback and no interface; tools are
+dispatched on an integer kind.
 
 JSON exists only at the HTTP boundary. The request is the typed
 `AgentLlmRequest` until `agentLlmHttpCallSystemUpdate` encodes it once, and

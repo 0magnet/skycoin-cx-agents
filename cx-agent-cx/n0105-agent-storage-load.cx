@@ -1,0 +1,128 @@
+package main
+
+import "run"
+import "texts"
+import "sys/string"
+
+// agentStorageLoad is the load stage main calls after the setup: it reads
+// what a run starts from. A replay reads the recording into lines, the kind
+// of each parsed once. Live and record mode read the ++clock-override-file
+// values, one unix time per line, past the capacity dropped, and the user
+// requests: ++task as one, else one per line of the ++inbound-file file as
+// channel, chat id and text, tab separated and escaped as the recording is.
+func agentStorageLoad(state *AgentState) {
+	if state.settings.hostCallMode == HostCallModeReplay {
+		var tapeText AgentFileSystemFileContentText
+		var tapeFound bool
+		tapeText, tapeFound = state.fileSystem.TextRead(state.settings.recordingFilePath)
+		if !tapeFound {
+			run.Abort(string.Concatenation("cannot read tape ", state.settings.recordingFilePath.AgentFileSystemPathHostTextStr))
+		}
+		var tapeLength i32 = string.ByteLength(tapeText.AgentFileSystemFileContentTextStr)
+		var tapeStart i32 = 0
+		for tapeStart < tapeLength {
+			var tapeLineRest str = string.SubstringByByteRange(tapeText.AgentFileSystemFileContentTextStr, tapeStart, string.ByteLength(tapeText.AgentFileSystemFileContentTextStr))
+			var tapeLineNewline i32 = string.ByteIndexOfFirstSubstring(tapeLineRest, "\n")
+			var tapeLine str = tapeLineRest
+			var tapeNext i32 = string.ByteLength(tapeText.AgentFileSystemFileContentTextStr)
+			if tapeLineNewline >= 0 {
+				tapeLine = string.SubstringByByteRange(tapeLineRest, 0, tapeLineNewline)
+				tapeNext = tapeStart + tapeLineNewline + 1
+			}
+			tapeStart = tapeNext
+			if string.ByteLength(tapeLine) > 0 {
+				if state.hostCallRecordingLineMgn.Full() {
+					run.Abort(string.Concatenation("the tape holds more records than ", i32.str(RecordingLineCapacity)))
+				}
+				var tab i32 = string.ByteIndexOfFirstSubstring(tapeLine, "\t")
+				var name AgentHostCallKindName = AgentHostCallKindName{AgentHostCallKindNameStr: tapeLine}
+				if tab >= 0 {
+					name.AgentHostCallKindNameStr = string.SubstringByByteRange(tapeLine, 0, tab)
+				}
+				var parsed *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.Get(state.hostCallRecordingLineMgn.Alloc())
+				parsed.kindCode = state.recording.KindResolve(name)
+				parsed.lineEscapedText.AgentHostCallRecordingEscapedTextStr = tapeLine
+			}
+		}
+		return
+	}
+	if string.ByteLength(state.settings.clockOverrideFilePath.AgentFileSystemPathHostTextStr) > 0 {
+		var clockText AgentFileSystemFileContentText
+		var clockFound bool
+		clockText, clockFound = state.fileSystem.TextRead(state.settings.clockOverrideFilePath)
+		if !clockFound {
+			run.Abort(string.Concatenation("cannot read clock values ", state.settings.clockOverrideFilePath.AgentFileSystemPathHostTextStr))
+		}
+		var clockLength i32 = string.ByteLength(clockText.AgentFileSystemFileContentTextStr)
+		var clockStart i32 = 0
+		for clockStart < clockLength {
+			var clockLineRest str = string.SubstringByByteRange(clockText.AgentFileSystemFileContentTextStr, clockStart, string.ByteLength(clockText.AgentFileSystemFileContentTextStr))
+			var clockLineNewline i32 = string.ByteIndexOfFirstSubstring(clockLineRest, "\n")
+			var clockLine str = clockLineRest
+			var clockNext i32 = string.ByteLength(clockText.AgentFileSystemFileContentTextStr)
+			if clockLineNewline >= 0 {
+				clockLine = string.SubstringByByteRange(clockLineRest, 0, clockLineNewline)
+				clockNext = clockStart + clockLineNewline + 1
+			}
+			clockStart = clockNext
+			if string.ByteLength(clockLine) > 0 && !state.clockOverrideMgn.Full() {
+				var override *AgentClockOverrideDef = state.clockOverrideMgn.Get(state.clockOverrideMgn.Alloc())
+				override.unixSeconds = string.ParseDecimalI64(clockLine)
+			}
+		}
+	}
+	var order *AgentChatUserRequestOrder = &state.chatUserRequestOrder
+	if state.settings.oneShot {
+		if order.userRequestCount >= AgentChatUserRequestCapacity || state.chatUserRequestMgn.Full() {
+			run.Abort(string.Concatenation("more inbound messages than ", i32.str(AgentChatUserRequestCapacity)))
+		}
+		var taskGid AgentChatUserRequestGid = state.chatUserRequestMgn.Alloc()
+		var task *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(taskGid)
+		task.channel.AgentChatChannelNameStr = "cli"
+		task.conversationIdentifier.AgentChatConversationIdentifierStr = "1"
+		task.content = state.settings.oneShotTask
+		order.userRequestGids[order.userRequestCount] = taskGid
+		order.userRequestCount = order.userRequestCount + 1
+		return
+	}
+	var inboundText AgentFileSystemFileContentText
+	var inboundFound bool
+	inboundText, inboundFound = state.fileSystem.TextRead(state.settings.inboundFilePath)
+	if !inboundFound {
+		run.Abort(string.Concatenation("cannot read inbound messages ", state.settings.inboundFilePath.AgentFileSystemPathHostTextStr))
+	}
+	var inboundLength i32 = string.ByteLength(inboundText.AgentFileSystemFileContentTextStr)
+	var inboundStart i32 = 0
+	for inboundStart < inboundLength {
+		var lineRest str = string.SubstringByByteRange(inboundText.AgentFileSystemFileContentTextStr, inboundStart, string.ByteLength(inboundText.AgentFileSystemFileContentTextStr))
+		var lineNewline i32 = string.ByteIndexOfFirstSubstring(lineRest, "\n")
+		var line str = lineRest
+		var next i32 = string.ByteLength(inboundText.AgentFileSystemFileContentTextStr)
+		if lineNewline >= 0 {
+			line = string.SubstringByByteRange(lineRest, 0, lineNewline)
+			next = inboundStart + lineNewline + 1
+		}
+		inboundStart = next
+		if string.ByteLength(line) > 0 {
+			var firstTab i32 = string.ByteIndexOfFirstSubstring(line, "\t")
+			var rest AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
+			if firstTab >= 0 {
+				rest.AgentHostCallRecordingEscapedTextStr = string.SubstringByByteRange(line, firstTab + 1, string.ByteLength(line))
+			}
+			var secondTab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallRecordingEscapedTextStr, "\t")
+			if firstTab < 0 || secondTab < 0 {
+				run.Abort("an inbound line needs channel, chat id and content")
+			}
+			if order.userRequestCount >= AgentChatUserRequestCapacity || state.chatUserRequestMgn.Full() {
+				run.Abort(string.Concatenation("more inbound messages than ", i32.str(AgentChatUserRequestCapacity)))
+			}
+			var requestGid AgentChatUserRequestGid = state.chatUserRequestMgn.Alloc()
+			var request *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(requestGid)
+			request.channel.AgentChatChannelNameStr = texts.RecordingFieldUnescape(string.SubstringByByteRange(line, 0, firstTab))
+			request.conversationIdentifier.AgentChatConversationIdentifierStr = texts.RecordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, secondTab))
+			request.content.AgentChatUserRequestTextStr = texts.RecordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, secondTab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr)))
+			order.userRequestGids[order.userRequestCount] = requestGid
+			order.userRequestCount = order.userRequestCount + 1
+		}
+	}
+}

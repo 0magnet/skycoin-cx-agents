@@ -30,13 +30,6 @@ func (cursor *AgentLlmReplyJsonParseCursor) ContentBlockReset(start i32) {
 	}
 }
 
-// ValueRangeKeep keeps the range of the string value of key.
-func (cursor *AgentLlmReplyJsonParseCursor) ValueRangeKeep(key i32, start i32, end i32) {
-	cursor.valueStarts[key] = start
-	cursor.valueEnds[key] = end
-	cursor.valuePresent[key] = true
-}
-
 // StringValueKeep takes a string value of body at depth: the stop reason
 // into reply, the type of a content block, or the range of a field of a
 // content block or of an argument of a tool input.
@@ -65,11 +58,15 @@ func (cursor *AgentLlmReplyJsonParseCursor) StringValueKeep(body *AgentLlmHttpRe
 				cursor.contentBlockKindCode = AgentLlmReplyContentBlockKindToolUse
 			}
 		} else if key == AgentLlmReplyJsonKeyText || key == AgentLlmReplyJsonKeyId || key == AgentLlmReplyJsonKeyName {
-			cursor.ValueRangeKeep(key, start, end)
+			cursor.valueStarts[key] = start
+			cursor.valueEnds[key] = end
+			cursor.valuePresent[key] = true
 		}
 		return
 	}
 	if depth == 4 && inInput && key != AgentLlmReplyJsonKeyOther {
-		cursor.ValueRangeKeep(key, start, end)
+		cursor.valueStarts[key] = start
+		cursor.valueEnds[key] = end
+		cursor.valuePresent[key] = true
 	}
 }

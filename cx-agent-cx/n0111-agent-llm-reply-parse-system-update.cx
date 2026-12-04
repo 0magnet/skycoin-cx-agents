@@ -113,7 +113,15 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 								if cursor.valuePresent[AgentLlmReplyJsonKeyName] {
 									call.name.AgentBuiltinToolIdentifierNameStr = json.StringDecode(state.textByteStringTable, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyName], cursor.valueEnds[AgentLlmReplyJsonKeyName])
 								}
-								call.kindCode = agentBuiltinToolDefinitionKindResolve(&state.builtinToolDefinitionMgn, call.name)
+								call.kindCode = AgentBuiltinToolKindUnknown
+								var definitionCount i32 = state.builtinToolDefinitionMgn.Len()
+								for kindIndex := 0; kindIndex < definitionCount; kindIndex++ {
+									var definition *AgentBuiltinToolDefinitionDef = state.builtinToolDefinitionMgn.Get(state.builtinToolDefinitionMgn.GidOfSlot(kindIndex))
+									// string on hot path: the name the LLM sent is compared once per call, at decode; dispatch after it is by kind
+									if call.kindCode == AgentBuiltinToolKindUnknown && definition.enabled && string.EqualityByByteValue(definition.name.AgentBuiltinToolIdentifierNameStr, call.name.AgentBuiltinToolIdentifierNameStr) {
+										call.kindCode = kindIndex
+									}
+								}
 								if cursor.valuePresent[AgentLlmReplyJsonKeyId] {
 									call.identifier.AgentBuiltinToolCallIdentifierStr = json.StringDecode(state.textByteStringTable, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyId], cursor.valueEnds[AgentLlmReplyJsonKeyId])
 								}
@@ -188,8 +196,17 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 	timing.idleBeforeNanoseconds = reply.encodeStartNanoseconds - state.llmHttpCallLastEndNanoseconds
 	state.llmHttpCallLastEndNanoseconds = decodeEnd
 	var callCount i32 = reply.builtinToolCallCount
+	var entryIndex i32 = state.llmConversationEntryOrder.entryCount
 	if parsed && reply.stopReasonCode == AgentLlmReplyStopReasonToolUse && callCount > 0 {
-		var entry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(agentLlmConversationEntryAppend(&state.llmConversationEntryOrder, &state.llmConversationEntryMgn, AgentLlmConversationEntryRoleAssistant, AgentLlmConversationEntryKindBuiltinToolCalls))
+		if entryIndex >= AgentLlmConversationEntryCapacity || state.llmConversationEntryMgn.Full() {
+			run.Abort("the conversation is full")
+		}
+		var entryGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.Alloc()
+		var entry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(entryGid)
+		entry.roleCode = AgentLlmConversationEntryRoleAssistant
+		entry.kindCode = AgentLlmConversationEntryKindBuiltinToolCalls
+		state.llmConversationEntryOrder.entryGids[entryIndex] = entryGid
+		state.llmConversationEntryOrder.entryCount = entryIndex + 1
 		for callIndex := 0; callIndex < callCount; callIndex++ {
 			entry.builtinToolCallGids[callIndex] = reply.builtinToolCallGids[callIndex]
 		}
@@ -205,8 +222,16 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 	if !parsed || string.ByteLength(reply.outputText.AgentLlmOutputTextStr) == 0 {
 		turn.failed = true
 	} else {
-		var textEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(agentLlmConversationEntryAppend(&state.llmConversationEntryOrder, &state.llmConversationEntryMgn, AgentLlmConversationEntryRoleAssistant, AgentLlmConversationEntryKindText))
+		if entryIndex >= AgentLlmConversationEntryCapacity || state.llmConversationEntryMgn.Full() {
+			run.Abort("the conversation is full")
+		}
+		var textEntryGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.Alloc()
+		var textEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(textEntryGid)
+		textEntry.roleCode = AgentLlmConversationEntryRoleAssistant
+		textEntry.kindCode = AgentLlmConversationEntryKindText
 		textEntry.assistantText = reply.outputText
+		state.llmConversationEntryOrder.entryGids[entryIndex] = textEntryGid
+		state.llmConversationEntryOrder.entryCount = entryIndex + 1
 	}
 	turn.phaseCode = AgentChatTurnPhaseTurnEnd
 }
