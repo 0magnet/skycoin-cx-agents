@@ -11,7 +11,7 @@ OUT = outside the LLM path (state, tool dispatch, storage, logging).
 Every OUT line carries a "JSON outside the LLM path" comment in the
 source. Files are named without their number, as femtoclaw-cx/NNN-NAME.cx.
 
-The JSON layer, json-kind-values to json-member-number-int (23 files,
+The JSON layer, json-kind-values to json-member-string (22 files,
 the port of cJSON): parse into a JsonTree, print, member lookup, string
 escape, number print. It serves both paths today. LLM path code in it:
 all of it. It is the codec to isolate, not a use of its own.

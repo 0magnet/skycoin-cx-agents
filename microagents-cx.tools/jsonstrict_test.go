@@ -74,13 +74,13 @@ func TestTapeJSONIsStrict(t *testing.T) {
 }
 
 // jsonLayerFiles are the files of the JSON layer, which each port holds
-// the same.
+// the same. zclaw alone also holds json-member-number-int.cx.
 var jsonLayerFiles = []string{"hex-digit.cx", "utf8-encode.cx", "json-kind-values.cx", "json-node.cx",
 	"json-tree.cx", "json-report.cx", "json-key-equal-fold.cx", "json-utf8-length.cx", "json-escape-string.cx",
 	"json-whitespace-skip.cx", "f64-decimal-digits.cx", "f64-format-g.cx", "json-number-overflows.cx",
 	"json-strtod.cx", "json-number-print.cx", "json-strtod-length.cx", "json-number-rfc.cx",
 	"json-hex-four-or-zero.cx", "json-parse-string.cx", "json-parse-value.cx", "json-parse.cx",
-	"json-print.cx", "json-item.cx", "json-member-string.cx", "json-member-number-int.cx"}
+	"json-print.cx", "json-item.cx", "json-member-string.cx"}
 
 // dateLayerFiles are the files of the date layer, which each port holds the
 // same. See docs/DateFormat.md.

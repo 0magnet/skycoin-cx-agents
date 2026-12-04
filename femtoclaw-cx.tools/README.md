@@ -88,47 +88,47 @@ int32 time, see [docs/DateFormat.md](../docs/DateFormat.md).
 | bus/message_bus.h : femto_msg_t | n0078-agent-chat-user-request.cx |
 | bus/message_bus.c : message_bus_pop_inbound (host call) | n0079-agent-chat-user-request-take.cx |
 | bus/message_bus.c : message_bus_pop_inbound, the strncpy into the request | n0080-agent-chat-user-request-fit.cx |
-| cJSON : parse into a tree, print unformatted, GetObjectItem, print_number, the shared JSON layer | n0081 to n0105 |
-| date_format.h : the shared date layer, yymmdd and yymmdd hhmmss on int32 time | n0106 to n0112 |
-| memory/memory_store.c : get_date_str and the daily note path | n0113-memory-daily-note-path-build.cx |
-| memory/memory_store.c : memory_read_long_term | n0114-memory-long-term-read.cx |
-| memory/memory_store.c : memory_read_recent | n0115-memory-recent-notes-read.cx |
-| (new) fgets into a fixed buffer | n0116-skill-file-line-read.cx |
-| skills/skill_loader.c : extract_title | n0117-skill-title-extract.cx |
-| skills/skill_loader.c : extract_description | n0118-skill-description-extract.cx |
-| skills/skill_loader.c : skill_loader_build_summary | n0119-skill-summary-build.cx |
-| agent/context_builder.c : append_file | n0120-system-prompt-file-append.cx |
-| agent/context_builder.c : context_build_system_prompt | n0121-system-prompt-build.cx |
-| memory/session_mgr.c : session_path | n0122-session-file-path-build.cx |
-| memory/session_mgr.c : session_append | n0123-agent-model-conversation-entry-role-word-format.cx, n0124-session-entry-append.cx |
-| memory/session_mgr.c : session_get_history_json | n0125-session-history-entries-read.cx |
-| tools/tool_registry.h : femto_tool_t | n0126-agent-builtin-tool-definition.cx |
-| tools/tool_registry.c : tool_registry_init | n0127-agent-builtin-tool-definitions-build.cx |
-| tools/tool_registry.c : build_tools_json | n0128-agent-builtin-tools-json-build.cx |
-| agent/agent_loop.c : the error and status replies | n0129-agent-execution-reply-values.cx |
-| harness.c : message_bus_push_outbound | n0130-agent-chat-reply-push.cx |
-| tools/tool_files.c : validate_path | n0131-agent-builtin-tool-path-valid.cx |
-| tools/tool_files.c : tool_read_file_execute | n0132-agent-builtin-tool-read-file-run.cx |
-| tools/tool_files.c : tool_write_file_execute | n0133-agent-builtin-tool-write-file-run.cx |
-| tools/tool_files.c : tool_edit_file_execute | n0134-agent-builtin-tool-edit-file-run.cx |
-| tools/tool_files.c : tool_list_dir_execute | n0135-agent-builtin-tool-list-dir-run.cx |
-| tools/tool_send_message.c : tool_send_message_execute | n0136-agent-builtin-tool-chat-reply-send-run.cx |
-| tools/tool_get_time.c : tool_get_time_execute | n0137-agent-builtin-tool-get-current-time-run.cx |
-| (new) code tool host call, run_cx and check through backendstore tool, see microagents-cx.tools/README.md | n0138-code-tool-live-run.cx, n0139-code-tool-run.cx |
-| harness.c : tool stubs | n0140-agent-builtin-tool-unavailable-output-format.cx |
-| tools/tool_registry.c : tool_registry_execute | n0141-agent-builtin-tool-kind-resolve.cx, n0142-agent-builtin-tool-call-run.cx |
-| llm/llm_proxy.h : llm_tool_call_t | n0143-agent-builtin-tool-call.cx |
-| llm/llm_proxy.h : llm_response_t | n0144-agent-model-reply.cx |
-| llm/llm_proxy.c : llm_chat_tools, the strncpy into llm_tool_call_t | n0145-agent-builtin-tool-call-part-fit.cx |
-| llm/llm_proxy.c : llm_chat_tools, request body | n0146-model-request-body-build.cx |
-| llm/llm_proxy.c : llm_chat_tools, response parsing | n0147-model-reply-parse.cx |
-| llm/llm_proxy.c : llm_chat_tools | n0148-model-round-run.cx |
-| agent/agent_loop.c : build_assistant_content | n0149-agent-model-reply-content-encode.cx |
-| agent/agent_loop.c : append_turn_context_prompt | n0150-system-prompt-turn-context-append.cx |
-| agent/agent_loop.c : build_tool_results | n0151-agent-builtin-tool-call-outputs-build.cx |
-| agent/agent_loop.c : agent_loop_task, one request | n0152-agent-chat-user-request-answer.cx |
-| agent/agent_loop.c : agent_loop_task, the loop | n0153-agent-loop-run.cx |
-| main/femto.c : app_main, reduced to start and stop | n0154-main.cx |
+| cJSON : parse into a tree, print unformatted, GetObjectItem, print_number, the shared JSON layer | n0081 to n0104 |
+| date_format.h : the shared date layer, yymmdd and yymmdd hhmmss on int32 time | n0105 to n0111 |
+| memory/memory_store.c : get_date_str and the daily note path | n0112-memory-daily-note-path-build.cx |
+| memory/memory_store.c : memory_read_long_term | n0113-memory-long-term-read.cx |
+| memory/memory_store.c : memory_read_recent | n0114-memory-recent-notes-read.cx |
+| (new) fgets into a fixed buffer | n0115-skill-file-line-read.cx |
+| skills/skill_loader.c : extract_title | n0116-skill-title-extract.cx |
+| skills/skill_loader.c : extract_description | n0117-skill-description-extract.cx |
+| skills/skill_loader.c : skill_loader_build_summary | n0118-skill-summary-build.cx |
+| agent/context_builder.c : append_file | n0119-system-prompt-file-append.cx |
+| agent/context_builder.c : context_build_system_prompt | n0120-system-prompt-build.cx |
+| memory/session_mgr.c : session_path | n0121-session-file-path-build.cx |
+| memory/session_mgr.c : session_append | n0122-agent-model-conversation-entry-role-word-format.cx, n0123-session-entry-append.cx |
+| memory/session_mgr.c : session_get_history_json | n0124-session-history-entries-read.cx |
+| tools/tool_registry.h : femto_tool_t | n0125-agent-builtin-tool-definition.cx |
+| tools/tool_registry.c : tool_registry_init | n0126-agent-builtin-tool-definitions-build.cx |
+| tools/tool_registry.c : build_tools_json | n0127-agent-builtin-tools-json-build.cx |
+| agent/agent_loop.c : the error and status replies | n0128-agent-execution-reply-values.cx |
+| harness.c : message_bus_push_outbound | n0129-agent-chat-reply-push.cx |
+| tools/tool_files.c : validate_path | n0130-agent-builtin-tool-path-valid.cx |
+| tools/tool_files.c : tool_read_file_execute | n0131-agent-builtin-tool-read-file-run.cx |
+| tools/tool_files.c : tool_write_file_execute | n0132-agent-builtin-tool-write-file-run.cx |
+| tools/tool_files.c : tool_edit_file_execute | n0133-agent-builtin-tool-edit-file-run.cx |
+| tools/tool_files.c : tool_list_dir_execute | n0134-agent-builtin-tool-list-dir-run.cx |
+| tools/tool_send_message.c : tool_send_message_execute | n0135-agent-builtin-tool-chat-reply-send-run.cx |
+| tools/tool_get_time.c : tool_get_time_execute | n0136-agent-builtin-tool-get-current-time-run.cx |
+| (new) code tool host call, run_cx and check through backendstore tool, see microagents-cx.tools/README.md | n0137-code-tool-live-run.cx, n0138-code-tool-run.cx |
+| harness.c : tool stubs | n0139-agent-builtin-tool-unavailable-output-format.cx |
+| tools/tool_registry.c : tool_registry_execute | n0140-agent-builtin-tool-kind-resolve.cx, n0141-agent-builtin-tool-call-run.cx |
+| llm/llm_proxy.h : llm_tool_call_t | n0142-agent-builtin-tool-call.cx |
+| llm/llm_proxy.h : llm_response_t | n0143-agent-model-reply.cx |
+| llm/llm_proxy.c : llm_chat_tools, the strncpy into llm_tool_call_t | n0144-agent-builtin-tool-call-part-fit.cx |
+| llm/llm_proxy.c : llm_chat_tools, request body | n0145-model-request-body-build.cx |
+| llm/llm_proxy.c : llm_chat_tools, response parsing | n0146-model-reply-parse.cx |
+| llm/llm_proxy.c : llm_chat_tools | n0147-model-round-run.cx |
+| agent/agent_loop.c : build_assistant_content | n0148-agent-model-reply-content-encode.cx |
+| agent/agent_loop.c : append_turn_context_prompt | n0149-system-prompt-turn-context-append.cx |
+| agent/agent_loop.c : build_tool_results | n0150-agent-builtin-tool-call-outputs-build.cx |
+| agent/agent_loop.c : agent_loop_task, one request | n0151-agent-chat-user-request-answer.cx |
+| agent/agent_loop.c : agent_loop_task, the loop | n0152-agent-loop-run.cx |
+| main/femto.c : app_main, reduced to start and stop | n0153-main.cx |
 
 ## Running the port
 
