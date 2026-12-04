@@ -27,16 +27,17 @@ iterations=${ITERATIONS:-10}
 executor=${EXECUTOR:-old}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp "$root/$agent-cx.test/$test.tape.txt" "$work/tape.txt"
+port=$(sh "$root/cxtui-cx.tools/port-folder.sh" "$agent")
+cp "$port.test/$test.tape.txt" "$work/tape.txt"
 program=$work/program
 mkdir "$program"
-cp $(ls "$root/$agent-cx/"*.cx | grep -v -- '-main\.cx$') "$bench" "$program/"
-cp -R "$root/$agent-cx/"t[0-9]*-*/ "$program/"
+cp $(ls "$port/"*.cx | grep -v -- '-main\.cx$') "$bench" "$program/"
+cp -R "$port/"t[0-9]*-*/ "$program/"
 cd "$work"
 
 benchRun() {
 	# $1 binary, $2 part, $3 iterations, $4 setup
-	"$1" --executor="$executor" --enable=file,net,osproc "$program" ++host-calls=replay ++recording-file=tape.txt "++bench-part=$2" "++bench-iterations=$3" "++bench-setup=$4" 2>&1 | grep -v "^warning" | tee -a /tmp/claude-1000/-home-d0mo-go-src-github-com-0magnet-skywire/cf8d6966-f026-42a4-911c-d0c099c44cfe/scratchpad/fp2/bench-err.txt
+	"$1" --executor="$executor" --enable=file,net,osproc "$program" ++host-calls=replay ++recording-file=tape.txt "++bench-part=$2" "++bench-iterations=$3" "++bench-setup=$4" 2>&1 | grep -v '^warning'
 }
 field() {
 	tr '\t' '\n' | sed -n "s/^$1=//p" | head -1

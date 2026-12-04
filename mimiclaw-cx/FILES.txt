@@ -3,7 +3,7 @@ The files of mimiclaw-cx in import order, each with what it holds.
 This folder is self-contained. It holds every file this agent runs and shares
 no file with another agent folder, even where a file has the same bytes as
 one in another agent. The README states the rule. The module folders
-t0-text (text and JSON) and t0-date are identical in femtoclaw-cx,
+t0-text (text and JSON) and t0-date are identical in t0-femtoclaw-cx,
 mimiclaw-cx and zclaw-cx, and import no other module.
 
 n0001-agent-builtin-tool-call-identifier.cx  This file holds the type AgentBuiltinToolCallIdentifier, the id of one tool_use block of a model reply, sent back as tool_use_id.

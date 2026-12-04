@@ -176,7 +176,7 @@ func TestPostAttachesImages(t *testing.T) {
 func TestImageReplayRefusesAChangedImage(t *testing.T) {
 	real := realCX(t)
 	root := t.TempDir()
-	for _, folder := range []string{"femtoclaw-cx", "imagebench-cx"} {
+	for _, folder := range []string{"t0-femtoclaw-cx", "imagebench-cx"} {
 		if err := os.CopyFS(filepath.Join(root, folder), os.DirFS(filepath.Join("..", folder))); err != nil {
 			t.Fatal(err)
 		}

@@ -80,7 +80,7 @@ Step 1. Get the agents, cx and the helper tool.
   v0.9.0-alpha1 is too old: it has no osproc library and stops with
   'unknown library or operation "osproc" in --enable'. (verified)
 
-  The agents are the folders femtoclaw-cx, mimiclaw-cx, zclaw-cx at the
+  The agents are the folders t0-femtoclaw-cx, mimiclaw-cx, zclaw-cx at the
   root of that repo. You pass the folder to cx. Below, CX means
   $A/build/microagents/cx or the cx you downloaded.
 
@@ -168,7 +168,7 @@ Step 4. Start an agent. Run from WORK, with the backend already running.
 
   Direct start without the chat program (one message, see 3b):
 
-    $CX --enable=file,net,osproc $A/femtoclaw-cx ++task="your request" \
+    $CX --enable=file,net,osproc $A/t0-femtoclaw-cx ++task="your request" \
         ++model-backend-url=http://localhost:18080 ++host-client-command=$BS
 
   Same for $A/mimiclaw-cx and $A/zclaw-cx.
@@ -378,7 +378,7 @@ private folder, not a shared folder.
     TOOLS="$BS tool -cx $CX -spiffs spiffs"
 
   femtoclaw: write hello.cx and run it.
-    $CX --enable=file,net,osproc $A/femtoclaw-cx \
+    $CX --enable=file,net,osproc $A/t0-femtoclaw-cx \
       ++task='Write hello.cx and run it. [[tool write_file {"path":"/spiffs/hello.cx","content":"package main\n\nimport \"sys/string\"\n\nfunc main() {\n\tstring.PrintLine(\"Hello from femtoclaw\")\n}\n"}]] [[then]] [[tool run_cx {"files":["/spiffs/hello.cx"]}]]' \
       ++model-backend-url=http://localhost:18080 ++host-client-command=$BS \
       ++code-tools-enabled=run_cx "++code-tool-command=$TOOLS"
@@ -409,7 +409,7 @@ private folder, not a shared folder.
   the model. The tape keeps the path and the image's SHA-256.
 
     cp photo.png WORK/spiffs/photo.png
-    $CX --enable=file,net,osproc $A/femtoclaw-cx \
+    $CX --enable=file,net,osproc $A/t0-femtoclaw-cx \
       ++task="Write a one sentence caption for this image." \
       ++image-paths=/spiffs/photo.png \
       ++model-backend-url=http://localhost:18080 ++host-client-command=$BS
@@ -482,7 +482,7 @@ Warnings "object model ... grew from Cap ..." on stderr
 ======================================================================
 Sources
   skycoin-cx-agents: README.md, microagents-cx.tools/README.md,
-  femtoclaw-cx.tools/README.md, mimiclaw-cx.tools/README.md,
+  t0-femtoclaw-cx.tools/README.md, mimiclaw-cx.tools/README.md,
   zclaw-cx.tools/README.md, codingbench-cx.results/models-*.audit.md
   skycoin-cx: README.md (Install), Makefile (build, test-wasm)
   skycoin-cx-playground-android: docs/PlatformMatrix.md

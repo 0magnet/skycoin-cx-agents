@@ -77,32 +77,33 @@ func TestTapeJSONIsStrict(t *testing.T) {
 var sharedModules = []string{"t0-text", "t0-date"}
 
 func TestModulesAreShared(t *testing.T) {
-	agents := []string{"femtoclaw", "mimiclaw", "zclaw"}
+	folders := []string{"t0-femtoclaw-cx", "mimiclaw-cx", "zclaw-cx"}
 	for _, module := range sharedModules {
 		copies := map[string]map[string]string{}
-		for _, agent := range agents {
-			copies[agent] = map[string]string{}
-			paths, err := filepath.Glob(filepath.Join("..", agent+"-cx", module, "*"))
+		for _, folder := range folders {
+			copies[folder] = map[string]string{}
+			paths, err := filepath.Glob(filepath.Join("..", folder, module, "*"))
 			if err != nil || len(paths) == 0 {
-				t.Fatalf("%s-cx has no %s module folder", agent, module)
+				t.Fatalf("%s has no %s module folder", folder, module)
 			}
 			for _, path := range paths {
 				data, err := os.ReadFile(path)
 				if err != nil {
 					t.Fatal(err)
 				}
-				copies[agent][filepath.Base(path)] = string(data)
+				copies[folder][filepath.Base(path)] = string(data)
 			}
 		}
-		for _, agent := range agents[1:] {
-			for name, text := range copies["femtoclaw"] {
-				if copies[agent][name] != text {
-					t.Errorf("%s-cx/%s/%s differs from femtoclaw-cx/%s/%s", agent, module, name, module, name)
+		first := folders[0]
+		for _, folder := range folders[1:] {
+			for name, text := range copies[first] {
+				if copies[folder][name] != text {
+					t.Errorf("%s/%s/%s differs from %s/%s/%s", folder, module, name, first, module, name)
 				}
 			}
-			for name := range copies[agent] {
-				if _, found := copies["femtoclaw"][name]; !found {
-					t.Errorf("%s-cx/%s/%s is not in femtoclaw-cx/%s", agent, module, name, module)
+			for name := range copies[folder] {
+				if _, found := copies[first][name]; !found {
+					t.Errorf("%s/%s/%s is not in %s/%s", folder, module, name, first, module)
 				}
 			}
 		}

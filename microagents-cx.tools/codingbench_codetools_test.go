@@ -110,13 +110,13 @@ func TestCodeToolDefinitionsInPorts(t *testing.T) {
 		return string(data)
 	}
 	ports := map[string][3]string{
-		"femtoclaw": {"femtoclaw-cx/n0088-agent-builtin-tool-definitions-build.cx", "femtoclaw-cx/n0102-system-prompt-head-format.cx", "femtoclaw-c/n0027-main-tools-tool_registry.c"},
+		"femtoclaw": {"t0-femtoclaw-cx/N00817-agent-builtin-tool-definitions-build.cx", "t0-femtoclaw-cx/N00510-agent-model-system-prompt-head-format.cx", "femtoclaw-c/n0027-main-tools-tool_registry.c"},
 		"mimiclaw":  {"mimiclaw-cx/n0096-agent-builtin-tool-definitions-build.cx", "mimiclaw-cx/n0090-system-prompt-build.cx", "mimiclaw-c/n0026-main-tools-tool_registry.c"},
 	}
 	for agent, files := range ports {
 		definitions, prompt := read(files[0]), read(files[1])
 		registry := read(files[2])
-		agentHarness := read(agent + "-cx.tools/harness.c")
+		agentHarness := read(filepath.Dir(files[0]) + ".tools/harness.c")
 		for _, d := range codeToolDefinitions {
 			quoted := []string{strconv.Quote(d.Name), strconv.Quote(d.Description), strconv.Quote(string(d.InputSchema))}
 			for _, q := range quoted {
@@ -203,7 +203,7 @@ func TestCodeToolNamesMatchedWhole(t *testing.T) {
 	// The third field names the module of a helper that is not in package main.
 	helpers := map[string][3]string{
 		"cx-agent":  {"t0-cx-agent-cx/t0-text/N00109-text-comma-list-contains.cx", "texts.CommaListContains", "texts"},
-		"femtoclaw": {"femtoclaw-cx/n0095-text-comma-list-contains.cx", "textCommaListContains", ""},
+		"femtoclaw": {"t0-femtoclaw-cx/N01204-agent-settings-comma-list-contains.cx", "agentSettingsCommaListContains", ""},
 		"mimiclaw":  {"mimiclaw-cx/n0064-text-comma-list-contains.cx", "textCommaListContains", ""},
 	}
 	cases := []struct {

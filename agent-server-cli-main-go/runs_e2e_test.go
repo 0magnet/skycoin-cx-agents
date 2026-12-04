@@ -65,12 +65,17 @@ func tapeReplay(t *testing.T, cx, agent, tape, message string, codeTools []strin
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(dir, "tape.txt"), content, 0o600)
-	command := exec.Command(cx, "--enable=file,net,osproc", filepath.Join("..", agent+"-cx"), "++host-calls=replay", "++recording-file=tape.txt", "++task="+message)
+	// The port is NAME-cx, or tN-NAME-cx for a project folder that carries its tier.
+	port := filepath.Join("..", agent+"-cx")
+	if tiered, _ := filepath.Glob(filepath.Join("..", "t[0-9]*-"+agent+"-cx")); len(tiered) == 1 {
+		port = tiered[0]
+	}
+	command := exec.Command(cx, "--enable=file,net,osproc", port, "++host-calls=replay", "++recording-file=tape.txt", "++task="+message)
 	if len(codeTools) > 0 {
 		command.Args = append(command.Args, "++code-tools-enabled="+strings.Join(codeTools, ","))
 	}
 	command.Dir = dir
-	if abs, err := filepath.Abs(filepath.Join("..", agent+"-cx")); err == nil {
+	if abs, err := filepath.Abs(port); err == nil {
 		command.Args[2] = abs
 	}
 	var out, errOut bytes.Buffer
