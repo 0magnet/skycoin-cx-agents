@@ -7,7 +7,7 @@ tests that compare the port with the reference.
 
 | Agent | C and header lines | C lines the harness compiles | Port files (CX lines) | Tests passing | License |
 |---|---|---|---|---|---|
-| [manjunathshiva/femtoclaw](../femtoclaw-cx.tools/README.md) | 8765 | 2629 | 104 (3052) | 66 of 66 | MIT |
+| [manjunathshiva/femtoclaw](../t0-femtoclaw-cx.tools/README.md) | 8765 | 2629 | 104 (3052) | 66 of 66 | MIT |
 | [memovai/mimiclaw](../mimiclaw-cx.tools/README.md) | 9466 | 2393 | 105 (3087) | 54 of 54 | MIT |
 | [tnm/zclaw](../zclaw-cx.tools/README.md) | 10531 | 4240 | 116 (3172) | 173 of 173 | MIT |
 
@@ -23,9 +23,9 @@ for its tests and `.tools` for what builds and runs them.
 
 ```
 femtoclaw-c/            upstream files with the date patch, folders in the name: n0008-main-agent-agent_loop.c
-femtoclaw-cx/           the CX port, n0001-....cx to n0190-main.cx
-femtoclaw-cx.test/      the tests as flat files, and tests.table
-femtoclaw-cx.tools/     host harness, ESP-IDF shims, build-reference.sh, README
+t0-femtoclaw-cx/        the CX port, N00101-agent-gid-bit-values.cx to N02501-agent-main.cx, by system
+t0-femtoclaw-cx.test/   the tests as flat files, and tests.table
+t0-femtoclaw-cx.tools/  host harness, ESP-IDF shims, build-reference.sh, README
 mimiclaw-c/ ...         the same for mimiclaw and for zclaw
 codingbench-cx/         the coding benchmark tasks
 codingbench-cx.test/    the scripted stub runs of the benchmark, which the tests replay
@@ -145,7 +145,7 @@ CX=cx CX_OPCOUNT=cx-opcount sh microagents-cx.tools/json-bench.sh femtoclaw pair
 ```
 
 The results and the JSON and string audit of each agent are in
-`femtoclaw-cx.tools/femtoclaw-report.txt`, `mimiclaw-cx.tools/mimiclaw-report.txt`
+`t0-femtoclaw-cx.tools/femtoclaw-report.txt`, `mimiclaw-cx.tools/mimiclaw-report.txt`
 and `zclaw-cx.tools/zclaw-report.txt`.
 
 ## Memoizing backend (R15)
@@ -363,7 +363,7 @@ PASS femtoclaw/generated-tests: femtoclaw: 61 generated tests match tests.table
 PASS mimiclaw/generated-tests: mimiclaw: 49 generated tests match tests.table
 PASS zclaw/generated-tests: zclaw: 168 generated tests match tests.table
 PASS femtoclaw/before-after: before and after: 1357 identical bytes, every request of the reference found in the store
-PASS femtoclaw/file-layout: 154 files, one declaration each, every name declared before use, all in FILES.txt
+PASS femtoclaw/file-layout: 124 files in 25 systems, one declaration each, every name declared before use, all in FILES.txt
 PASS femtoclaw/replay-detects-divergence: the replay stopped at the diverging request: FATAL net-request body of 8732 bytes differs from the 8732 recorded bytes
 PASS femtoclaw/replay-determinism: two replays: 1006 identical bytes, equal to expected-output.txt
 PASS femtoclaw/store-detects-divergence: the store refused 7 diverging requests and the reference printed only errors
@@ -612,7 +612,7 @@ agent: one command with the task, which works until the agent ends its
 turn, prints its final report and exits. The CX ports take `++task=TASK`:
 
 ```
-cx --enable=file,net,osproc femtoclaw-cx ++task="Fix the typo in /spiffs/greet.cx" ++model-backend-url=URL
+cx --enable=file,net,osproc t0-femtoclaw-cx ++task="Fix the typo in /spiffs/greet.cx" ++model-backend-url=URL
 ```
 
 TASK is the only inbound message (channel telegram, chat 1, as the
@@ -882,8 +882,8 @@ as before.
 
 Both run through one command, `backendstore tool -name NAME -input FILE
 -cx CX -spiffs DIR -checks DIR -task TASK`, which prints the output. A
-CX port calls it from `liveToolRun` (`codeToolLiveRun` in femtoclaw and mimiclaw) with `++code-tool-command` and keeps
-each output on its tape as a `tool-run` record (`toolRun`, `codeToolRun` in femtoclaw and mimiclaw). A replay
+CX port calls it from `liveToolRun` (`agentHostCallLiveCodeToolRun` in femtoclaw, `codeToolLiveRun` in mimiclaw) with `++code-tool-command` and keeps
+each output on its tape as a `tool-run` record (`toolRun`, the tool call run system in femtoclaw, `codeToolRun` in mimiclaw). A replay
 takes the output from the tape and runs no cx. The C reference registers
 the same tools when `CODE_TOOLS` names them and takes their output from
 the same records, so port and reference send byte identical requests.
@@ -987,7 +987,7 @@ the C reference (`c-reference`), the CX port on the old loop
 (`cx-old-loop`) and the CX port on cx.wasm (`cx-wasm`).
 
 Each harness measures its own rounds. The CX ports take `++round-timings-file=FILE`
-and read `time.UnixNano` in `llmChatTools` (`modelRoundRun` in femtoclaw and mimiclaw) and the host call. The C
+and read `time.UnixNano` in `llmChatTools` (the HTTP call system in femtoclaw, `modelRoundRun` in mimiclaw) and the host call. The C
 harnesses take a fourth argument, `METRICS_FILE`, and read clock_gettime
 around `llm_chat_tools` of the core, which the harness renames and wraps,
 and around `esp_http_client_perform`. A file holds one line per round and

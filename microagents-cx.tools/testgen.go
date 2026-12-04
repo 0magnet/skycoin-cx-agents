@@ -62,7 +62,7 @@ type pairCall struct {
 
 func testgenMain() {
 	agent := flag.String("agent", "", "agent, for example femtoclaw")
-	dir := flag.String("dir", ".", "the repository root, which holds AGENT-cx.test")
+	dir := flag.String("dir", ".", "the repository root, which holds the test folder of AGENT")
 	check := flag.Bool("check", false, "only check that the tests match the table")
 	flag.Parse()
 	var err error
@@ -77,9 +77,10 @@ func testgenMain() {
 	}
 }
 
-// testFolder is the folder that holds the tests of agent.
+// testFolder is the folder that holds the tests of agent, beside its port
+// folder NAME-cx or tN-NAME-cx.
 func testFolder(dir, agent string) string {
-	return filepath.Join(dir, agent+"-cx.test")
+	return (&config{root: dir}).portFolder(agent) + ".test"
 }
 
 // generate writes the tests of the table of agent into the empty folder

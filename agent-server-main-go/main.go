@@ -149,7 +149,7 @@ func serverMain(args []string) error {
 }
 
 // agentsDirFind is the working folder or the folder above the binary's
-// folder, whichever holds femtoclaw-cx.
+// folder, whichever holds t0-femtoclaw-cx.
 func agentsDirFind() (string, error) {
 	var candidates []string
 	if wd, err := os.Getwd(); err == nil {
@@ -160,7 +160,7 @@ func agentsDirFind() (string, error) {
 		candidates = append(candidates, dir, filepath.Dir(dir), filepath.Dir(filepath.Dir(dir)))
 	}
 	for _, dir := range candidates {
-		if info, err := os.Stat(filepath.Join(dir, "femtoclaw-cx")); err == nil && info.IsDir() {
+		if info, err := os.Stat(filepath.Join(dir, "t0-femtoclaw-cx")); err == nil && info.IsDir() {
 			return dir, nil
 		}
 	}

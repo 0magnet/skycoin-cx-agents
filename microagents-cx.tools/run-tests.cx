@@ -16,7 +16,8 @@ package main
 // is the stub unless ++upstream=URL is set, ++provider=openai speaks OpenAI
 // chat completions and ++model-name=M sends every request to model M.
 //
-// The runner builds the C references with AGENT-cx.tools/build-reference.sh
+// The runner builds the C references with the build-reference.sh of the
+// .tools folder beside each port, such as t0-femtoclaw-cx.tools,
 // and starts the backendstore stub and serve beside the command under test
 // with osproc.RunStart. It reads no environment variable, so its settings
 // come only from these arguments.
@@ -1041,7 +1042,7 @@ func referencesBuild() (built bool) { global gBuild
 	var compiler str = argument("cc", "cc")
 	built = true
 	for a := 0; a < len(agents); a++ {
-		code, output := run(joinStrings([]str{"env ", quote(string.Concatenation("CC=", compiler)), " sh ", agents[a], "-cx.tools/build-reference.sh ", quote(gBuild)}))
+		code, output := run(joinStrings([]str{"env ", quote(string.Concatenation("CC=", compiler)), " sh ", agentFolder(agents[a]), ".tools/build-reference.sh ", quote(gBuild)}))
 		if code != 0 {
 			string.PrintLine(joinStrings([]str{"building the ", agents[a], " reference failed:\n", output}))
 			built = false

@@ -7,7 +7,7 @@ licensed; its license is in [mimiclaw-c/LICENSE](../mimiclaw-c/LICENSE) and
 covers the upstream files and the port, which is a derivative work.
 
 mimiclaw is the codebase femtoclaw was forked from, so this port starts from
-the [femtoclaw port](../femtoclaw-cx.tools/README.md). The host calls, the tape, the JSON
+the [femtoclaw port](../t0-femtoclaw-cx.tools/README.md). The host calls, the tape, the JSON
 helpers and the session and memory code are the same. What differs is the
 context text, the tool list, the working status, the fixed Anthropic URL and
 `get_current_time`.

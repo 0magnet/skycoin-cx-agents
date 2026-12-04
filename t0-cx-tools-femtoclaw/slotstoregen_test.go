@@ -2,10 +2,10 @@ package main
 
 import "testing"
 
-// TestGeneratedFilesCurrent fails when a generated file of femtoclaw-cx was
+// TestGeneratedFilesCurrent fails when a generated file of t0-femtoclaw-cx was
 // edited by hand or the table changed without go run ./t0-cx-tools-femtoclaw.
 func TestGeneratedFilesCurrent(t *testing.T) {
-	stale, err := generatedFilesStale("../femtoclaw-cx")
+	stale, err := generatedFilesStale("../t0-femtoclaw-cx")
 	if err != nil {
 		t.Fatal(err)
 	}
