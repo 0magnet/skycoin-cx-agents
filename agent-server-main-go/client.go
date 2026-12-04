@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -106,13 +107,23 @@ func clientListDir(args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
+	listing, err := clientListDirText(*root)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(os.Stdout, listing)
+	return err
+}
+
+// clientListDirText is what clientListDir prints for root.
+func clientListDirText(root string) (string, error) {
 	var names []string
-	err := filepath.WalkDir(*root, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.Type().IsRegular() {
-			rel, err := filepath.Rel(*root, path)
+			rel, err := filepath.Rel(root, path)
 			if err != nil {
 				return err
 			}
@@ -121,11 +132,12 @@ func clientListDir(args []string) error {
 		return nil
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
 	sort.Strings(names)
+	var listing strings.Builder
 	for _, name := range names {
-		fmt.Println(name)
+		listing.WriteString(name + "\n")
 	}
-	return nil
+	return listing.String(), nil
 }

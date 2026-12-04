@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/subtle"
 	"fmt"
 	"io"
@@ -47,17 +48,21 @@ func (s *server) runClientRun(r *http.Request) (*run, error) {
 	if err != nil {
 		return nil, err
 	}
+	return found, s.runClientTurnCheck(found)
+}
+
+// runClientTurnCheck refuses a run client call of a run with no turn.
+func (s *server) runClientTurnCheck(found *run) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if found.turn == nil {
-		return nil, api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn in its process", found.record.ID)
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s has no turn in its process", found.record.ID)
 	}
-	return found, nil
+	return nil
 }
 
-// runClientPost answers a model request of the run: the body is the
-// request the agent wrote, the answer is the status line and the reply,
-// as backendstore post prints them.
+// runClientPost answers a model request of the run over HTTP, see
+// runClientPostAnswer.
 func (s *server) runClientPost(w http.ResponseWriter, r *http.Request) error {
 	found, err := s.runClientRun(r)
 	if err != nil {
@@ -67,11 +72,24 @@ func (s *server) runClientPost(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if len(body) > requestBytesMost {
-		return api.ErrorMake(api.CodeTooLarge, "model request is over %d bytes", requestBytesMost)
-	}
-	if err := s.boundaryWait(r.Context(), found, api.BoundaryModel); err != nil {
+	answer, err := s.runClientPostAnswer(r.Context(), found, body)
+	if err != nil {
 		return err
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	_, err = w.Write(answer)
+	return err
+}
+
+// runClientPostAnswer answers a model request of the run: the body is the
+// request the agent wrote, the answer is the status line and the reply,
+// as backendstore post prints them.
+func (s *server) runClientPostAnswer(ctx context.Context, found *run, body []byte) ([]byte, error) {
+	if len(body) > requestBytesMost {
+		return nil, api.ErrorMake(api.CodeTooLarge, "model request is over %d bytes", requestBytesMost)
+	}
+	if err := s.boundaryWait(ctx, found, api.BoundaryModel); err != nil {
+		return nil, err
 	}
 	// The images the request names are read from the sandbox here, so the
 	// agent never carries their bytes (T59).
@@ -82,38 +100,31 @@ func (s *server) runClientPost(w http.ResponseWriter, r *http.Request) error {
 		s.mu.Unlock()
 		resolved, read, err := modelbackend.ImageReferencesResolve(body, s.sandboxFolder(sandbox))
 		if err != nil {
-			w.Header().Set("Content-Type", "application/octet-stream")
-			fmt.Fprintf(w, "%d\n", http.StatusBadRequest)
-			_, err = w.Write(modelbackend.ImageErrorReply(err))
-			return err
+			answer := fmt.Appendf(nil, "%d\n", http.StatusBadRequest)
+			return append(answer, modelbackend.ImageErrorReply(err)...), nil
 		}
 		body, images = resolved, read
 	}
 	status, reply, err := s.modelExchange(found, body)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	w.Header().Set("Content-Type", "application/octet-stream")
-	fmt.Fprintln(w, modelbackend.ImageStatusLine(status, images))
-	_, err = w.Write(reply)
-	return err
+	answer := fmt.Appendln(nil, modelbackend.ImageStatusLine(status, images))
+	return append(answer, reply...), nil
 }
 
-// runClientTool runs a code tool of the run and answers what it prints.
+// runClientTool runs a code tool of the run over HTTP, see
+// runClientToolAnswer.
 func (s *server) runClientTool(w http.ResponseWriter, r *http.Request) error {
 	found, err := s.runClientRun(r)
 	if err != nil {
 		return err
 	}
-	name := r.URL.Query().Get("name")
 	input, err := io.ReadAll(io.LimitReader(r.Body, requestBytesMost+1))
 	if err != nil {
 		return err
 	}
-	if err := s.boundaryWait(r.Context(), found, api.BoundaryTool); err != nil {
-		return err
-	}
-	output, err := s.toolRun(found, name, input)
+	output, err := s.runClientToolAnswer(r.Context(), found, r.URL.Query().Get("name"), input)
 	if err != nil {
 		return err
 	}
@@ -122,13 +133,27 @@ func (s *server) runClientTool(w http.ResponseWriter, r *http.Request) error {
 	return err
 }
 
-// runClientHead answers the net-head wrapper with the server's clock, in
-// the form backendstore head prints.
+// runClientToolAnswer runs code tool name of the run and answers what it
+// prints.
+func (s *server) runClientToolAnswer(ctx context.Context, found *run, name string, input []byte) (string, error) {
+	if err := s.boundaryWait(ctx, found, api.BoundaryTool); err != nil {
+		return "", err
+	}
+	return s.toolRun(found, name, input)
+}
+
+// runClientHead answers the net-head wrapper over HTTP.
 func (s *server) runClientHead(w http.ResponseWriter, r *http.Request) error {
 	if _, err := s.runClientRun(r); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
-	_, err := fmt.Fprintf(w, "ok\n%s", time.Now().UTC().Format(http.TimeFormat))
+	_, err := io.WriteString(w, runClientHeadAnswer())
 	return err
+}
+
+// runClientHeadAnswer is the server's clock in the form backendstore head
+// prints.
+func runClientHeadAnswer() string {
+	return "ok\n" + time.Now().UTC().Format(http.TimeFormat)
 }

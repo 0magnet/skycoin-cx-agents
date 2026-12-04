@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -15,8 +16,9 @@ import (
 
 // turnLive is the live state of a turn whose cx process runs.
 type turnLive struct {
-	n   int
-	cmd *exec.Cmd
+	n int
+	// cancel ends the turn's program, nil until it starts.
+	cancel context.CancelFunc
 	// totals sum the model rounds and tool runs of the turn so far.
 	totals api.Totals
 	// interrupt is why the server ended the process, "" when it ended on
@@ -146,6 +148,12 @@ func (s *server) turnPrepareLocked(r *run, n int, clock []int64) error {
 	return s.runSave(r)
 }
 
+// turnClientCommand is the ++host-client-command of a run: this program in
+// client mode, which calls the server back with the run token.
+func (s *server) turnClientCommand(run api.Run) string {
+	return fmt.Sprintf("'%s' client -server http://%s -run %s -token-file %s/client.token", s.clientBinary, s.listen, run.ID, runLiveDir(run.ID))
+}
+
 // turnArguments are the cx arguments of turn n of a record or live run.
 func (s *server) turnArguments(info api.Run, n int, clockFile, resume bool) []string {
 	mode := info.Mode
@@ -153,7 +161,7 @@ func (s *server) turnArguments(info api.Run, n int, clockFile, resume bool) []st
 		mode = "resume"
 	}
 	liveDir := runLiveDir(info.ID)
-	client := fmt.Sprintf("'%s' client -server http://%s -run %s -token-file %s/client.token", s.clientBinary, s.listen, info.ID, liveDir)
+	client := s.turnClientCommand(info)
 	args := []string{
 		"--sandbox=" + s.sandboxFolder(info.Sandbox),
 		"--executor=" + info.Executor,
@@ -195,30 +203,34 @@ func (s *server) turnRun(r *run, n int) {
 	}
 	stdout := &outputCapped{limit: processOutputMost}
 	stderr := &outputCapped{limit: processOutputMost}
-	cmd := exec.Command(s.cxPath, s.turnArguments(info, n, live.clockFile, live.resume)...)
-	cmd.Dir = folder
-	cmd.Env = childEnvironment()
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
-	processGroupSet(cmd)
+	program := turnProgram{
+		arguments:     s.turnArguments(info, n, live.clockFile, live.resume),
+		folder:        folder,
+		stdout:        stdout,
+		stderr:        stderr,
+		clientCommand: s.turnClientCommand(info),
+		clientAnswer: func(ctx context.Context, directory string, operationWords []string) ([]byte, int32) {
+			return s.runClientCommandAnswer(ctx, r, directory, operationWords)
+		},
+	}
 	s.stateEvent(r, "turn_start", fmt.Sprintf("turn %d", n))
 	traceKeep := s.historyLevel(info.Sandbox) == api.HistoryOperations
 	follower := &traceFollower{path: filepath.Join(folder, runLiveDir(info.ID), fmt.Sprintf("turn-%d.cxtrace", n))}
-	var runErr error
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	end := turnProgramEnd{exitCode: -1}
 	if snapshotErr != nil {
-		runErr = snapshotErr
+		end.err = snapshotErr
 	} else {
 		s.mu.Lock()
-		live.cmd = cmd
+		live.cancel = cancel
 		live.startSnapshot = startSnapshot
-		if live.interrupt == "" {
-			runErr = cmd.Start()
-		} else {
-			runErr = errors.New("ended before it started")
+		if live.interrupt != "" {
+			end.err = errors.New("ended before it started")
 		}
 		s.mu.Unlock()
 	}
-	if runErr == nil {
+	if end.err == nil {
 		wall := time.AfterFunc(time.Duration(info.WallSeconds)*time.Second, func() {
 			s.turnInterrupt(r, api.ReasonWallLimit)
 		})
@@ -235,17 +247,16 @@ func (s *server) turnRun(r *run, n int) {
 				s.fileEventsWrite(r, follower.traceRead(false), traceKeep)
 			}
 		}()
-		runErr = cmd.Wait()
+		end = s.turnRunner.turnProgramRun(ctx, program)
 		wall.Stop()
-		processGroupEnd(cmd)
 		close(pollDone)
 		<-pollEnded
 		s.fileEventsWrite(r, follower.traceRead(true), traceKeep)
 	}
-	s.turnEnd(r, n, cmd, runErr, stdout.text.Bytes(), stderr.text.Bytes())
+	s.turnEnd(r, n, end, stdout.text.Bytes(), stderr.text.Bytes())
 }
 
-// turnInterrupt ends the process of the run's turn for reason.
+// turnInterrupt ends the program of the run's turn for reason.
 func (s *server) turnInterrupt(r *run, reason string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -253,15 +264,15 @@ func (s *server) turnInterrupt(r *run, reason string) {
 		return
 	}
 	r.turn.interrupt = reason
-	if r.turn.cmd != nil && r.turn.cmd.Process != nil {
-		processGroupEnd(r.turn.cmd)
+	if r.turn.cancel != nil {
+		r.turn.cancel()
 	}
 	s.holdRelease(r)
 }
 
 // turnEnd records the end of turn n: exit code, answer, tape, snapshots
 // and totals, and moves the run to its next state.
-func (s *server) turnEnd(r *run, n int, cmd *exec.Cmd, runErr error, stdout, stderr []byte) {
+func (s *server) turnEnd(r *run, n int, end turnProgramEnd, stdout, stderr []byte) {
 	s.mu.Lock()
 	info := runCopy(r)
 	live := r.turn
@@ -275,14 +286,11 @@ func (s *server) turnEnd(r *run, n int, cmd *exec.Cmd, runErr error, stdout, std
 	liveDir := filepath.Join(folder, runLiveDir(info.ID))
 	t := info.Turns[n-1]
 	t.End = time.Now()
-	t.ExitCode = -1
-	if cmd.ProcessState != nil {
-		t.ExitCode = cmd.ProcessState.ExitCode()
-	}
+	t.ExitCode = end.exitCode
 	t.Answer = strings.TrimSuffix(string(stdout), "\n")
 	os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d.stdout.txt", n)), stdout, 0o600)
-	if runErr != nil && !isExitError(runErr) {
-		stderr = append(stderr, []byte("agent-server: "+runErr.Error()+"\n")...)
+	if end.err != nil && !isExitError(end.err) {
+		stderr = append(stderr, []byte("agent-server: "+end.err.Error()+"\n")...)
 	}
 	os.WriteFile(filepath.Join(dir, fmt.Sprintf("turn-%d.stderr.txt", n)), stderr, 0o600)
 	suffix := ""

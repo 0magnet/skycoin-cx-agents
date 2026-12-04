@@ -51,6 +51,8 @@ type server struct {
 	backendNames []string
 	// clientBinary is this program, the run client of every run.
 	clientBinary string
+	// turnRunner runs the cx program of each turn, see -turn-runner.
+	turnRunner turnRunner
 	// caches are the open model caches by file path.
 	// stamps are the file stamps of the last snapshot of each sandbox.
 	stampsMu sync.Mutex
@@ -100,6 +102,13 @@ func serverOpen(options serverOptions) (*server, error) {
 	}
 	if err := s.cxFind(); err != nil {
 		return nil, err
+	}
+	if s.turnRunner, err = turnRunnerMake(options.turnRunnerKind, s.cxPath); err != nil {
+		return nil, err
+	}
+	if options.turnRunnerKind == turnRunnerKindEmbedded {
+		// skycoin-cx runs one program per process, see turnRunnerEmbedded.
+		s.options.maxRuns = 1
 	}
 	s.version = serverVersion()
 	if err := s.backendsLoad(); err != nil {

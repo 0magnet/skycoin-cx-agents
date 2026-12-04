@@ -5,6 +5,7 @@ go 1.27.4
 tool github.com/skycoin/skycoin-cx
 
 require (
+	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261203075406-1cdcca045216
 	go.etcd.io/bbolt v1.5.0
 	golang.org/x/image v0.48.0
 )
@@ -32,7 +33,6 @@ require (
 	github.com/mattn/go-runewidth v0.0.31 // indirect
 	github.com/skycoin/gltext v0.0.0-20200425002731-afdd8ff94e14 // indirect
 	github.com/skycoin/skycoin v0.28.9-0.20261202205804-946a7d56e0a5 // indirect
-	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261203075406-1cdcca045216 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/u-root/u-root v0.16.1-0.20261202061034-b65ce18830e6 // indirect

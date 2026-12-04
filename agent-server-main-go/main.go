@@ -54,6 +54,8 @@ type serverOptions struct {
 	maxRuns      int
 	fileBytesMax int64
 	webguiDir    string
+	// turnRunnerKind is process or in-process, see turnRunnerMake.
+	turnRunnerKind string
 }
 
 func serverOptionsParse(args []string) (serverOptions, error) {
@@ -74,6 +76,7 @@ func serverOptionsParse(args []string) (serverOptions, error) {
 	flags.IntVar(&o.maxRuns, "max-runs", 4, "most runs active at once")
 	flags.Int64Var(&o.fileBytesMax, "file-bytes-max", 16<<20, "largest file upload")
 	flags.StringVar(&o.webguiDir, "webgui", "", "serve the web GUI from this folder instead of the one built in")
+	flags.StringVar(&o.turnRunnerKind, "turn-runner", turnRunnerKindCommand, "process starts cx for each turn; in-process runs cx inside the server, one turn at a time")
 	if err := flags.Parse(args); err != nil {
 		return o, err
 	}
