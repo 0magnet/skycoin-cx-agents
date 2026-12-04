@@ -1000,15 +1000,16 @@ total	TOTAL_NS	TAIL_NS
 
 | Measure | CX ports | C references |
 |---|---|---|
-| encode | `llmRequestBody` (`modelRequestBodyBuild` in femtoclaw and mimiclaw), the request body built and printed | from the start of `llm_chat_tools` to the HTTP call: the cJSON tree built and printed |
-| network | `netPost` (`modelRequestPost` in femtoclaw and mimiclaw): in a recording `backendstore post`, in a replay the reply taken from the tape | `esp_http_client_perform`, `backendstore post` to the replay store |
-| decode | `llmParseReply` (`modelReplyParse` in femtoclaw and mimiclaw) | from the end of the HTTP call to the end of `llm_chat_tools`: cJSON_Parse and the reply fields |
+| encode | `llmRequestBody` (`modelRequestBodyBuild` in mimiclaw, the request build and HTTP call systems in femtoclaw), the request body built and printed | from the start of `llm_chat_tools` to the HTTP call: the cJSON tree built and printed |
+| network | `netPost` (`modelRequestPost` in mimiclaw, the HTTP call system in femtoclaw): in a recording `backendstore post`, in a replay the reply taken from the tape | `esp_http_client_perform`, `backendstore post` to the replay store |
+| decode | `llmParseReply` (`modelReplyParse` in mimiclaw, the reply parse system in femtoclaw) | from the end of the HTTP call to the end of `llm_chat_tools`: cJSON_Parse and the reply fields |
 | other | the total less encode, network and decode: tools, files and agent logic | the same |
 
 The two do not encode the same way. The C core copies the message tree
 with `cJSON_Duplicate`, parses the tools JSON and prints the whole tree.
-The port keeps each message as printed JSON text and joins the texts, so
-its encode escapes only the system prompt. In a replay the CX ports send
+mimiclaw keeps each message as printed JSON text and joins the texts, so
+its encode escapes only the system prompt. femtoclaw encodes its typed
+conversation once per call. In a replay the CX ports send
 nothing, so their network time is the tape lookup and the TSV says
 `tape` in `network_source`. The C references and the recording send a
 real HTTP request to a server on the same host, `http`. The total starts

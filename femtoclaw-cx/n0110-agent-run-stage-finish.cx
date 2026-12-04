@@ -1,0 +1,48 @@
+package main
+
+import "texts"
+import "sys/string"
+import "sys/os"
+import "sys/time"
+
+// agentRunStageFinish writes the recorded tape, or checks that a replay read
+// all of it, and writes the round times when ++round-timings-file names a
+// file. In one-shot mode it writes the replies to ++transcript-file, prints
+// the final reply and exits with 1 when the agent ended its turn with an
+// error.
+func agentRunStageFinish(state *AgentState) { global HostCallModeRecord, HostCallModeReplay
+	var recording *AgentHostCallRecording = &state.hostCallRecording
+	if recording.mode == HostCallModeRecord {
+		if recording.recordingStream {
+			if !os.Close(recording.recordingFileHandle) {
+				agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write tape ", recording.recordingFilePath.AgentFileSystemPathHostTextStr)})
+			}
+		} else if !fileHostWrite(&state.textState, recording.recordingFilePath, recording.recordingText.AgentHostCallRecordingEscapedTextStr) {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write tape ", recording.recordingFilePath.AgentFileSystemPathHostTextStr)})
+		}
+	}
+	if recording.mode == HostCallModeReplay {
+		if recording.lineIndex != state.hostCallRecordingLineMgn.Len() {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: texts.Join([]str{"replay read ", i32.str(recording.lineIndex), " of ", i32.str(state.hostCallRecordingLineMgn.Len()), " tape records"})})
+		}
+	}
+	if string.ByteLength(state.roundTimingsFilePath.AgentFileSystemPathHostTextStr) > 0 {
+		var now i64 = time.UnixNano()
+		var roundTimings str = texts.Join([]str{state.roundTimingsText.AgentModelRoundTimingsTextStr, "total\t", i64.str(now - state.roundTimingsStartNanoseconds), "\t", i64.str(now - state.roundTimingsLastNanoseconds), "\n"})
+		if !fileHostWrite(&state.textState, state.roundTimingsFilePath, roundTimings) {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write metrics ", state.roundTimingsFilePath.AgentFileSystemPathHostTextStr)})
+		}
+	}
+	if !state.oneShot {
+		return
+	}
+	if string.ByteLength(state.transcriptFilePath.AgentFileSystemPathHostTextStr) > 0 {
+		if !fileHostWrite(&state.textState, state.transcriptFilePath, state.transcript.AgentChatTranscriptTextStr) {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write transcript ", state.transcriptFilePath.AgentFileSystemPathHostTextStr)})
+		}
+	}
+	string.PrintLine(state.oneShotReply.AgentChatReplyTextStr)
+	if state.oneShotFailed || string.ByteLength(state.oneShotReply.AgentChatReplyTextStr) == 0 {
+		os.Exit(1)
+	}
+}
