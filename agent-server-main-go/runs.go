@@ -375,6 +375,9 @@ func (s *server) runStartCheck(request api.RunStart) (api.Run, error) {
 	if err != nil {
 		return api.Run{}, err
 	}
+	if request.Agent == "" {
+		request.Agent = api.AgentNameDefault
+	}
 	agent, found := s.agents[request.Agent]
 	if !found {
 		return api.Run{}, api.ErrorMake(api.CodeAgentNotFound, "no agent %q", request.Agent)

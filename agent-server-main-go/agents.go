@@ -14,7 +14,7 @@ import (
 // agentNamesKnown are the agents the server runs, in the folders NAME-cx,
 // or tN-NAME-cx for a project folder that carries its tier. The GUI picks
 // the first one by default.
-var agentNamesKnown = []string{"cx-agent", "femtoclaw", "mimiclaw", "zclaw"}
+var agentNamesKnown = []string{api.AgentNameDefault, "femtoclaw", "mimiclaw", "zclaw"}
 
 var (
 	agentToolPattern = regexp.MustCompile(`AgentBuiltinToolIdentifierNameStr: "([a-z0-9_]+)"`)

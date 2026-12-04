@@ -61,7 +61,12 @@ func RunActive(state string) bool {
 	return false
 }
 
-// RunStart is the request of POST /v1/runs.
+// AgentNameDefault is the agent of a run start that names none, and the
+// one the GUI and the CLI pick.
+const AgentNameDefault = "cx-agent"
+
+// RunStart is the request of POST /v1/runs. An empty Agent is
+// AgentNameDefault.
 type RunStart struct {
 	Sandbox string `json:"sandbox"`
 	Agent   string `json:"agent"`

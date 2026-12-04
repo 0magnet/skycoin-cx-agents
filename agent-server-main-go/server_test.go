@@ -245,6 +245,12 @@ func TestAgentsLoadCxAgent(t *testing.T) {
 	if folder := s.agentFolder("cx-agent"); filepath.Base(folder) != "t0-cx-agent-cx" {
 		t.Fatalf("cx-agent folder %s", folder)
 	}
+	if _, err := api.ClientMake(h.URL, s.token).SandboxCreate(api.SandboxCreate{Name: "default"}); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := s.runStartCheck(api.RunStart{Sandbox: "default", Message: "hi"}); err != nil || info.Agent != api.AgentNameDefault {
+		t.Fatalf("a run start with no agent: %+v, %v", info, err)
+	}
 }
 
 func apiCode(err error) string {

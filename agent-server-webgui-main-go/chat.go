@@ -169,7 +169,11 @@ func chatPage(p *page, runID string) {
 		}
 		agents, _ := client.AgentList()
 		for _, a := range agents {
-			childrenAdd(agent, h("option", nil, a.Name))
+			option := h("option", nil, a.Name)
+			if a.Name == api.AgentNameDefault {
+				option.Set("selected", true)
+			}
+			childrenAdd(agent, option)
 		}
 		backends, _ := client.BackendList()
 		for _, b := range backends {

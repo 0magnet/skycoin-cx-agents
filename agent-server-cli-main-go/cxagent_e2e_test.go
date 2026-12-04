@@ -14,8 +14,9 @@ func cxAgentWriteRead() string {
 		"[[then]]" + toolDirective("read_file", map[string]any{"path": "/spiffs/hello.txt"})
 }
 
-// TestRunCxAgentStarts wants cx-agent in the agent list and a cx-agent run
-// on the stub that writes its file into the sandbox.
+// TestRunCxAgentStarts wants cx-agent first in the agent list and a run
+// start with no -agent to run cx-agent on the stub, which writes its file
+// into the sandbox.
 func TestRunCxAgentStarts(t *testing.T) {
 	e := e2eStart(t, cxPath(t))
 	var agents []api.Agent
@@ -24,8 +25,8 @@ func TestRunCxAgentStarts(t *testing.T) {
 		t.Fatalf("agents %+v", agents)
 	}
 	e.run("sandbox", "create", "cx")
-	r := e.runStartWait("-sandbox", "cx", "-agent", "cx-agent", "-message", cxAgentWriteRead())
-	if r.State != api.RunStateIdle || len(r.Turns) != 1 || r.Turns[0].ExitCode != 0 {
+	r := e.runStartWait("-sandbox", "cx", "-message", cxAgentWriteRead())
+	if r.Agent != "cx-agent" || r.State != api.RunStateIdle || len(r.Turns) != 1 || r.Turns[0].ExitCode != 0 {
 		t.Fatalf("cx-agent run %s %+v", r.State, r.Turns)
 	}
 	if got := e.fileOr("cx", "hello.txt"); got != "hi" {

@@ -148,3 +148,32 @@ func TestWebGUI(t *testing.T) {
 	b.screenshot(shots, "sandbox", 1280)
 	t.Logf("screenshots in %s", shots)
 }
+
+// TestWebGUIRunCxAgent sends one message from the chat page with the agent
+// the GUI preselects, through the GUI's own run start, on the stub backend,
+// and wants a cx-agent run that wrote its file.
+func TestWebGUIRunCxAgent(t *testing.T) {
+	cx := cxPath(t)
+	browserPath(t)
+	e := e2eStart(t, cx, "-webgui", webguiBuild(t))
+	b := browserStart(t)
+	b.navigate(e.address + "/#token=" + e.token)
+	b.waitFor("the GUI", "window.agentServerReady && document.querySelector('[data-test=send]')")
+	b.waitFor("cx-agent preselected", "document.querySelector('[data-test=chat-agent]').value == 'cx-agent' && document.querySelector('[data-test=chat-backend]').value == 'stub'")
+	b.fill("[data-test=chat-new-sandbox]", "gui-cx-agent")
+	b.fill("[data-test=message]", toolDirective("write_file", map[string]any{"path": "/spiffs/hello.txt", "content": "hi"}))
+	b.click("[data-test=send]")
+	b.waitFor("the run", "location.hash.startsWith('#/chat/r-')")
+	var hash string
+	if err := json.Unmarshal(b.eval("location.hash"), &hash); err != nil {
+		t.Fatal(err)
+	}
+	b.waitFor("the answer", "document.querySelector('[data-test=answer]')")
+	done := e.runWait(strings.TrimPrefix(hash, "#/chat/"))
+	if done.Agent != "cx-agent" || done.Backend != "stub" || done.State != api.RunStateIdle {
+		t.Fatalf("run of %s on %s: %s", done.Agent, done.Backend, done.State)
+	}
+	if got := e.fileOr("gui-cx-agent", "hello.txt"); got != "hi" {
+		t.Fatalf("hello.txt %q", got)
+	}
+}
