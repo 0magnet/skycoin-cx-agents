@@ -17,9 +17,11 @@ Keep paths free of spaces. Lines marked "(not verified)" were not run.
 ======================================================================
 
 Each agent is a small AI assistant written in C for a microcontroller.
-The CX versions are ports of the C agent core, kept byte for byte
-faithful to the C original (the tests run the C and the CX side by side
-and compare every model request and every output).
+The CX versions are ports of the C agent core. Each port is
+self-contained, with every file it runs in its own folder and nothing
+shared between agents, and it behaves byte for byte like its C original
+(the tests run the C and the CX side by side and compare every model
+request and every output).
 
 femtoclaw
   Port of manjunathshiva/femtoclaw, a light fork of mimiclaw (MIT).

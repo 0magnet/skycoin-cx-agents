@@ -8,8 +8,11 @@ and a terminal UI.
 - mimiclaw, a port of memovai/mimiclaw
 - zclaw, a port of tnm/zclaw
 
-Each port is kept byte for byte faithful to its C original. The tests run the
-C and the CX side by side and compare every model request and every output.
+Each port is self-contained: its folder holds every file it runs, and no
+folder is shared between agents, even where two ports hold identical files
+(femtoclaw-cx and mimiclaw-cx have 85 in common). Each port behaves byte for
+byte like its C original. The tests run the C and the CX side by side and
+compare every model request and every output.
 The agents never hold an API key. They send Anthropic format requests to
 backendstore, which holds the key and talks to the provider.
 

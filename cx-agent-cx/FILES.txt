@@ -1,5 +1,9 @@
 The files of cx-agent-cx in import order, each with what it holds.
 
+This folder is self-contained. It holds every file this agent runs and shares
+no file with another agent folder, even where a file has the same bytes as
+one in another agent. The README states the rule.
+
 n0001-agent-host-call-recording-outcome-code-values.cx  This file holds the constants AgentHostCallRecordingOutcomeFound, AgentHostCallRecordingOutcomeMissing, AgentHostCallRecordingOutcomeOk and AgentHostCallRecordingOutcomeFailed of AgentHostCallRecordingOutcomeCode, which is the outcome of a file host call.
 n0002-agent-settings-argument-code-values.cx  This file holds the constants AgentSettingsArgumentTask, AgentSettingsArgumentHostCalls, AgentSettingsArgumentRecordingFile and 12 more of AgentSettingsArgumentCode, which is the ++name of a command line argument.
 n0003-agent-builtin-tool-call-identifier.cx  This file holds the type AgentBuiltinToolCallIdentifier, which is the id of one built-in tool call as the model reply quoted it, quotes included, sent back as tool_use_id.

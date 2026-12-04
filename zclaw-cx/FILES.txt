@@ -1,5 +1,9 @@
 The files of zclaw-cx in import order, each with what it holds.
 
+This folder is self-contained. It holds every file this agent runs and shares
+no file with another agent folder, even where a file has the same bytes as
+one in another agent. The README states the rule.
+
 n0001-agent-builtin-tool-call-identifier.cx  This file holds the type AgentBuiltinToolCallIdentifier, the id of the tool_use block of a model reply.
 n0002-agent-builtin-tool-call-input-json-text.cx  This file holds the type AgentBuiltinToolCallInputJsonText, the input of one tool call as JSON text.
 n0003-agent-builtin-tool-call-output-text.cx  This file holds the type AgentBuiltinToolCallOutputText, what one tool call returns.
