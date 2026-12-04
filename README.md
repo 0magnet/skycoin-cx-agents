@@ -150,7 +150,7 @@ writes the recording of the host calls.
 
 The project folder `t0-cx-agent-cx` carries its tier, 0, as it uses no
 other folder of the repository. Every file in it holds one function, one
-type with its methods, or one constant group, and is named
+type, the methods of one type, or one constant group, and is named
 `N<system><file>-<system>-<object>.cx` in import order, such as
 `N01113-agent-llm-conversation-entry-def.cx`. A system is the common name
 prefix of its files and has its own hundred, so `N011` is `agent-llm` and
@@ -161,14 +161,28 @@ holds, such as `AgentChatUserRequestText` or
 `AgentFileSystemPathSandboxText`, as CX takes no `type X str`. Only the
 module functions work on plain str.
 
+Nouns and verbs never share a file (#27). A noun file declares a type,
+constants or a variable and no function, such as a Def, a Gid or a Mgn.
+The methods of a type are its object operations, in a file named
+`N<number>-<system>-<object>-operations.cx`, such as
+`N00615-agent-chat-user-request-mgn-operations.cx`, after the nouns of
+its hundred. The tick systems are the system operations, and the stages
+and `main` the project operations. portlayout checks all of it.
+
 Code that would call deeper lives in module folders nested in
 `t0-cx-agent-cx`, each its own cx package at a lower tier and named the
-same way: `t0-texts` (the str helpers and the recording field escape),
-`t0-run-abort` (`run.Abort`, which prints FATAL and exits 3) and `t1-json`
-(the JSON string escape, quote and decode). Inside one module a call chain
-is at most three levels: `main`, then a stage or a system, then a manager
-or object function, which calls nothing else in the module. Flat code in a
-system is preferred over a helper.
+same way: `t0-text` (package `texts`, with a text system of str helpers
+and a json system of the JSON string quote and decode) and `t0-run-abort`
+(`run.Abort`, which prints FATAL and exits). A module is a library: it
+declares its own `State`, which the agent holds and hands in as the first
+argument of the operations that use it, and has no main, no system and no
+global. A library imports no module of the repository, only the sys
+packages of cx, and only the agent imports libraries. The recording field
+escape is the tape format of the agent, so it is `FieldEscape` and
+`FieldUnescape` of `AgentHostCallRecording`. Inside one
+module a call chain is at most three levels: `main`, then a stage or a
+system, then a manager or object function, which calls nothing else in
+the module. Flat code in a system is preferred over a helper.
 
 `main` in `N02201-agent-main.cx` runs the five stages itself: init, setup
 and load (`agentRunStageInit`, `agentRunStageSetup`, `agentRunStageLoad`),

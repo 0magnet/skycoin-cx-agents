@@ -1,11 +1,11 @@
-package json
+package texts
 
 import "sys/string"
 
-// StringEndFind returns the index of the quote that closes the JSON string
+// JsonStringEndFind returns the index of the quote that closes the JSON string
 // of body whose content starts at start, or -1. bytes are the bytes of body.
 // A quote after an odd number of backslashes is part of the string.
-func StringEndFind(body str, bytes []ui8, start i32) (end i32) {
+func JsonStringEndFind(body str, bytes []ui8, start i32) (end i32) {
 	var length i32 = len(bytes)
 	var position i32 = start
 	end = 0 - 1

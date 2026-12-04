@@ -1,0 +1,11 @@
+package main
+
+// AgentFileSystem is the file driver of the agent, the only place that
+// reads, writes or lists files. The tools reach the workspace through it,
+// and the load and finish stages read and write the recording and the run
+// files through it. backing is an AgentFileSystemBacking value and
+// streamHandle the file that StreamOpen opened.
+type AgentFileSystem struct {
+	backing i32
+	streamHandle i32
+}

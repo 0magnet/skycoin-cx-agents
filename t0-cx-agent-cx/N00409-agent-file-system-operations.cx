@@ -5,16 +5,6 @@ import "sys/string"
 import "sys/os"
 import "sys/osproc"
 
-// AgentFileSystem is the file driver of the agent, the only place that
-// reads, writes or lists files. The tools reach the workspace through it,
-// and the load and finish stages read and write the recording and the run
-// files through it. backing is an AgentFileSystemBacking value and
-// streamHandle the file that StreamOpen opened.
-type AgentFileSystem struct {
-	backing i32
-	streamHandle i32
-}
-
 // TextRead returns the content of the file at the local path.
 func (fileSystem *AgentFileSystem) TextRead(path AgentFileSystemPathHostText) (text AgentFileSystemFileContentText, found bool) {
 	content, opened := os.ReadAllText(path.AgentFileSystemPathHostTextStr)

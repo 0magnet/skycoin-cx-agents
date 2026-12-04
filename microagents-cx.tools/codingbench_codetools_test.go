@@ -202,7 +202,7 @@ func TestCodeToolNamesMatchedWhole(t *testing.T) {
 	c := realCX(t)
 	// The third field names the module of a helper that is not in package main.
 	helpers := map[string][3]string{
-		"cx-agent":  {"t0-cx-agent-cx/t0-texts/N00108-text-comma-list-contains.cx", "texts.CommaListContains", "texts"},
+		"cx-agent":  {"t0-cx-agent-cx/t0-text/N00109-text-comma-list-contains.cx", "texts.CommaListContains", "texts"},
 		"femtoclaw": {"femtoclaw-cx/n0105-text-comma-list-contains.cx", "textCommaListContains", ""},
 		"mimiclaw":  {"mimiclaw-cx/n0069-text-comma-list-contains.cx", "textCommaListContains", ""},
 	}

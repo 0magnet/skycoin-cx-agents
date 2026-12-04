@@ -30,7 +30,7 @@ func agentRunStageFinish(state *AgentState) {
 			tapeWritten = tapeWritten && closed
 		}
 		if !tapeWritten {
-			run.Abort(string.Concatenation("cannot write tape ", state.settings.recordingFilePath.AgentFileSystemPathHostTextStr))
+			run.Abort(&state.runState, string.Concatenation("cannot write tape ", state.settings.recordingFilePath.AgentFileSystemPathHostTextStr))
 		}
 	}
 	if string.ByteLength(state.settings.roundTimingsFilePath.AgentFileSystemPathHostTextStr) > 0 {
@@ -43,7 +43,7 @@ func agentRunStageFinish(state *AgentState) {
 		}
 		timingsText.AgentFileSystemFileContentTextStr = texts.Join([]str{timingsText.AgentFileSystemFileContentTextStr, "total\t", i64.str(now - state.runStartNanoseconds), "\t", i64.str(now - state.llmHttpCallLastEndNanoseconds), "\n"})
 		if !state.fileSystem.TextWrite(state.settings.roundTimingsFilePath, timingsText) {
-			run.Abort(string.Concatenation("cannot write metrics ", state.settings.roundTimingsFilePath.AgentFileSystemPathHostTextStr))
+			run.Abort(&state.runState, string.Concatenation("cannot write metrics ", state.settings.roundTimingsFilePath.AgentFileSystemPathHostTextStr))
 		}
 	}
 	var count i32 = state.chatReplyOrder.replyCount
@@ -54,7 +54,7 @@ func agentRunStageFinish(state *AgentState) {
 			transcript.AgentFileSystemFileContentTextStr = texts.Join([]str{transcript.AgentFileSystemFileContentTextStr, agentChatReplyHeaderFormat(transcriptReply.channel, transcriptReply.conversationIdentifier, string.ByteLength(transcriptReply.content.AgentChatReplyTextStr)).AgentChatReplyHeaderTextStr, "\n", transcriptReply.content.AgentChatReplyTextStr, "\n"})
 		}
 		if !state.fileSystem.TextWrite(state.settings.transcriptFilePath, transcript) {
-			run.Abort(string.Concatenation("cannot write transcript ", state.settings.transcriptFilePath.AgentFileSystemPathHostTextStr))
+			run.Abort(&state.runState, string.Concatenation("cannot write transcript ", state.settings.transcriptFilePath.AgentFileSystemPathHostTextStr))
 		}
 	}
 	if !state.settings.oneShot {

@@ -1,7 +1,7 @@
-package json
+package texts
 
-// HexFourParse reads the four hex digits of bytes at start, or -1.
-func HexFourParse(bytes []ui8, start i32) (value i32) {
+// JsonHexFourParse reads the four hex digits of bytes at start, or -1.
+func JsonHexFourParse(bytes []ui8, start i32) (value i32) {
 	value = 0 - 1
 	if start + 4 > len(bytes) {
 		return

@@ -635,7 +635,7 @@ func cxAgentPartTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilt
 			}
 		}
 	}
-	// Each module folder of t0-cx-agent-cx, such as t0-texts, is its own package.
+	// Each module folder of t0-cx-agent-cx, such as t0-text, is its own package.
 	var modules []str = moduleFolderNames("t0-cx-agent-cx")
 	for m := 0; m < len(modules); m++ {
 		var moduleFiles []str = fileNames(joinStrings([]str{"t0-cx-agent-cx/", modules[m]}))

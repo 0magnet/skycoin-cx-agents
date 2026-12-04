@@ -1,6 +1,7 @@
 package main
 
-import "json"
+import "run"
+import "texts"
 
 // AgentState is the whole agent, all of its state in RAM and the only
 // place state lives. It owns every manager, so every managed object of the
@@ -8,14 +9,16 @@ import "json"
 // hold no data: each reads and writes this state only. The recording of
 // the host calls is AgentHostCallRecording, and every file goes through
 // AgentFileSystem. Every array is sized here, so the agent
-// allocates no value after start. chatTurnGid is the zero Gid between
-// turns, and chatUserRequestsExhausted ends the tick loop.
+// allocates no value after start. textsState and runState are
+// the State of each module the agent imports, handed to its operations.
+// chatTurnGid is the zero Gid between turns, and chatUserRequestsExhausted
+// ends the tick loop.
 type AgentState struct {
 	settings AgentSettings
 	fileSystem AgentFileSystem
 	hostCallRecording AgentHostCallRecording
-	textByteStringTable []str
-	llmRequestJsonEscapeTable json.StringEscapeTable
+	textsState texts.State
+	runState run.State
 	runStartNanoseconds i64
 	llmHttpCallLastEndNanoseconds i64
 	chatUserRequestsExhausted bool

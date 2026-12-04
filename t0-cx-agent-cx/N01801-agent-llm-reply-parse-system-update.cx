@@ -1,6 +1,6 @@
 package main
 
-import "json"
+import "texts"
 import "run"
 import "sys/string"
 import "sys/time"
@@ -44,7 +44,7 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 		for valid && position < length {
 			var current ui8 = bytes[position]
 			if current == 34UB {
-				var end i32 = json.StringEndFind(body.AgentLlmHttpResponseBodyJsonTextStr, bytes, position + 1)
+				var end i32 = texts.JsonStringEndFind(body.AgentLlmHttpResponseBodyJsonTextStr, bytes, position + 1)
 				if end < 0 {
 					valid = false
 				} else {
@@ -100,7 +100,7 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 						reply.contentBlocksEchoJsonText.AgentLlmContentBlocksEchoJsonTextStr = string.Concatenation(reply.contentBlocksEchoJsonText.AgentLlmContentBlocksEchoJsonTextStr, string.SubstringByByteRange(body.AgentLlmHttpResponseBodyJsonTextStr, cursor.contentBlockStart, position + 1))
 						if cursor.contentBlockKindCode == AgentLlmReplyContentBlockKindText {
 							if cursor.valuePresent[AgentLlmReplyJsonKeyText] {
-								reply.outputText.AgentLlmOutputTextStr = string.Concatenation(reply.outputText.AgentLlmOutputTextStr, json.StringDecode(state.textByteStringTable, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyText], cursor.valueEnds[AgentLlmReplyJsonKeyText]))
+								reply.outputText.AgentLlmOutputTextStr = string.Concatenation(reply.outputText.AgentLlmOutputTextStr, texts.JsonStringDecode(&state.textsState, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyText], cursor.valueEnds[AgentLlmReplyJsonKeyText]))
 							}
 						} else if cursor.contentBlockKindCode == AgentLlmReplyContentBlockKindToolUse {
 							if reply.builtinToolCallCount >= AgentBuiltinToolCallsPerReplyLimit || state.builtinToolCallMgn.Full() {
@@ -111,7 +111,7 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 								reply.builtinToolCallCount = reply.builtinToolCallCount + 1
 								var call *AgentBuiltinToolCallDef = state.builtinToolCallMgn.Get(callGid)
 								if cursor.valuePresent[AgentLlmReplyJsonKeyName] {
-									call.name.AgentBuiltinToolIdentifierNameStr = json.StringDecode(state.textByteStringTable, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyName], cursor.valueEnds[AgentLlmReplyJsonKeyName])
+									call.name.AgentBuiltinToolIdentifierNameStr = texts.JsonStringDecode(&state.textsState, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyName], cursor.valueEnds[AgentLlmReplyJsonKeyName])
 								}
 								call.kindCode = AgentBuiltinToolKindUnknown
 								var definitionCount i32 = state.builtinToolDefinitionMgn.Len()
@@ -123,7 +123,7 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 									}
 								}
 								if cursor.valuePresent[AgentLlmReplyJsonKeyId] {
-									call.identifier.AgentBuiltinToolCallIdentifierStr = json.StringDecode(state.textByteStringTable, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyId], cursor.valueEnds[AgentLlmReplyJsonKeyId])
+									call.identifier.AgentBuiltinToolCallIdentifierStr = texts.JsonStringDecode(&state.textsState, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyId], cursor.valueEnds[AgentLlmReplyJsonKeyId])
 								}
 								call.inputEchoJsonText.AgentBuiltinToolCallInputEchoJsonTextStr = "{}"
 								if cursor.inputStart >= 0 && cursor.inputEnd >= 0 {
@@ -131,23 +131,23 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 								}
 								call.pathPresent = cursor.valuePresent[AgentLlmReplyJsonKeyPath]
 								if call.pathPresent {
-									call.path.AgentFileSystemPathSandboxTextStr = json.StringDecode(state.textByteStringTable, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyPath], cursor.valueEnds[AgentLlmReplyJsonKeyPath])
+									call.path.AgentFileSystemPathSandboxTextStr = texts.JsonStringDecode(&state.textsState, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyPath], cursor.valueEnds[AgentLlmReplyJsonKeyPath])
 								}
 								call.fileContentPresent = cursor.valuePresent[AgentLlmReplyJsonKeyFileContent]
 								if call.fileContentPresent {
-									call.fileContent.AgentFileSystemFileContentTextStr = json.StringDecode(state.textByteStringTable, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyFileContent], cursor.valueEnds[AgentLlmReplyJsonKeyFileContent])
+									call.fileContent.AgentFileSystemFileContentTextStr = texts.JsonStringDecode(&state.textsState, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyFileContent], cursor.valueEnds[AgentLlmReplyJsonKeyFileContent])
 								}
 								call.oldTextPresent = cursor.valuePresent[AgentLlmReplyJsonKeyOldString]
 								if call.oldTextPresent {
-									call.oldText.AgentFileSystemEditSearchTextStr = json.StringDecode(state.textByteStringTable, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyOldString], cursor.valueEnds[AgentLlmReplyJsonKeyOldString])
+									call.oldText.AgentFileSystemEditSearchTextStr = texts.JsonStringDecode(&state.textsState, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyOldString], cursor.valueEnds[AgentLlmReplyJsonKeyOldString])
 								}
 								call.newTextPresent = cursor.valuePresent[AgentLlmReplyJsonKeyNewString]
 								if call.newTextPresent {
-									call.newText.AgentFileSystemEditReplacementTextStr = json.StringDecode(state.textByteStringTable, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyNewString], cursor.valueEnds[AgentLlmReplyJsonKeyNewString])
+									call.newText.AgentFileSystemEditReplacementTextStr = texts.JsonStringDecode(&state.textsState, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyNewString], cursor.valueEnds[AgentLlmReplyJsonKeyNewString])
 								}
 								call.listPrefixPresent = cursor.valuePresent[AgentLlmReplyJsonKeyPrefix]
 								if call.listPrefixPresent {
-									call.listPrefix.AgentFileSystemPathSandboxTextStr = json.StringDecode(state.textByteStringTable, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyPrefix], cursor.valueEnds[AgentLlmReplyJsonKeyPrefix])
+									call.listPrefix.AgentFileSystemPathSandboxTextStr = texts.JsonStringDecode(&state.textsState, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, cursor.valueStarts[AgentLlmReplyJsonKeyPrefix], cursor.valueEnds[AgentLlmReplyJsonKeyPrefix])
 								}
 							}
 						}
@@ -186,7 +186,7 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 	}
 	reply.responseBodyJsonText.AgentLlmHttpResponseBodyJsonTextStr = ""
 	if state.llmHttpCallTimingMgn.Full() {
-		run.Abort("more model rounds than the timings hold")
+		run.Abort(&state.runState, "more model rounds than the timings hold")
 	}
 	var decodeEnd i64 = time.UnixNano()
 	var timing *AgentLlmHttpCallTimingDef = state.llmHttpCallTimingMgn.Get(state.llmHttpCallTimingMgn.Alloc())
@@ -199,7 +199,7 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 	var entryIndex i32 = state.llmConversationEntryOrder.entryCount
 	if parsed && reply.stopReasonCode == AgentLlmReplyStopReasonToolUse && callCount > 0 {
 		if entryIndex >= AgentLlmConversationEntryCapacity || state.llmConversationEntryMgn.Full() {
-			run.Abort("the conversation is full")
+			run.Abort(&state.runState, "the conversation is full")
 		}
 		var entryGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.Alloc()
 		var entry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(entryGid)
@@ -223,7 +223,7 @@ func agentLlmReplyParseSystemUpdate(state *AgentState) {
 		turn.failed = true
 	} else {
 		if entryIndex >= AgentLlmConversationEntryCapacity || state.llmConversationEntryMgn.Full() {
-			run.Abort("the conversation is full")
+			run.Abort(&state.runState, "the conversation is full")
 		}
 		var textEntryGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.Alloc()
 		var textEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(textEntryGid)

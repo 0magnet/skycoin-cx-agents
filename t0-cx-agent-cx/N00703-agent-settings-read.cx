@@ -23,7 +23,7 @@ import "sys/os"
 //	++round-timings-file=FILE   the time of each model round
 //	++replay-file-writes=1      a replay also writes the recorded files
 //	++image-paths=PATH,...      images below /spiffs/ attached to each user message
-func agentSettingsRead(settings *AgentSettings) { global os.Args
+func agentSettingsRead(settings *AgentSettings, runState *run.State) { global os.Args
 	var mode i32 = 0 - 1
 	var modelBackendUrl str = "http://127.0.0.1:18080"
 	var imagePathList str = ""
@@ -81,7 +81,7 @@ func agentSettingsRead(settings *AgentSettings) { global os.Args
 				} else if string.EqualityByByteValue(value, "replay") {
 					mode = AgentHostCallModeReplay
 				} else {
-					run.Abort(string.Concatenation("unknown mode ", value))
+					run.Abort(runState, string.Concatenation("unknown mode ", value))
 				}
 			} else if name == AgentSettingsArgumentRecordingFile {
 				settings.recordingFilePath.AgentFileSystemPathHostTextStr = value

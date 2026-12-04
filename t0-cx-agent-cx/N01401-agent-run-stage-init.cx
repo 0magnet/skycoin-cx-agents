@@ -1,26 +1,26 @@
 package main
 
-import "json"
+import "run"
 import "texts"
 
-// agentRunStageInit is the init stage, the first thing main does: it
-// empties every manager of state and builds its constant tables. It reads
-// no argument and no file.
+// agentRunStageInit is the init stage, the first thing main does: it fills
+// the State of each module first, then empties every manager of state,
+// handing each the run State. It reads no argument and no file.
 func agentRunStageInit(state *AgentState) {
-	state.chatUserRequestMgn.Init()
-	state.chatTurnMgn.Init()
-	state.llmConversationEntryMgn.Init()
-	state.builtinToolDefinitionMgn.Init()
-	state.builtinToolCallMgn.Init()
-	state.llmRequestMgn.Init()
-	state.llmReplyMgn.Init()
-	state.llmHttpCallTimingMgn.Init()
-	state.hostCallRecordingLineMgn.Init()
-	state.clockOverrideMgn.Init()
-	state.workspaceFileAccessLogEntryMgn.Init()
-	state.chatReplyMgn.Init()
-	state.textByteStringTable = texts.ByteTableBuild()
-	state.llmRequestJsonEscapeTable = json.StringEscapeTableBuild(state.textByteStringTable)
+	run.StateInit(&state.runState)
+	texts.StateInit(&state.textsState)
+	state.chatUserRequestMgn.Init(state.runState)
+	state.chatTurnMgn.Init(state.runState)
+	state.llmConversationEntryMgn.Init(state.runState)
+	state.builtinToolDefinitionMgn.Init(state.runState)
+	state.builtinToolCallMgn.Init(state.runState)
+	state.llmRequestMgn.Init(state.runState)
+	state.llmReplyMgn.Init(state.runState)
+	state.llmHttpCallTimingMgn.Init(state.runState)
+	state.hostCallRecordingLineMgn.Init(state.runState)
+	state.clockOverrideMgn.Init(state.runState)
+	state.workspaceFileAccessLogEntryMgn.Init(state.runState)
+	state.chatReplyMgn.Init(state.runState)
 	state.chatUserRequestsExhausted = false
 	state.chatTurnGid.AgentChatTurnGidI64 = 0L
 	state.clockOverrideCursor.nextIndex = 0

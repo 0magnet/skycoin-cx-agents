@@ -1,6 +1,5 @@
 package main
 
-import "json"
 import "run"
 import "texts"
 import "sys/string"
@@ -27,10 +26,10 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 		return
 	}
 	var request *AgentLlmRequestDef = state.llmRequestMgn.Get(turn.llmRequestGid)
-	var escapeTable *json.StringEscapeTable = &state.llmRequestJsonEscapeTable
+	var textsState *texts.State = &state.textsState
 	var mode i32 = state.settings.hostCallMode
 	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
-	var body AgentLlmHttpRequestBodyJsonText = AgentLlmHttpRequestBodyJsonText{AgentLlmHttpRequestBodyJsonTextStr: texts.Join([]str{"{\"model\":", json.StringQuote(escapeTable, request.llmIdentifierName.AgentModelIdentifierNameStr), ",\"max_tokens\":", i32.str(request.replyTokenLimitCount), ",\"system\":", json.StringQuote(escapeTable, request.instructionsText.AgentLlmInstructionsTextStr), ",\"tools\":"})}
+	var body AgentLlmHttpRequestBodyJsonText = AgentLlmHttpRequestBodyJsonText{AgentLlmHttpRequestBodyJsonTextStr: texts.Join([]str{"{\"model\":", texts.JsonStringQuote(textsState, request.llmIdentifierName.AgentModelIdentifierNameStr), ",\"max_tokens\":", i32.str(request.replyTokenLimitCount), ",\"system\":", texts.JsonStringQuote(textsState, request.instructionsText.AgentLlmInstructionsTextStr), ",\"tools\":"})}
 	var tools str = "["
 	var written i32 = 0
 	var definitionCount i32 = state.builtinToolDefinitionMgn.Len()
@@ -40,7 +39,7 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 			if written > 0 {
 				tools = string.Concatenation(tools, ",")
 			}
-			tools = texts.Join([]str{tools, "{\"name\":\"", definition.name.AgentBuiltinToolIdentifierNameStr, "\",\"description\":", json.StringQuote(escapeTable, definition.description.AgentBuiltinToolDescriptionTextStr), ",\"input_schema\":", definition.inputSchemaJson.AgentBuiltinToolInputSchemaJsonTextStr, "}"})
+			tools = texts.Join([]str{tools, "{\"name\":\"", definition.name.AgentBuiltinToolIdentifierNameStr, "\",\"description\":", texts.JsonStringQuote(textsState, definition.description.AgentBuiltinToolDescriptionTextStr), ",\"input_schema\":", definition.inputSchemaJson.AgentBuiltinToolInputSchemaJsonTextStr, "}"})
 			written++
 		}
 	}
@@ -64,19 +63,19 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 				if callOffset > 0 {
 					message = string.Concatenation(message, ",")
 				}
-				message = texts.Join([]str{message, "{\"type\":\"tool_result\",\"tool_use_id\":", json.StringQuote(escapeTable, call.identifier.AgentBuiltinToolCallIdentifierStr), ",\"content\":", json.StringQuote(escapeTable, call.outputText.AgentBuiltinToolCallOutputTextStr), "}"})
+				message = texts.Join([]str{message, "{\"type\":\"tool_result\",\"tool_use_id\":", texts.JsonStringQuote(textsState, call.identifier.AgentBuiltinToolCallIdentifierStr), ",\"content\":", texts.JsonStringQuote(textsState, call.outputText.AgentBuiltinToolCallOutputTextStr), "}"})
 			}
 			message = string.Concatenation(message, "]}")
 		} else if entry.roleCode == AgentLlmConversationEntryRoleAssistant {
-			message = texts.Join([]str{message, "{\"role\":\"assistant\",\"content\":", json.StringQuote(escapeTable, entry.assistantText.AgentLlmOutputTextStr), "}"})
+			message = texts.Join([]str{message, "{\"role\":\"assistant\",\"content\":", texts.JsonStringQuote(textsState, entry.assistantText.AgentLlmOutputTextStr), "}"})
 		} else if imageCount == 0 {
-			message = texts.Join([]str{message, "{\"role\":\"user\",\"content\":", json.StringQuote(escapeTable, entry.userRequestText.AgentChatUserRequestTextStr), "}"})
+			message = texts.Join([]str{message, "{\"role\":\"user\",\"content\":", texts.JsonStringQuote(textsState, entry.userRequestText.AgentChatUserRequestTextStr), "}"})
 		} else {
 			message = string.Concatenation(message, "{\"role\":\"user\",\"content\":[")
 			for imageIndex := 0; imageIndex < imageCount; imageIndex++ {
-				message = texts.Join([]str{message, "{\"type\":\"image\",\"source\":{\"type\":\"spiffs\",\"path\":", json.StringQuote(escapeTable, state.settings.imagePaths[imageIndex].AgentFileSystemPathSandboxTextStr), "}},"})
+				message = texts.Join([]str{message, "{\"type\":\"image\",\"source\":{\"type\":\"spiffs\",\"path\":", texts.JsonStringQuote(textsState, state.settings.imagePaths[imageIndex].AgentFileSystemPathSandboxTextStr), "}},"})
 			}
-			message = texts.Join([]str{message, "{\"type\":\"text\",\"text\":", json.StringQuote(escapeTable, entry.userRequestText.AgentChatUserRequestTextStr), "}]}"})
+			message = texts.Join([]str{message, "{\"type\":\"text\",\"text\":", texts.JsonStringQuote(textsState, entry.userRequestText.AgentChatUserRequestTextStr), "}]}"})
 		}
 		body.AgentLlmHttpRequestBodyJsonTextStr = string.Concatenation(body.AgentLlmHttpRequestBodyJsonTextStr, message)
 	}
@@ -88,8 +87,8 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 	var bodyRecording AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
 	var requestRecordingPrefix AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
 	if mode != AgentHostCallModeLive {
-		bodyRecording.AgentHostCallRecordingEscapedTextStr = texts.RecordingFieldEscape(body.AgentLlmHttpRequestBodyJsonTextStr)
-		requestRecordingPrefix.AgentHostCallRecordingEscapedTextStr = texts.Join([]str{"net-request\t", texts.RecordingFieldEscape(endpointUrl.AgentModelEndpointUrlStr), "\t"})
+		bodyRecording.AgentHostCallRecordingEscapedTextStr = state.hostCallRecording.FieldEscape(body.AgentLlmHttpRequestBodyJsonTextStr)
+		requestRecordingPrefix.AgentHostCallRecordingEscapedTextStr = texts.Join([]str{"net-request\t", state.hostCallRecording.FieldEscape(endpointUrl.AgentModelEndpointUrlStr), "\t"})
 	}
 	var networkStart i64 = time.UnixNano()
 	var status i32 = 0
@@ -109,16 +108,16 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 		state.hostCallRecording.TakeEndCheck(lines.Len(), AgentHostCallKindNetRequest)
 		var unmatched AgentHostCallRecordingEscapedText = state.hostCallRecording.Take(lines.Get(lines.GidOfSlot(state.hostCallRecording.replayPosition)), AgentHostCallKindNetRequest, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(requestRecordingPrefix.AgentHostCallRecordingEscapedTextStr, bodyRecording.AgentHostCallRecordingEscapedTextStr)})
 		if string.ByteLength(unmatched.AgentHostCallRecordingEscapedTextStr) > 0 {
-			run.Abort(texts.Join([]str{"net-request body of ", i32.str(string.ByteLength(bodyRecording.AgentHostCallRecordingEscapedTextStr)), " escaped bytes is shorter than the recorded one"}))
+			run.Abort(&state.runState, texts.Join([]str{"net-request body of ", i32.str(string.ByteLength(bodyRecording.AgentHostCallRecordingEscapedTextStr)), " escaped bytes is shorter than the recorded one"}))
 		}
 		state.hostCallRecording.TakeEndCheck(lines.Len(), AgentHostCallKindNetReply)
 		var rest AgentHostCallRecordingEscapedText = state.hostCallRecording.Take(lines.Get(lines.GidOfSlot(state.hostCallRecording.replayPosition)), AgentHostCallKindNetReply, state.hostCallRecording.PrefixFormat(AgentHostCallKindNetReply))
 		var tab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallRecordingEscapedTextStr, "\t")
 		if tab < 0 {
-			run.Abort("a net-reply record needs a status and a body")
+			run.Abort(&state.runState, "a net-reply record needs a status and a body")
 		}
 		status = string.ParseDecimalI32(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, tab))
-		responseBody.AgentLlmHttpResponseBodyJsonTextStr = texts.RecordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, tab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr)))
+		responseBody.AgentLlmHttpResponseBodyJsonTextStr = state.hostCallRecording.FieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, tab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr)))
 	} else {
 		if state.fileSystem.TextWrite(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "net-request.json"}, AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: body.AgentLlmHttpRequestBodyJsonTextStr}) {
 			runError, exitCode, output := osproc.Run(texts.Join([]str{state.settings.hostClientCommand.AgentHostCallCommandLineTextStr, " post -url ", endpointUrl.AgentModelEndpointUrlStr, " -body net-request.json"}), 0, 300000, ".")
@@ -164,7 +163,7 @@ func agentLlmHttpCallSystemUpdate(state *AgentState) {
 			state.hostCallRecording.AppendFullCheck(lines.Full())
 			state.hostCallRecording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindNetRequest, requestRecordingPrefix, bodyRecording)
 			state.hostCallRecording.AppendFullCheck(lines.Full())
-			state.hostCallRecording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindNetReply, state.hostCallRecording.PrefixFormat(AgentHostCallKindNetReply), AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{i32.str(status), "\t", texts.RecordingFieldEscape(responseBody.AgentLlmHttpResponseBodyJsonTextStr)})})
+			state.hostCallRecording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindNetReply, state.hostCallRecording.PrefixFormat(AgentHostCallKindNetReply), AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{i32.str(status), "\t", state.hostCallRecording.FieldEscape(responseBody.AgentLlmHttpResponseBodyJsonTextStr)})})
 		}
 	}
 	turn.llmReplyGid = state.llmReplyMgn.Alloc()
