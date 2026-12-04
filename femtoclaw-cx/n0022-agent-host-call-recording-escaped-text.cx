@@ -2,7 +2,7 @@ package main
 
 // AgentHostCallRecordingEscapedText is tape text, one line or the whole
 // tape, or a line of the inbound file, its fields escaped by
-// recordingFieldEscape and separated by tabs.
+// AgentHostCallRecording.FieldEscape and separated by tabs.
 type AgentHostCallRecordingEscapedText struct {
 	AgentHostCallRecordingEscapedTextStr str
 }

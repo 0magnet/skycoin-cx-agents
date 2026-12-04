@@ -1,0 +1,39 @@
+package main
+
+import "texts"
+
+import "sys/string"
+
+// Port of memory_read_recent of memory/memory_store.c into the 4096 byte
+// recent_buf of context_build_system_prompt. It stops at a full buffer,
+// before it reads the clock for the next day, and cuts a note to the room
+// left, which C does without a word and the port reports. A separator with
+// less room than it needs makes C write past the buffer, which the port
+// reports and does not follow.
+func memoryRecentNotesRead(days i32) (notes AgentMemoryRecentNotesText) { global MimiMemoryBufferBytes
+	notes.AgentMemoryRecentNotesTextStr = ""
+	var size i32 = MimiMemoryBufferBytes
+	var offset i32 = 0
+	for i := 0; i < days && offset < size - 1; i++ {
+		var path AgentFileSystemPathSandboxText = memoryDailyNotePathBuild(i)
+		content, found := fileRead(path)
+		if found {
+			if offset > 0 && offset < size - 4 {
+				if size - offset <= 5 {
+					portReportLineAppend(PortReportLineText{PortReportLineTextStr: texts.Join([]str{"memory ", path.AgentFileSystemPathSandboxTextStr, ": the separator does not fit, C writes past recent_buf here"})})
+					return
+				}
+				notes.AgentMemoryRecentNotesTextStr = string.Concatenation(notes.AgentMemoryRecentNotesTextStr, "\n---\n")
+				offset = offset + 5
+			}
+			var note str = content.AgentFileSystemFileContentTextStr
+			var room i32 = size - offset - 1
+			if string.ByteLength(note) > room {
+				portReportLineAppend(PortReportLineText{PortReportLineTextStr: texts.Join([]str{"memory ", path.AgentFileSystemPathSandboxTextStr, ": ", i32.str(string.ByteLength(note)), " bytes cut to ", i32.str(room), ", as fread into recent_buf does"})})
+				note = string.SubstringByByteRange(note, 0, room)
+			}
+			notes.AgentMemoryRecentNotesTextStr = string.Concatenation(notes.AgentMemoryRecentNotesTextStr, note)
+			offset = offset + string.ByteLength(note)
+		}
+	}
+}

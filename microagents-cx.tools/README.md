@@ -81,9 +81,9 @@ inbound-end
 
 ## JSON layer
 
-The three ports hold one JSON layer, the same files in each
-`AGENT-cx/` folder (`hex-digit`, `utf8-encode`, every `json-` file and the
-`f64-` files). The go test `TestJSONLayerIsShared` fails when the copies
+The three ports hold one JSON layer, in the `t0-text` module folder that
+each `AGENT-cx/` folder holds as an identical copy, beside the `t0-date`
+module. The go test `TestModulesAreShared` fails when the copies
 differ. As in C, a port parses each JSON text once into a tree of nodes,
 the kind, member name, string, number and the first child and next sibling
 of a cJSON item, and reads its fields from the tree.
@@ -1000,15 +1000,16 @@ total	TOTAL_NS	TAIL_NS
 
 | Measure | CX ports | C references |
 |---|---|---|
-| encode | `llmRequestBody` (`modelRequestBodyBuild` in femtoclaw and mimiclaw), the request body built and printed | from the start of `llm_chat_tools` to the HTTP call: the cJSON tree built and printed |
-| network | `netPost` (`modelRequestPost` in femtoclaw and mimiclaw): in a recording `backendstore post`, in a replay the reply taken from the tape | `esp_http_client_perform`, `backendstore post` to the replay store |
-| decode | `llmParseReply` (`modelReplyParse` in femtoclaw and mimiclaw) | from the end of the HTTP call to the end of `llm_chat_tools`: cJSON_Parse and the reply fields |
+| encode | `llmRequestBody` (`modelRequestBodyBuild` in mimiclaw, the request build and HTTP call systems in femtoclaw), the request body built and printed | from the start of `llm_chat_tools` to the HTTP call: the cJSON tree built and printed |
+| network | `netPost` (`modelRequestPost` in mimiclaw, the HTTP call system in femtoclaw): in a recording `backendstore post`, in a replay the reply taken from the tape | `esp_http_client_perform`, `backendstore post` to the replay store |
+| decode | `llmParseReply` (`modelReplyParse` in mimiclaw, the reply parse system in femtoclaw) | from the end of the HTTP call to the end of `llm_chat_tools`: cJSON_Parse and the reply fields |
 | other | the total less encode, network and decode: tools, files and agent logic | the same |
 
 The two do not encode the same way. The C core copies the message tree
 with `cJSON_Duplicate`, parses the tools JSON and prints the whole tree.
-The port keeps each message as printed JSON text and joins the texts, so
-its encode escapes only the system prompt. In a replay the CX ports send
+mimiclaw keeps each message as printed JSON text and joins the texts, so
+its encode escapes only the system prompt. femtoclaw encodes its typed
+conversation once per call. In a replay the CX ports send
 nothing, so their network time is the tape lookup and the TSV says
 `tape` in `network_source`. The C references and the recording send a
 real HTTP request to a server on the same host, `http`. The total starts
@@ -1147,7 +1148,7 @@ At skycoin-cx main c673902f these are fixed, and the ports keep their
 workaround until they are moved off it:
 
 - `printf` and `sprintf` expanded backslash escapes inside `%s`
-  arguments. The port builds text with `textJoin` and prints with
+  arguments. The ports build text with `texts.Join` and print with
   `string.PrintLine`.
 - String literals with `\x41`, `\u0041` or `\U00000041` did not compile, so
   the byte table uses octal escapes such as `"\101"`.

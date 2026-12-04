@@ -1,0 +1,38 @@
+package main
+
+import "texts"
+
+import "sys/string"
+
+// Port of tools_memory_set_handler of tools_memory.c.
+func agentBuiltinToolMemorySetRun(tree texts.JsonTree, input i32) (succeeded bool, output AgentBuiltinToolCallOutputText) { global ZclawMemoryToolValueMaximumBytes, gHostCallState
+	succeeded = false
+	// JSON outside the LLM path: tool argument decoding from the JSON tree; replace with a typed record (key, value)
+	var keyText str
+	var keyFound bool
+	keyText, keyFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, input, "key", true)
+	if !keyFound {
+		output.AgentBuiltinToolCallOutputTextStr = "Error: 'key' required (string)"
+		return
+	}
+	var valueText str
+	var valueFound bool
+	valueText, valueFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, input, "value", true)
+	if !valueFound {
+		output.AgentBuiltinToolCallOutputTextStr = "Error: 'value' required (string)"
+		return
+	}
+	var key AgentMemoryStoreKeyName = AgentMemoryStoreKeyName{AgentMemoryStoreKeyNameStr: keyText}
+	var value AgentMemoryStoreValueText = AgentMemoryStoreValueText{AgentMemoryStoreValueTextStr: valueText}
+	output = agentBuiltinToolMemoryKeyCheck(key, AgentMemoryStoreOperationWrite)
+	if string.ByteLength(output.AgentBuiltinToolCallOutputTextStr) > 0 {
+		return
+	}
+	output = agentBuiltinToolInputTextValidate(value.AgentMemoryStoreValueTextStr, ZclawMemoryToolValueMaximumBytes)
+	if string.ByteLength(output.AgentBuiltinToolCallOutputTextStr) > 0 {
+		return
+	}
+	var stored bool = memoryStoreValueWrite(key, value)
+	output.AgentBuiltinToolCallOutputTextStr = texts.Join([]str{"Saved: ", key.AgentMemoryStoreKeyNameStr, " = ", value.AgentMemoryStoreValueTextStr})
+	succeeded = true
+}
