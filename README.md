@@ -1,5 +1,8 @@
 # skycoin-cx-agents
 
+New here? [GUIDE.md](GUIDE.md) shows step by step how to build the
+agents, start the agent-server web GUI and do a first run for free.
+
 CX ports of three micro agents written in C for microcontrollers, cx-agent,
 an agent of our own written in CX, and their tests, tools, a coding benchmark
 and a terminal UI.
