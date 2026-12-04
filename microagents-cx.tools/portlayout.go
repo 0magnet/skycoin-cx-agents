@@ -1,8 +1,9 @@
 // Command portlayout checks the file layout rule R13 of an agent folder: each
-// file is named n0001-name.cx, numbered from 1 in byte order, and holds one
-// function, one type with its methods, or one group of constants or
-// variables. It uses only names declared in files that sort before it, so
-// byte order is import order and there are no cycles.
+// file is named n0001-name.cx, numbered from 1 in byte order, or in the
+// system layout N00101-system-object.cx, and holds one function, one type
+// with its methods, or one group of constants or variables. It uses only
+// names declared in files that sort before it, so byte order is import
+// order and there are no cycles.
 //
 //	portlayout DIR
 package main
@@ -13,19 +14,21 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
 var (
-	fileNamePattern    = regexp.MustCompile(`^n[0-9]{4}-[a-z0-9-]+\.cx$`)
-	funcPattern        = regexp.MustCompile(`(?m)^func\s+([A-Za-z_][A-Za-z0-9_]*)`)
-	typePattern        = regexp.MustCompile(`(?m)^type\s+([A-Za-z_][A-Za-z0-9_]*)`)
-	varPattern         = regexp.MustCompile(`(?m)^var\s+([A-Za-z_][A-Za-z0-9_]*)`)
-	constPattern       = regexp.MustCompile(`(?m)^const\s+([A-Za-z_][A-Za-z0-9_]*)`)
-	constGroupPattern  = regexp.MustCompile(`(?ms)^const\s*\((.*?)^\)`)
-	constMemberPattern = regexp.MustCompile(`(?m)^\s*([A-Za-z_][A-Za-z0-9_]*)`)
-	identPattern       = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
-	packagePattern     = regexp.MustCompile(`(?m)^package\s+\w+`)
+	fileNamePattern       = regexp.MustCompile(`^n[0-9]{4}-[a-z0-9-]+\.cx$`)
+	systemFileNamePattern = regexp.MustCompile(`^N([0-9]{3})([0-9]{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.cx$`)
+	funcPattern           = regexp.MustCompile(`(?m)^func\s+([A-Za-z_][A-Za-z0-9_]*)`)
+	typePattern           = regexp.MustCompile(`(?m)^type\s+([A-Za-z_][A-Za-z0-9_]*)`)
+	varPattern            = regexp.MustCompile(`(?m)^var\s+([A-Za-z_][A-Za-z0-9_]*)`)
+	constPattern          = regexp.MustCompile(`(?m)^const\s+([A-Za-z_][A-Za-z0-9_]*)`)
+	constGroupPattern     = regexp.MustCompile(`(?ms)^const\s*\((.*?)^\)`)
+	constMemberPattern    = regexp.MustCompile(`(?m)^\s*([A-Za-z_][A-Za-z0-9_]*)`)
+	identPattern          = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
+	packagePattern        = regexp.MustCompile(`(?m)^package\s+\w+`)
 )
 
 type portFile struct {
@@ -49,13 +52,17 @@ func portlayoutMain() {
 	var files []portFile
 	var problems []string
 	declaredIn := map[string]int{}
+	systemLayout := strings.HasPrefix(filepath.Base(paths[0]), "N")
+	if systemLayout {
+		problems = append(problems, systemNumberingCheck(paths)...)
+	}
 	for i, path := range paths {
 		name := filepath.Base(path)
-		if !fileNamePattern.MatchString(name) {
+		if !systemLayout && !fileNamePattern.MatchString(name) {
 			problems = append(problems, name+": name is not n0001-name.cx")
 		}
 		want := fmt.Sprintf("n%04d-", i+1)
-		if !strings.HasPrefix(name, want) {
+		if !systemLayout && !strings.HasPrefix(name, want) {
 			problems = append(problems, name+": expected number "+want)
 		}
 		source, err := os.ReadFile(path)
@@ -109,7 +116,88 @@ func portlayoutMain() {
 		}
 		os.Exit(1)
 	}
+	if systemLayout {
+		fmt.Printf("%d files in %d systems, one declaration each, every name declared before use, all in FILES.txt\n", len(files), len(systemNames(paths)))
+		return
+	}
 	fmt.Printf("%d files, one declaration each, every name declared before use, all in FILES.txt\n", len(files))
+}
+
+// systemNumberingCheck checks the names of a folder in the system layout of
+// skycoin-cx-agents #16: NSSSFF-system-object.cx, where SSS numbers the
+// system from 1 and FF its files from 1. A system is the common word prefix
+// of its files, so each hundred holds one system and no system takes two.
+// A file named only for its system holds the type the system is named for.
+func systemNumberingCheck(paths []string) (problems []string) {
+	system, file := 1, 0
+	for _, path := range paths {
+		fileName := filepath.Base(path)
+		m := systemFileNamePattern.FindStringSubmatch(fileName)
+		if m == nil {
+			problems = append(problems, fileName+": name is not N00101-system-object.cx")
+			continue
+		}
+		number, _ := strconv.Atoi(m[1])
+		fileNumber, _ := strconv.Atoi(m[2])
+		switch {
+		case number == system && fileNumber == file+1:
+			file = fileNumber
+		case number == system+1 && fileNumber == 1:
+			system, file = number, 1
+		default:
+			problems = append(problems, fmt.Sprintf("%s: expected N%03d%02d or N%03d01", fileName, system, file+1, system+1))
+		}
+	}
+	taken := map[string]string{}
+	names := systemNames(paths)
+	numbers := make([]string, 0, len(names))
+	for number := range names {
+		numbers = append(numbers, number)
+	}
+	sort.Strings(numbers)
+	for _, number := range numbers {
+		if names[number] == "" {
+			problems = append(problems, "system N"+number+": its files share no name prefix")
+		} else if other, found := taken[names[number]]; found {
+			problems = append(problems, fmt.Sprintf("system %s is in both N%s and N%s", names[number], other, number))
+		}
+		taken[names[number]] = number
+	}
+	return problems
+}
+
+// systemNames maps the number of each system of a folder in the system
+// layout to its name, the longest common word prefix of its files. The
+// system of a single file is its name without the last word.
+func systemNames(paths []string) map[string]string {
+	words := map[string][]string{}
+	counts := map[string]int{}
+	for _, path := range paths {
+		m := systemFileNamePattern.FindStringSubmatch(filepath.Base(path))
+		if m == nil {
+			continue
+		}
+		parts := strings.Split(m[3], "-")
+		counts[m[1]]++
+		common, found := words[m[1]]
+		if !found {
+			words[m[1]] = parts
+			continue
+		}
+		n := 0
+		for n < len(common) && n < len(parts) && common[n] == parts[n] {
+			n++
+		}
+		words[m[1]] = common[:n]
+	}
+	names := map[string]string{}
+	for number, common := range words {
+		if counts[number] == 1 && len(common) > 0 {
+			common = common[:len(common)-1]
+		}
+		names[number] = strings.Join(common, "-")
+	}
+	return names
 }
 
 // fileListCheck checks that FILES.txt of dir names every .cx file in

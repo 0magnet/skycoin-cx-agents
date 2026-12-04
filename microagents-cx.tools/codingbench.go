@@ -419,9 +419,14 @@ func (c *config) repeatsCheck() error {
 	return nil
 }
 
-// portFolder is the folder of an agent's CX port. cx takes the folder rather
-// than its files, which keeps the command line short enough for cx.wasm.
+// portFolder is the folder of an agent's CX port, NAME-cx or tN-NAME-cx
+// for a project folder that carries its tier (#16). cx takes the folder
+// rather than its files, which keeps the command line short enough for
+// cx.wasm.
 func (c *config) portFolder(agent string) string {
+	if tiered, _ := filepath.Glob(filepath.Join(c.root, "t[0-9]*-"+agent+"-cx")); len(tiered) == 1 {
+		return tiered[0]
+	}
 	return filepath.Join(c.root, agent+"-cx")
 }
 

@@ -41,7 +41,9 @@ make test-tui     # each agent through the TUI
 Every folder sits at the root and holds only files, named `NAME-LANGUAGE`,
 with `.test` for its tests and `.tools` for what builds and runs them. The
 files of each agent folder are named `n0001-name` in import order, and its
-`FILES.txt` says in one sentence what each file holds.
+`FILES.txt` says in one sentence what each file holds. cx-agent's project
+folder carries its tier, `t0-cx-agent-cx`, and names its files by system,
+see [cx-agent](#cx-agent).
 
 ```
 femtoclaw-c/ femtoclaw-cx/ femtoclaw-cx.app/ femtoclaw-cx.test/ femtoclaw-cx.tools/
@@ -56,7 +58,7 @@ imagebench-cx/           the image tasks (codingbench -task-set imagebench-cx)
 imagebench-cx.tools/     draws the test images of the image tasks
 agenttrace-go/           the NDJSON trace of a run and its line diff (Go)
 modelstub-go/            the deterministic stub model of backendstore stub (Go)
-cx-agent-cx/ cx-agent-cx.test/ cx-agent-cx.tools/
+t0-cx-agent-cx/ t0-cx-agent-cx.test/ t0-cx-tools-cxagent/
 cxtui-cx/ cxtui-cx.*/    the terminal UI that drives an agent
 modelbackend-go/         provider forwarding, translations, store key and prices (Go)
 agent-server-main-go/    the agent server: HTTP API, runs, keys, sandboxes, history
@@ -91,7 +93,7 @@ scripts and the TUI run it unchanged. Its tools are `get_current_time`,
 with `++code-tools-enabled`.
 
 ```
-cx --enable=file,net,osproc cx-agent-cx ++task="Write /spiffs/hello.cx" ++model-backend-url=http://127.0.0.1:18080 ++host-client-command=build/microagents/backendstore
+cx --enable=file,net,osproc t0-cx-agent-cx ++task="Write /spiffs/hello.cx" ++model-backend-url=http://127.0.0.1:18080 ++host-client-command=build/microagents/backendstore
 codingbench -mode record -scripted -run NAME -agents cx-agent ...
 sh cxtui-cx.tools/run.sh cx-agent
 ```
@@ -99,22 +101,22 @@ sh cxtui-cx.tools/run.sh cx-agent
 One `AgentState` holds all of the agent's state in RAM; no state lives
 outside it. Three parts work on it:
 
-- The execution core, the `agentExecution` steps of the root loop and
-  `AgentExecutionState`, decides what the agent does next.
-- The recording, `AgentRecording`, holds every host call and its result.
-  Record mode appends to it and replay mode answers from it and stops at
-  the first difference.
-- The storage, `agentStorageLoad` and `agentStorageSave`, is the only code
-  that loads or saves state: the recording, the inbound file, the `++clock-override-file`
-  values, the round timings and the transcript. It saves once, at the end
-  of a run.
+- The tick systems decide what the agent does next, by the phase of the
+  live `AgentChatTurn`.
+- The recording, `AgentHostCallRecording`, holds every host call and its
+  result. Record mode appends to it and replay mode answers from it and
+  stops at the first difference.
+- The load and finish stages, `agentRunStageLoad` and
+  `agentRunStageFinish`, are the only code that loads or saves state: the
+  recording, the inbound file, the `++clock-override-file` values, the
+  round timings and the transcript. The run saves once, at its end.
 
 Every file operation goes through `AgentFileSystem`, the file driver held
 in `AgentState`. Its backing is chosen at start; disk is the only backing
 today. A host call is any operation on the world outside the agent: the
 clock, a file, a listing, the next inbound message, a model request or a
-code tool. `HostCallMode` chooses whether each is made live, made and
-recorded, or replayed from the recording, and `HostCallKind` names the kind
+code tool. `AgentHostCallMode` chooses whether each is made live, made and
+recorded, or replayed from the recording, and `AgentHostCallKind` names the kind
 of host call on each line of the recording.
 
 Every object the agent keeps is allocated in a manager that `AgentState`
@@ -122,9 +124,9 @@ owns, and is named by a Gid, never by a pointer or an index held at rest.
 Each kind has three types: `<Object>Def` holds the object, `<Object>Gid`
 names one (type tag, generation and slot in one i64) and `<Object>Mgn` is
 the fixed array that allocates and releases them. CX has no generics, so
-`go run ./cx-agent-cx.tools` writes the Gid and Mgn files from one table
-and its test fails when one is stale. `main` calls `agentStateInit` first,
-which empties every manager.
+`go run ./t0-cx-tools-cxagent` writes the Gid and Mgn files from one table
+and its test fails when one is stale. `main` runs the init stage,
+`agentRunStageInit`, first, which empties every manager.
 
 | Object | Capacity | What it is |
 |---|---|---|
@@ -143,26 +145,35 @@ which empties every manager.
 
 `AgentChatUserRequestOrder`, `AgentLlmConversationEntryOrder` and
 `AgentChatReplyOrder` keep the Gids of requests, entries and replies in
-order, since a free list does not. `AgentRecording` reads and writes the
-recording of the host calls.
+order, since a free list does not. `AgentHostCallRecording` reads and
+writes the recording of the host calls.
 
-Every file of `cx-agent-cx` holds one function, one type with its methods, or
-one constant group, and is named `n0001-name.cx` in import order. A str that
-carries meaning is held in a one-field struct named for what it holds, such as
-`AgentChatUserRequestText` or `AgentFileSystemPathSandboxText`, as CX takes no
-`type X str`. Only the module functions work on plain str.
+The project folder `t0-cx-agent-cx` carries its tier, 0, as it uses no
+other folder of the repository. Every file in it holds one function, one
+type with its methods, or one constant group, and is named
+`N<system><file>-<system>-<object>.cx` in import order, such as
+`N01113-agent-llm-conversation-entry-def.cx`. A system is the common name
+prefix of its files and has its own hundred, so `N011` is `agent-llm` and
+`N01113` its 13th file. A file named only for its system, such as
+`N01301-agent-state.cx`, holds the type the system is named for. A str
+that carries meaning is held in a one-field struct named for what it
+holds, such as `AgentChatUserRequestText` or
+`AgentFileSystemPathSandboxText`, as CX takes no `type X str`. Only the
+module functions work on plain str.
 
-Code that would call deeper lives in module folders nested in `cx-agent-cx`,
-each its own cx package at a lower tier: `t0-texts` (the str helpers and
-the recording field escape), `t0-run` (`run.Abort`, which prints FATAL and
-exits 3) and `t1-json` (the JSON string escape, quote and decode). Inside
-one module a call chain is at most three levels: `main`, then a stage or a
-system, then a manager or object function, which calls nothing else in the
-module. Flat code in a system is preferred over a helper.
+Code that would call deeper lives in module folders nested in
+`t0-cx-agent-cx`, each its own cx package at a lower tier and named the
+same way: `t0-texts` (the str helpers and the recording field escape),
+`t0-run-abort` (`run.Abort`, which prints FATAL and exits 3) and `t1-json`
+(the JSON string escape, quote and decode). Inside one module a call chain
+is at most three levels: `main`, then a stage or a system, then a manager
+or object function, which calls nothing else in the module. Flat code in a
+system is preferred over a helper.
 
-`main` in `n0116-agent-main.cx` calls `agentStateInit` and the setup and
-load stages, runs one single threaded tick loop like a game loop until the
-requests run out, and calls the finish stage. Each tick calls seven systems
+`main` in `N02201-agent-main.cx` runs the five stages itself: init, setup
+and load (`agentRunStageInit`, `agentRunStageSetup`, `agentRunStageLoad`),
+execute, one single threaded tick loop like a game loop until the requests
+run out, and finish (`agentRunStageFinish`). Each tick calls seven systems
 in order, free update functions that hold no data: take a user request,
 build the LLM request, make the HTTP call, parse the reply, run the tool
 calls, end the turn, print the replies. Each acts only on a turn in its own
@@ -175,9 +186,9 @@ the raw reply body is decoded once by `agentLlmReplyParseSystemUpdate` into
 the typed `AgentLlmReply` and its tool calls, in one pass. The assistant's
 content blocks and a tool call's input go back out as the bytes the LLM sent.
 
-`cx-agent-cx.test` holds the part tests and a recorded tape that the runner
+`t0-cx-agent-cx.test` holds the part tests and a recorded tape that the runner
 replays twice, on the old loop and on vm, and once changed by a byte.
-`cx-agent-cx.tools/steps-compare.sh RUN` prints the operations cx-agent and
+`t0-cx-tools-cxagent/steps-compare.sh RUN` prints the operations cx-agent and
 femtoclaw run to replay each task of a scripted stub run, from a cx built with
 `make cx-opcount`.
 

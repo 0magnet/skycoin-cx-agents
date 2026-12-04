@@ -137,6 +137,20 @@ func repoPath(path str) (absolute str) { global gRoot
 	absolute = joinStrings([]str{gRoot, "/", path})
 }
 
+// agentFolder is the folder of an agent's port, NAME-cx, or tN-NAME-cx for
+// a project folder that carries its tier, such as t0-cx-agent-cx (#16).
+func agentFolder(agent str) (folder str) {
+	folder = string.Concatenation(agent, "-cx")
+	listing, listed := os.DirectoryList(".")
+	var lines []str = splitLines(listing)
+	var suffix str = joinStrings([]str{"-", folder, "/"})
+	for i := 0; i < len(lines); i++ {
+		if startsWith(lines[i], "t") && endsWith(lines[i], suffix) {
+			folder = string.SubstringByByteRange(lines[i], 0, string.ByteLength(lines[i]) - 1)
+		}
+	}
+}
+
 func quote(path str) (quoted str) {
 	quoted = joinStrings([]str{"'", path, "'"})
 }
@@ -170,7 +184,7 @@ func runText(name str) (text str) { global gRunRelative
 }
 
 func portCommand(agent str, arguments str) (command str) { global gCx
-	command = joinStrings([]str{quote(gCx), " --enable=file,net,osproc ", quote(repoPath(string.Concatenation(agent, "-cx"))), " ", arguments})
+	command = joinStrings([]str{quote(gCx), " --enable=file,net,osproc ", quote(repoPath(agentFolder(agent))), " ", arguments})
 }
 
 // portReplay replays the port of agent from tape.txt in the run folder into
@@ -441,10 +455,11 @@ func testGenerated(agent str, test str, expected str) (passed bool) { global gMe
 	passed = true
 }
 
-// testFileLayout: one declaration per n0001-name.cx file, numbered in import
+// testFileLayout: one declaration per n0001-name.cx or N00101-system-object.cx
+// file, numbered in import
 // order (R13).
 func testFileLayout(agent str) (passed bool) {
-	passed = testFolderLayout(string.Concatenation(agent, "-cx"))
+	passed = testFolderLayout(agentFolder(agent))
 }
 
 // testFolderLayout runs portlayout on one folder of the repository.
@@ -515,7 +530,7 @@ func testNames(folder str, suffix str) (tests []str) {
 }
 
 func agentTestRun(agent str, test str) (passed bool) {
-	var folder str = string.Concatenation(agent, "-cx.test")
+	var folder str = string.Concatenation(agentFolder(agent), ".test")
 	var prefix str = joinStrings([]str{folder, "/", test})
 	var expected str = string.Concatenation(prefix, ".expected-output.txt")
 	passed = runClean()
@@ -540,7 +555,7 @@ func agentTestRun(agent str, test str) (passed bool) {
 // agentTestsRun runs the tests of agent, with file-layout in its byte order
 // among the tests of the folder.
 func agentTestsRun(agent str) {
-	var tests []str = testNames(string.Concatenation(agent, "-cx.test"), ".tape.txt")
+	var tests []str = testNames(string.Concatenation(agentFolder(agent), ".test"), ".tape.txt")
 	var layoutDone bool = false
 	for i := 0; i <= len(tests); i++ {
 		var test str = "~"
@@ -568,7 +583,7 @@ func agentTestsRun(agent str) {
 // cxAgentCommand is cx-agent run with the cx under test, with options
 // before the folder and arguments after it.
 func cxAgentCommand(options str, arguments str) (command str) { global gCx
-	command = joinStrings([]str{quote(gCx), " ", options, " --enable=file,net,osproc ", quote(repoPath("cx-agent-cx")), " ", arguments})
+	command = joinStrings([]str{quote(gCx), " ", options, " --enable=file,net,osproc ", quote(repoPath("t0-cx-agent-cx")), " ", arguments})
 }
 
 // testExecutors: a replay of the tape on the old loop and one on vm print
@@ -597,7 +612,7 @@ func testExecutors(test str, expected str) (passed bool) { global gRun, gMessage
 	passed = true
 }
 
-// cxAgentPartTestsRun runs cx-agent-cx.test/part-tests.cx with the
+// cxAgentPartTestsRun runs t0-cx-agent-cx.test/part-tests.cx with the
 // files of cx-agent but its main, in the run folder with an empty spiffs,
 // and reports its PASS and FAIL lines.
 func cxAgentPartTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilter, gCx
@@ -611,27 +626,27 @@ func cxAgentPartTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilt
 	// The program is one folder of the run: a list of every file is too long
 	// a command line for cx.wasm under Node.
 	var program str = string.Concatenation(gRunRelative, "/part-tests")
-	var names []str = fileNames("cx-agent-cx")
+	var names []str = fileNames("t0-cx-agent-cx")
 	for i := 0; i < len(names); i++ {
 		if endsWith(names[i], ".cx") && !endsWith(names[i], "-agent-main.cx") {
-			if !fileCopy(string.Concatenation("cx-agent-cx/", names[i]), joinStrings([]str{program, "/", names[i]})) {
+			if !fileCopy(string.Concatenation("t0-cx-agent-cx/", names[i]), joinStrings([]str{program, "/", names[i]})) {
 				report("cx-agent/parts", false)
 				return
 			}
 		}
 	}
-	// Each module folder of cx-agent-cx, such as t0-texts, is its own package.
-	var modules []str = moduleFolderNames("cx-agent-cx")
+	// Each module folder of t0-cx-agent-cx, such as t0-texts, is its own package.
+	var modules []str = moduleFolderNames("t0-cx-agent-cx")
 	for m := 0; m < len(modules); m++ {
-		var moduleFiles []str = fileNames(joinStrings([]str{"cx-agent-cx/", modules[m]}))
+		var moduleFiles []str = fileNames(joinStrings([]str{"t0-cx-agent-cx/", modules[m]}))
 		for i := 0; i < len(moduleFiles); i++ {
-			if endsWith(moduleFiles[i], ".cx") && !fileCopy(joinStrings([]str{"cx-agent-cx/", modules[m], "/", moduleFiles[i]}), joinStrings([]str{program, "/", modules[m], "/", moduleFiles[i]})) {
+			if endsWith(moduleFiles[i], ".cx") && !fileCopy(joinStrings([]str{"t0-cx-agent-cx/", modules[m], "/", moduleFiles[i]}), joinStrings([]str{program, "/", modules[m], "/", moduleFiles[i]})) {
 				report("cx-agent/parts", false)
 				return
 			}
 		}
 	}
-	if !fileCopy("cx-agent-cx.test/part-tests.cx", string.Concatenation(program, "/part-tests.cx")) {
+	if !fileCopy("t0-cx-agent-cx.test/part-tests.cx", string.Concatenation(program, "/part-tests.cx")) {
 		report("cx-agent/parts", false)
 		return
 	}
@@ -668,9 +683,9 @@ func cxAgentTestsRun() {
 	cxAgentPartTestsRun()
 	if selected("cx-agent/file-layout") {
 		report("cx-agent/file-layout", testFileLayout("cx-agent"))
-		var modules []str = moduleFolderNames("cx-agent-cx")
+		var modules []str = moduleFolderNames("t0-cx-agent-cx")
 		for m := 0; m < len(modules); m++ {
-			report(joinStrings([]str{"cx-agent/file-layout/", modules[m]}), testFolderLayout(joinStrings([]str{"cx-agent-cx/", modules[m]})))
+			report(joinStrings([]str{"cx-agent/file-layout/", modules[m]}), testFolderLayout(joinStrings([]str{"t0-cx-agent-cx/", modules[m]})))
 		}
 	}
 	var tests []str = []str{"replay-determinism", "replay-detects-divergence", "executors"}
@@ -681,7 +696,7 @@ func cxAgentTestsRun() {
 			if !string.EqualityByByteValue(tests[i], "executors") {
 				passed = agentTestRun("cx-agent", tests[i])
 			} else if runClean() {
-				passed = testExecutors("cx-agent-cx.test/replay-determinism", "cx-agent-cx.test/replay-determinism.expected-output.txt")
+				passed = testExecutors("t0-cx-agent-cx.test/replay-determinism", "t0-cx-agent-cx.test/replay-determinism.expected-output.txt")
 			}
 			report(name, passed)
 		}
@@ -756,7 +771,7 @@ func portRecord(agent str, stubFlags str, serveFlags str) (passed bool) { global
 // twice, compares its record kinds with the committed anthropic tape, and
 // with the store on runs the reference against it.
 func providerAgentTest(agent str, provider str, memo bool) (passed bool) { global gRunRelative
-	var test str = joinStrings([]str{agent, "-cx.test/before-after"})
+	var test str = string.Concatenation(agentFolder(agent), ".test/before-after")
 	passed = false
 	if !runClean() {
 		return
@@ -946,7 +961,7 @@ func codingbenchRun() { global gRoot, gCx, gCxWasm, gBuildRelative, gFilter, gMe
 // inbound messages and files, and its tape and output, and for a test that
 // is not generated its store, replace the recorded files of the test.
 func recordTest(agent str, test str) (passed bool) { global gRunRelative
-	var prefix str = joinStrings([]str{agent, "-cx.test/", test})
+	var prefix str = joinStrings([]str{agentFolder(agent), ".test/", test})
 	passed = false
 	if !runClean() {
 		return

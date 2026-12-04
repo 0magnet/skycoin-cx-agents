@@ -1,0 +1,8 @@
+package main
+
+// AgentWorkspaceFileAccessKind is the kind of an AgentWorkspaceFileAccessLogEntryDef.
+const (
+	AgentWorkspaceFileAccessKindRead = iota
+	AgentWorkspaceFileAccessKindWrite
+	AgentWorkspaceFileAccessKindList
+)

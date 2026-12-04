@@ -11,7 +11,8 @@ import (
 	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 )
 
-// agentNamesKnown are the agents the server runs, in the folders NAME-cx.
+// agentNamesKnown are the agents the server runs, in the folders NAME-cx,
+// or tN-NAME-cx for a project folder that carries its tier.
 var agentNamesKnown = []string{"femtoclaw", "mimiclaw", "zclaw"}
 
 var (
@@ -24,6 +25,9 @@ var (
 var codeToolNames = map[string]bool{"run_cx": true, "check": true}
 
 func (s *server) agentFolder(name string) string {
+	if tiered, _ := filepath.Glob(filepath.Join(s.agentsDir, "t[0-9]*-"+name+"-cx")); len(tiered) == 1 {
+		return tiered[0]
+	}
 	return filepath.Join(s.agentsDir, name+"-cx")
 }
 

@@ -1,5 +1,0 @@
-The files of the run module of cx-agent-cx in import order, each with what it holds.
-
-The module is tier 0: it imports no other module of cx-agent-cx.
-
-n0001-run-abort.cx  This file holds the function Abort, which prints FATAL and the reason and ends the run with exit code 3.

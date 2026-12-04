@@ -9,13 +9,14 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 agent=${1:?usage: compose.sh femtoclaw|mimiclaw|zclaw|cx-agent DIR}
 dir=${2:?usage: compose.sh femtoclaw|mimiclaw|zclaw|cx-agent DIR}
 [ -d "$root/cxtui-cx.$agent" ] || { echo "compose.sh: no agent $agent" >&2; exit 2; }
+port=$(sh "$root/cxtui-cx.tools/port-folder.sh" "$agent")
 mkdir -p "$dir"
 rm -f "$dir"/*.cx
-cp "$root/$agent-cx/"*.cx "$root/cxtui-cx/"*.cx "$dir/"
-# A module folder of the port, such as cx-agent-cx/t0-texts, is copied whole:
+cp "$port/"*.cx "$root/cxtui-cx/"*.cx "$dir/"
+# A module folder of the port, such as t0-cx-agent-cx/t0-texts, is copied whole:
 # cx loads it as its own package.
 rm -rf "$dir"/t[0-9]*-*
-for module in "$root/$agent-cx"/t[0-9]*-*/; do
+for module in "$port"/t[0-9]*-*/; do
 	if [ -d "$module" ]; then
 		cp -R "$module" "$dir/"
 	fi

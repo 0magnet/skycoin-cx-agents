@@ -1,0 +1,108 @@
+package main
+
+import "run"
+import "texts"
+import "sys/string"
+
+// agentChatUserRequestTakeSystemUpdate starts a turn when none is live: it
+// takes the next user request through the recording, releases the whole
+// conversation when a turn of a user entry, two per LLM call and the final
+// reply no longer fits, allocates the turn and appends the user request
+// entry. With no request left it sets chatUserRequestsExhausted, which ends
+// the tick loop. A replay allocates the request from its inbound line, and
+// with ++task checks that the recorded request is the same.
+func agentChatUserRequestTakeSystemUpdate(state *AgentState) {
+	if state.chatUserRequestsExhausted || state.chatTurnGid.AgentChatTurnGidI64 != 0L {
+		return
+	}
+	var mode i32 = state.settings.hostCallMode
+	var lines *AgentHostCallRecordingLineMgn = &state.hostCallRecordingLineMgn
+	var found bool = false
+	var userRequestGid AgentChatUserRequestGid
+	if mode == AgentHostCallModeReplay {
+		var nextKind i32 = AgentHostCallKindUnknown
+		if state.hostCallRecording.replayPosition < lines.Len() {
+			var nextLine *AgentHostCallRecordingLineDef = lines.Get(lines.GidOfSlot(state.hostCallRecording.replayPosition))
+			nextKind = nextLine.kindCode
+		}
+		if nextKind == AgentHostCallKindInboundEnd {
+			state.hostCallRecording.TakeEndCheck(lines.Len(), AgentHostCallKindInboundEnd)
+			// CX takes no call as a statement whose result is dropped, so end
+			// holds the empty rest of the inbound-end line.
+			var end AgentHostCallRecordingEscapedText = state.hostCallRecording.Take(lines.Get(lines.GidOfSlot(state.hostCallRecording.replayPosition)), AgentHostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"})
+		} else {
+			state.hostCallRecording.TakeEndCheck(lines.Len(), AgentHostCallKindInbound)
+			var rest AgentHostCallRecordingEscapedText = state.hostCallRecording.Take(lines.Get(lines.GidOfSlot(state.hostCallRecording.replayPosition)), AgentHostCallKindInbound, state.hostCallRecording.PrefixFormat(AgentHostCallKindInbound))
+			var firstTab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallRecordingEscapedTextStr, "\t")
+			var tail AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, firstTab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr))}
+			var secondTab i32 = string.ByteIndexOfFirstSubstring(tail.AgentHostCallRecordingEscapedTextStr, "\t")
+			if firstTab < 0 || secondTab < 0 {
+				run.Abort("an inbound record needs channel, chat id and content")
+			}
+			userRequestGid = state.chatUserRequestMgn.Alloc()
+			var replayed *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(userRequestGid)
+			replayed.channel.AgentChatChannelNameStr = texts.RecordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, firstTab))
+			replayed.conversationIdentifier.AgentChatConversationIdentifierStr = texts.RecordingFieldUnescape(string.SubstringByByteRange(tail.AgentHostCallRecordingEscapedTextStr, 0, secondTab))
+			replayed.content.AgentChatUserRequestTextStr = texts.RecordingFieldUnescape(string.SubstringByByteRange(tail.AgentHostCallRecordingEscapedTextStr, secondTab + 1, string.ByteLength(tail.AgentHostCallRecordingEscapedTextStr)))
+			if state.settings.oneShot && !string.EqualityByByteValue(replayed.content.AgentChatUserRequestTextStr, state.settings.oneShotTask.AgentChatUserRequestTextStr) {
+				run.Abort("the tape's inbound message differs from ++task")
+			}
+			found = true
+		}
+	} else {
+		var position i32 = state.chatUserRequestOrder.nextIndex
+		if position >= state.chatUserRequestOrder.userRequestCount {
+			if mode == AgentHostCallModeRecord {
+				state.hostCallRecording.AppendFullCheck(lines.Full())
+				state.hostCallRecording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""})
+			}
+		} else {
+			userRequestGid = state.chatUserRequestOrder.userRequestGids[position]
+			state.chatUserRequestOrder.nextIndex = position + 1
+			found = true
+			if mode == AgentHostCallModeRecord {
+				var taken *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(userRequestGid)
+				state.hostCallRecording.AppendFullCheck(lines.Full())
+				state.hostCallRecording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindInbound, state.hostCallRecording.PrefixFormat(AgentHostCallKindInbound), AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{texts.RecordingFieldEscape(taken.channel.AgentChatChannelNameStr), "\t", texts.RecordingFieldEscape(taken.conversationIdentifier.AgentChatConversationIdentifierStr), "\t", texts.RecordingFieldEscape(taken.content.AgentChatUserRequestTextStr)})})
+			}
+		}
+	}
+	if !found {
+		state.chatUserRequestsExhausted = true
+		return
+	}
+	var order *AgentLlmConversationEntryOrder = &state.llmConversationEntryOrder
+	if order.entryCount + 2 + 2 * AgentChatTurnLlmHttpCallLimit > AgentLlmConversationEntryCapacity {
+		var count i32 = order.entryCount
+		for entryIndex := 0; entryIndex < count; entryIndex++ {
+			var released *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(order.entryGids[entryIndex])
+			if released.kindCode == AgentLlmConversationEntryKindBuiltinToolCalls {
+				var callCount i32 = released.builtinToolCallCount
+				for callIndex := 0; callIndex < callCount; callIndex++ {
+					state.builtinToolCallMgn.Release(released.builtinToolCallGids[callIndex])
+				}
+			}
+			state.llmConversationEntryMgn.Release(order.entryGids[entryIndex])
+		}
+		order.entryCount = 0
+	}
+	state.chatTurnGid = state.chatTurnMgn.Alloc()
+	var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
+	turn.phaseCode = AgentChatTurnPhaseLlmRequestBuild
+	turn.userRequestGid = userRequestGid
+	turn.llmHttpCallCount = 0
+	turn.failed = false
+	turn.conversationEntryFirstIndex = order.entryCount
+	var entryIndex i32 = order.entryCount
+	if entryIndex >= AgentLlmConversationEntryCapacity || state.llmConversationEntryMgn.Full() {
+		run.Abort("the conversation is full")
+	}
+	var entryGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.Alloc()
+	var entry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(entryGid)
+	entry.roleCode = AgentLlmConversationEntryRoleUser
+	entry.kindCode = AgentLlmConversationEntryKindText
+	var request *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(userRequestGid)
+	entry.userRequestText = request.content
+	order.entryGids[entryIndex] = entryGid
+	order.entryCount = entryIndex + 1
+}
