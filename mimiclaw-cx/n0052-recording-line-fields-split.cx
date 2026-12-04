@@ -1,0 +1,15 @@
+package main
+
+import "sys/string"
+
+// recordingLineFieldsSplit splits one tape line at its tabs and unescapes each field.
+func recordingLineFieldsSplit(line str) (fields []str) {
+	var rest str = line
+	var tab i32 = string.ByteIndexOfFirstSubstring(rest, "\t")
+	for tab >= 0 {
+		fields = append(fields, recordingFieldUnescape(string.SubstringByByteRange(rest, 0, tab)))
+		rest = string.SubstringByByteRange(rest, tab + 1, string.ByteLength(rest))
+		tab = string.ByteIndexOfFirstSubstring(rest, "\t")
+	}
+	fields = append(fields, recordingFieldUnescape(rest))
+}

@@ -1,0 +1,34 @@
+package main
+
+// Port of mimi_config.h and the channel names of bus/message_bus.h, for the
+// anthropic provider with the build-time defaults.
+var MimiModelIdentifierName AgentModelIdentifierName = AgentModelIdentifierName{AgentModelIdentifierNameStr: "claude-opus-4-5"}
+var MimiModelReplyTokenMaximumCount i32 = 4096
+var MimiModelEndpointUrl AgentModelEndpointUrl = AgentModelEndpointUrl{AgentModelEndpointUrlStr: "https://api.anthropic.com/v1/messages"}
+var MimiAgentHistoryEntryMaximumCount i32 = 20
+var MimiAgentBuiltinToolIterationMaximumCount i32 = 10
+var MimiAgentBuiltinToolCallMaximumCount i32 = 4
+var MimiClockServerUrl AgentClockServerUrl = AgentClockServerUrl{AgentClockServerUrlStr: "https://api.telegram.org/"}
+var MimiMemoryDirectoryPath AgentFileSystemPathSandboxText = AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/memory"}
+var MimiSessionDirectoryPath AgentFileSystemPathSandboxText = AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/sessions"}
+var MimiMemoryLongTermFilePath AgentFileSystemPathSandboxText = AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/memory/MEMORY.md"}
+var MimiSoulFilePath AgentFileSystemPathSandboxText = AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/config/SOUL.md"}
+var MimiUserFilePath AgentFileSystemPathSandboxText = AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/config/USER.md"}
+var MimiChatChannelTelegram AgentChatChannelName = AgentChatChannelName{AgentChatChannelNameStr: "telegram"}
+var MimiChatChannelSystem AgentChatChannelName = AgentChatChannelName{AgentChatChannelNameStr: "system"}
+
+// MAX_FILE_SIZE of tools/tool_files.c.
+var MimiBuiltinToolFileSizeMaximumBytes i32 = 32768
+
+// The char arrays of mimi_msg_t in bus/message_bus.h.
+var MimiChatChannelCapacityBytes i32 = 16
+var MimiChatConversationIdentifierCapacityBytes i32 = 96
+
+// The C buffers the port cuts where C cuts: mem_buf and recent_buf of
+// context_builder.c, the id and name of llm_tool_call_t, the fgets line of
+// session_mgr.c and the history_json buffer, MIMI_LLM_STREAM_BUF_SIZE.
+var MimiMemoryBufferBytes i32 = 4096
+var MimiBuiltinToolCallIdentifierCapacityBytes i32 = 64
+var MimiBuiltinToolIdentifierNameCapacityBytes i32 = 32
+var MimiSessionLineBufferBytes i32 = 2048
+var MimiHistoryBufferBytes i32 = 32768

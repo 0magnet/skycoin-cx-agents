@@ -96,59 +96,64 @@ same path.
 
 | Reference file : function | Port file |
 |---|---|
-| mimi_config.h, bus/message_bus.h channel names | n0001-configuration-values.cx |
-| (new) text building without sprintf | n0002-join-strings.cx |
-| (new) host calls: mode, state, byte table, tape | n0003 to n0024 |
-| harness.c : code_tool_enabled, ++code-tools-enabled read once into two bools | n0022-code-tool-enabled.cx |
-| (new) port-report.txt, the reports of what C passes over | n0016-port-report-values.cx, n0017-port-report.cx |
-| (new) file host call | n0025-file-read.cx, n0026-file-append-open.cx, n0027-file-append.cx, n0028-file-write.cx |
-| (new) directory host call, the port of opendir and readdir on SPIFFS | n0029-dir-list.cx |
-| (new) clock host call, the port of `time(NULL)` | n0030-clock-now.cx |
-| (new) network host call for POST | n0031-url-path.cx to n0033-net-post.cx |
-| (new) network host call for HEAD | n0034-live-net-head.cx, n0035-net-head.cx |
-| bus/message_bus.h : mimi_msg_t | n0036-inbound-message.cx |
-| bus/message_bus.c : message_bus_pop_inbound (host call) | n0037-inbound-next.cx |
-| bus/message_bus.c : message_bus_pop_inbound, the strncpy into the message | n0038-inbound-message-fit.cx |
-| cJSON : parse into a tree, print unformatted, GetObjectItem, print_number, the shared JSON layer | 037 to 061 |
-| date_format.h : the shared date layer, yymmdd and yymmdd hhmmss on int32 time, date_parse_http | 062 to 068 |
-| memory/memory_store.c : get_date_str | n0071-memory-date-string.cx |
-| memory/memory_store.c : memory_read_long_term | n0072-memory-read-long-term.cx |
-| memory/memory_store.c : memory_read_recent | n0073-memory-read-recent.cx |
-| (new) fgets into a fixed buffer | n0074-skill-read-line.cx |
-| skills/skill_loader.c : extract_title | n0075-skill-extract-title.cx |
-| skills/skill_loader.c : extract_description | n0076-skill-extract-description.cx |
-| skills/skill_loader.c : skill_loader_build_summary | n0077-skill-build-summary.cx |
-| agent/context_builder.c : append_file | n0078-context-append-file.cx |
-| agent/context_builder.c : context_build_system_prompt | n0079-context-build-system-prompt.cx |
-| memory/session_mgr.c : session_path | n0080-session-path.cx |
-| memory/session_mgr.c : session_append | n0081-session-append.cx |
-| memory/session_mgr.c : session_get_history_json | n0082-session-history-messages.cx |
-| tools/tool_registry.h : mimi_tool_t | n0083-tool-definition.cx |
-| tools/tool_registry.c : tool_registry_init | n0084-tool-definitions.cx |
-| tools/tool_registry.c : build_tools_json | n0085-tools-json.cx |
-| tools/tool_files.c : validate_path | n0086-tool-validate-path.cx |
-| tools/tool_files.c : tool_read_file_execute | n0087-tool-read-file.cx |
-| tools/tool_files.c : tool_write_file_execute | n0088-tool-write-file.cx |
-| tools/tool_files.c : tool_edit_file_execute | n0089-tool-edit-file.cx |
-| tools/tool_files.c : tool_list_dir_execute | n0090-tool-list-dir.cx |
-| tools/tool_get_time.c : tool_get_time_execute, fetch_time_direct | n0091-tool-get-time.cx |
-| (new) code tool host call, run_cx and check through backendstore tool, see microagents-cx.tools/README.md | n0092-live-tool-run.cx, n0093-tool-run.cx |
-| harness.c : tool stubs | n0094-tool-unavailable.cx |
-| tools/tool_registry.c : tool_registry_execute | n0095-tool-registry-execute.cx |
-| llm/llm_proxy.h : llm_tool_call_t | n0096-tool-call.cx |
-| llm/llm_proxy.h : llm_response_t | n0097-llm-reply.cx |
-| llm/llm_proxy.c : llm_chat_tools, the strncpy into llm_tool_call_t | n0098-llm-tool-call-fit.cx |
-| llm/llm_proxy.c : llm_chat_tools, request body | n0099-llm-request-body.cx |
-| llm/llm_proxy.c : llm_chat_tools, response parsing | n0100-llm-parse-reply.cx |
-| llm/llm_proxy.c : llm_api_url, the fixed Anthropic URL in MimiLlmApiUrl | n0001-configuration-values.cx |
-| llm/llm_proxy.c : llm_chat_tools | n0101-llm-chat-tools.cx |
-| agent/agent_loop.c : build_assistant_content | n0102-agent-assistant-content.cx |
-| agent/agent_loop.c : append_turn_context_prompt | n0103-agent-turn-context.cx |
-| agent/agent_loop.c : build_tool_results | n0104-agent-tool-results.cx |
-| harness.c : message_bus_push_outbound | n0105-message-bus-push-outbound.cx |
-| agent/agent_loop.c : agent_loop_task, one message | n0106-agent-process-message.cx |
-| agent/agent_loop.c : agent_loop_task, the loop | n0107-agent-loop-run.cx |
-| main/mimi.c : app_main, reduced to start and stop | n0108-main.cx |
+| (new) one-field types, one per kind of text, so no meaningful text is a bare str | n0001 to n0034 |
+| (new) code sets: tool kinds, esp_err_t names, recording outcomes, conversation roles, ++name arguments, tape record kinds, host call modes | n0035 to n0041 |
+| mimi_config.h, bus/message_bus.h channel names | n0042-configuration-values.cx |
+| (new) text building without sprintf | n0043-join-strings.cx |
+| (new) host calls: state, byte table, tape | n0044 to n0067 |
+| harness.c : code_tool_enabled, ++code-tools-enabled read once into two bools | n0068-text-comma-list-contains.cx |
+| (new) port-report.txt, the reports of what C passes over | n0057-port-report-values.cx, n0058-port-report.cx |
+| llm/llm_proxy.c : llm_api_url, the fixed Anthropic URL in MimiModelEndpointUrl, sent to the backend with the same path | n0070-model-backend-endpoint-url-build.cx |
+| (new) host call setup and finish | n0069-host-call-mode-resolve.cx, n0071-host-calls-setup.cx, n0072-host-calls-finish.cx |
+| (new) file host call | n0073-file-read.cx, n0074-file-append-open.cx, n0075-file-append.cx, n0076-file-write.cx |
+| (new) directory host call, the port of opendir and readdir on SPIFFS | n0077-directory-list.cx |
+| (new) clock host call, the port of `time(NULL)` | n0078-clock-seconds-read.cx |
+| (new) network host call for POST | n0079-model-request-live-post.cx, n0080-model-request-post.cx |
+| (new) network host call for HEAD | n0081-clock-server-date-live-read.cx, n0082-clock-server-date-read.cx |
+| bus/message_bus.h : mimi_msg_t | n0083-agent-chat-user-request.cx |
+| bus/message_bus.c : message_bus_pop_inbound (host call) | n0084-agent-chat-user-request-take.cx |
+| bus/message_bus.c : message_bus_pop_inbound, the strncpy into the request | n0085-agent-chat-user-request-fit.cx |
+| cJSON : parse into a tree, print unformatted, GetObjectItem, print_number, the shared JSON layer | n0086 to n0110 |
+| date_format.h : the shared date layer, yymmdd and yymmdd hhmmss on int32 time | n0111 to n0117 |
+| memory/memory_store.c : get_date_str and the daily note path | n0118-memory-daily-note-path-build.cx |
+| memory/memory_store.c : memory_read_long_term | n0119-memory-long-term-read.cx |
+| memory/memory_store.c : memory_read_recent | n0120-memory-recent-notes-read.cx |
+| (new) fgets into a fixed buffer | n0121-skill-file-line-read.cx |
+| skills/skill_loader.c : extract_title | n0122-skill-title-extract.cx |
+| skills/skill_loader.c : extract_description | n0123-skill-description-extract.cx |
+| skills/skill_loader.c : skill_loader_build_summary | n0124-skill-summary-build.cx |
+| agent/context_builder.c : append_file | n0125-system-prompt-file-append.cx |
+| agent/context_builder.c : context_build_system_prompt | n0126-system-prompt-build.cx |
+| memory/session_mgr.c : session_path | n0127-session-file-path-build.cx |
+| memory/session_mgr.c : session_append | n0128-agent-model-conversation-entry-role-word-format.cx, n0129-session-entry-append.cx |
+| memory/session_mgr.c : session_get_history_json | n0130-session-history-entries-read.cx |
+| tools/tool_registry.h : mimi_tool_t | n0131-agent-builtin-tool-definition.cx |
+| tools/tool_registry.c : tool_registry_init | n0132-agent-builtin-tool-definitions-build.cx |
+| tools/tool_registry.c : build_tools_json | n0133-agent-builtin-tools-json-build.cx |
+| agent/agent_loop.c : the error and status replies | n0134-agent-execution-reply-values.cx |
+| harness.c : message_bus_push_outbound | n0135-agent-chat-reply-push.cx |
+| tools/tool_files.c : validate_path | n0136-agent-builtin-tool-path-valid.cx |
+| tools/tool_files.c : tool_read_file_execute | n0137-agent-builtin-tool-read-file-run.cx |
+| tools/tool_files.c : tool_write_file_execute | n0138-agent-builtin-tool-write-file-run.cx |
+| tools/tool_files.c : tool_edit_file_execute | n0139-agent-builtin-tool-edit-file-run.cx |
+| tools/tool_files.c : tool_list_dir_execute | n0140-agent-builtin-tool-list-dir-run.cx |
+| tools/tool_get_time.c : tool_get_time_execute, fetch_time_direct | n0141-agent-builtin-tool-get-current-time-run.cx |
+| (new) code tool host call, run_cx and check through backendstore tool, see microagents-cx.tools/README.md | n0142-code-tool-live-run.cx, n0143-code-tool-run.cx |
+| harness.c : tool stubs | n0144-agent-builtin-tool-unavailable-output-format.cx |
+| tools/tool_registry.c : tool_registry_execute | n0145-agent-builtin-tool-kind-resolve.cx, n0146-agent-builtin-tool-call-run.cx |
+| llm/llm_proxy.h : llm_tool_call_t | n0147-agent-builtin-tool-call.cx |
+| llm/llm_proxy.h : llm_response_t | n0148-agent-model-reply.cx |
+| llm/llm_proxy.c : llm_chat_tools, the strncpy into llm_tool_call_t | n0149-agent-builtin-tool-call-part-fit.cx |
+| llm/llm_proxy.c : llm_chat_tools, request body | n0150-model-request-body-build.cx |
+| llm/llm_proxy.c : llm_chat_tools, response parsing | n0151-model-reply-parse.cx |
+| llm/llm_proxy.c : llm_chat_tools | n0152-model-round-run.cx |
+| agent/agent_loop.c : build_assistant_content | n0153-agent-model-reply-content-encode.cx |
+| agent/agent_loop.c : append_turn_context_prompt | n0154-system-prompt-turn-context-append.cx |
+| agent/agent_loop.c : build_tool_results | n0155-agent-builtin-tool-call-outputs-build.cx |
+| agent/agent_loop.c : agent_loop_task, one request | n0156-agent-chat-user-request-answer.cx |
+| agent/agent_loop.c : agent_loop_task, the loop | n0157-agent-loop-run.cx |
+| main/mimi.c : app_main, reduced to start and stop | n0158-main.cx |
+|---|---|
 
 ## Running the port
 
