@@ -1,18 +1,21 @@
 package main
 
-import "texts"
 import "sys/string"
 
 // textLinesSplit splits text at newlines and drops empty lines. The other
-// agents hold it in their port, cx-agent takes it from the TUI and builds
-// it on textLineRead.
+// agents hold it in their port, cx-agent takes it from the TUI.
 func textLinesSplit(text str) (lines []str) {
 	var length i32 = string.ByteLength(text)
 	var start i32 = 0
 	for start < length {
-		var line str
-		var next i32
-		line, next = texts.LineRead(text, start)
+		var rest str = string.SubstringByByteRange(text, start, length)
+		var newline i32 = string.ByteIndexOfFirstSubstring(rest, "\n")
+		var line str = rest
+		var next i32 = length
+		if newline >= 0 {
+			line = string.SubstringByByteRange(rest, 0, newline)
+			next = start + newline + 1
+		}
 		start = next
 		if string.ByteLength(line) > 0 {
 			lines = append(lines, line)

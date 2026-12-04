@@ -1,6 +1,0 @@
-package main
-
-// agentGidIndexRead returns the slot of a Gid, bits 0 to 31.
-func agentGidIndexRead(gidValue i64) (index i32) {
-	index = i64.i32(gidValue & AgentGidIndexMask)
-}

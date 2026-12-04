@@ -1,6 +1,0 @@
-package main
-
-// agentGidGenerationRead returns the generation of a Gid, bits 32 to 55.
-func agentGidGenerationRead(gidValue i64) (generation i32) {
-	generation = i64.i32((gidValue >> AgentGidGenerationShift) & AgentGidGenerationMask)
-}

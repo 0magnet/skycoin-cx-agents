@@ -1,5 +1,0 @@
-package main
-
-// agentChatReplyFailureText is the reply of a turn that failed, as femtoclaw
-// sends. It is a variable, as a CX constant cannot hold a struct.
-var agentChatReplyFailureText AgentChatReplyText = AgentChatReplyText{AgentChatReplyTextStr: "Sorry, I encountered an error."}

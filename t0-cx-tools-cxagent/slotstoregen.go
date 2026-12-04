@@ -1,7 +1,8 @@
 // Command t0-cx-tools-cxagent writes the generated files of t0-cx-agent-cx. CX has
 // no generics, so each managed kind of the agent gets its own Gid type and
 // Mgn type from the table below, and the type tags of every Gid are one
-// constant group. The Def type of each kind is written by hand.
+// constant group. The Def type of each kind is written by hand. A manager
+// gets only the operations the agent calls, each named for its object.
 //
 //	go run ./t0-cx-tools-cxagent          rewrite the generated files
 //	go run ./t0-cx-tools-cxagent -check   exit 1 when a generated file differs
@@ -18,10 +19,24 @@ import (
 	"text/template"
 )
 
+// The operations a manager can have. Each method name is the type prefix of
+// its kind followed by the operation, such as AgentChatTurnGet, so a call
+// says which manager it is on.
+const (
+	operationInitialize = "MgnInitialize"
+	operationAllocate   = "Allocate"
+	operationGet        = "Get"
+	operationRelease    = "Release"
+	operationGidCompose = "GidCompose"
+	operationCountRead  = "MgnCountRead"
+	operationFullRead   = "MgnFullRead"
+)
+
 // slotStoreKind is one managed kind of cx-agent: the prefix its Def, Gid and
-// Mgn types start with, its type tag, its fixed capacity, and its files: the
-// Gid noun, the Mgn noun and the Mgn operations.
-// An append-only store never releases, so its slot order is allocation order.
+// Mgn types start with, its type tag, its fixed capacity, its files (the
+// Gid noun, the Mgn noun and the Mgn operations) and the operations the
+// agent calls. An append-only store never releases, so its slot order is
+// allocation order.
 type slotStoreKind struct {
 	TypePrefix     string
 	TypeTag        int
@@ -30,25 +45,47 @@ type slotStoreKind struct {
 	GidFile        string
 	StoreFile      string
 	OperationsFile string
+	Operations     []string
+}
+
+// Emits reports whether the manager of the kind has the operation.
+func (kind slotStoreKind) Emits(operation string) bool {
+	for _, emitted := range kind.Operations {
+		if emitted == operation {
+			return true
+		}
+	}
+	return false
 }
 
 // slotStoreKinds holds the type tags of the plan of skycoin-cx-agents #14.
+// Tag 0x0B was the workspace file access log, which nothing read.
 var slotStoreKinds = []slotStoreKind{
-	{"AgentChatUserRequest", 0x01, 64, false, "N00607-agent-chat-user-request-gid.cx", "N00609-agent-chat-user-request-mgn.cx", "N00615-agent-chat-user-request-mgn-operations.cx"},
-	{"AgentChatTurn", 0x02, 1, false, "N01202-agent-chat-turn-gid.cx", "N01204-agent-chat-turn-mgn.cx", "N01205-agent-chat-turn-mgn-operations.cx"},
-	{"AgentLlmConversationEntry", 0x03, 64, false, "N01112-agent-llm-conversation-entry-gid.cx", "N01114-agent-llm-conversation-entry-mgn.cx", "N01126-agent-llm-conversation-entry-mgn-operations.cx"},
-	{"AgentBuiltinToolDefinition", 0x04, 8, true, "N01011-agent-builtin-tool-definition-gid.cx", "N01013-agent-builtin-tool-definition-mgn.cx", "N01015-agent-builtin-tool-definition-mgn-operations.cx"},
-	{"AgentBuiltinToolCall", 0x05, 256, false, "N01008-agent-builtin-tool-call-gid.cx", "N01010-agent-builtin-tool-call-mgn.cx", "N01014-agent-builtin-tool-call-mgn-operations.cx"},
-	{"AgentLlmRequest", 0x06, 1, false, "N01122-agent-llm-request-gid.cx", "N01124-agent-llm-request-mgn.cx", "N01129-agent-llm-request-mgn-operations.cx"},
-	{"AgentLlmReply", 0x07, 1, false, "N01119-agent-llm-reply-gid.cx", "N01121-agent-llm-reply-mgn.cx", "N01128-agent-llm-reply-mgn-operations.cx"},
-	{"AgentLlmHttpCallTiming", 0x08, 1024, true, "N01116-agent-llm-http-call-timing-gid.cx", "N01118-agent-llm-http-call-timing-mgn.cx", "N01127-agent-llm-http-call-timing-mgn-operations.cx"},
-	{"AgentHostCallRecordingLine", 0x09, 4096, true, "N00307-agent-host-call-recording-line-gid.cx", "N00309-agent-host-call-recording-line-mgn.cx", "N00311-agent-host-call-recording-line-mgn-operations.cx"},
-	{"AgentClockOverride", 0x0A, 256, true, "N00802-agent-clock-override-gid.cx", "N00804-agent-clock-override-mgn.cx", "N00806-agent-clock-override-mgn-operations.cx"},
-	{"AgentWorkspaceFileAccessLogEntry", 0x0B, 512, true, "N00902-agent-workspace-file-access-log-entry-gid.cx", "N00904-agent-workspace-file-access-log-entry-mgn.cx", "N00905-agent-workspace-file-access-log-entry-mgn-operations.cx"},
-	{"AgentChatReply", 0x0C, 64, false, "N00611-agent-chat-reply-gid.cx", "N00613-agent-chat-reply-mgn.cx", "N00616-agent-chat-reply-mgn-operations.cx"},
+	{"AgentChatUserRequest", 0x01, 64, false, "N00605-agent-chat-user-request-gid.cx", "N00607-agent-chat-user-request-mgn.cx", "N00613-agent-chat-user-request-initialize-allocate-get-release-full-read.cx",
+		[]string{operationInitialize, operationAllocate, operationGet, operationRelease, operationFullRead}},
+	{"AgentChatTurn", 0x02, 1, false, "N01102-agent-chat-turn-gid.cx", "N01104-agent-chat-turn-mgn.cx", "N01105-agent-chat-turn-initialize-allocate-get-release.cx",
+		[]string{operationInitialize, operationAllocate, operationGet, operationRelease}},
+	{"AgentLlmConversationEntry", 0x03, 64, false, "N01012-agent-llm-conversation-entry-gid.cx", "N01014-agent-llm-conversation-entry-mgn.cx", "N01026-agent-llm-conversation-entry-initialize-allocate-get-release-full-read.cx",
+		[]string{operationInitialize, operationAllocate, operationGet, operationRelease, operationFullRead}},
+	{"AgentBuiltinToolDefinition", 0x04, 8, true, "N00911-agent-builtin-tool-definition-gid.cx", "N00913-agent-builtin-tool-definition-mgn.cx", "N00915-agent-builtin-tool-definition-initialize-allocate-get-gid-compose-count-read.cx",
+		[]string{operationInitialize, operationAllocate, operationGet, operationGidCompose, operationCountRead}},
+	{"AgentBuiltinToolCall", 0x05, 256, false, "N00908-agent-builtin-tool-call-gid.cx", "N00910-agent-builtin-tool-call-mgn.cx", "N00914-agent-builtin-tool-call-initialize-allocate-get-release-full-read.cx",
+		[]string{operationInitialize, operationAllocate, operationGet, operationRelease, operationFullRead}},
+	{"AgentLlmRequest", 0x06, 1, false, "N01022-agent-llm-request-gid.cx", "N01024-agent-llm-request-mgn.cx", "N01029-agent-llm-request-initialize-allocate-get-release.cx",
+		[]string{operationInitialize, operationAllocate, operationGet, operationRelease}},
+	{"AgentLlmReply", 0x07, 1, false, "N01019-agent-llm-reply-gid.cx", "N01021-agent-llm-reply-mgn.cx", "N01028-agent-llm-reply-initialize-allocate-get-release.cx",
+		[]string{operationInitialize, operationAllocate, operationGet, operationRelease}},
+	{"AgentLlmHttpCallTiming", 0x08, 1024, true, "N01016-agent-llm-http-call-timing-gid.cx", "N01018-agent-llm-http-call-timing-mgn.cx", "N01027-agent-llm-http-call-timing-initialize-allocate-get-gid-compose-count-read-full-read.cx",
+		[]string{operationInitialize, operationAllocate, operationGet, operationGidCompose, operationCountRead, operationFullRead}},
+	{"AgentHostCallRecordingLine", 0x09, 4096, true, "N00306-agent-host-call-recording-line-gid.cx", "N00308-agent-host-call-recording-line-mgn.cx", "N00310-agent-host-call-recording-line-initialize-allocate-get-gid-compose-count-read-full-read.cx",
+		[]string{operationInitialize, operationAllocate, operationGet, operationGidCompose, operationCountRead, operationFullRead}},
+	{"AgentClockOverride", 0x0A, 256, true, "N00802-agent-clock-override-gid.cx", "N00804-agent-clock-override-mgn.cx", "N00805-agent-clock-override-initialize-allocate-get-gid-compose-count-read-full-read.cx",
+		[]string{operationInitialize, operationAllocate, operationGet, operationGidCompose, operationCountRead, operationFullRead}},
+	{"AgentChatReply", 0x0C, 64, false, "N00609-agent-chat-reply-gid.cx", "N00611-agent-chat-reply-mgn.cx", "N00614-agent-chat-reply-initialize-allocate-get-release-full-read.cx",
+		[]string{operationInitialize, operationAllocate, operationGet, operationRelease, operationFullRead}},
 }
 
-const typeTagFile = "N00202-agent-gid-type-tag-values.cx"
+const typeTagFile = "N00202-agent-gid-type-tags.cx"
 
 const generatedNote = "// Generated by go run ./t0-cx-tools-cxagent from its table. Do not edit."
 
@@ -129,23 +166,25 @@ type {{.TypePrefix}}Mgn struct {
 `))
 
 // mgnOperationsTemplate writes the object operations of one Mgn, its
-// methods, in a file of their own.
+// methods, in a file of their own. Only the operations of the kind's list
+// are written.
 var mgnOperationsTemplate = template.Must(template.Must(template.New("operations").Parse(fixedSlotCheck)).Parse(`package main
 
 import "run"
 
 ` + generatedNote + `
-
-{{if .AppendOnly -}}
-// Init empties the manager and keeps runState to stop the run with.
-func (mgn *{{.TypePrefix}}Mgn) Init(runState run.State) {
+{{if .AppendOnly}}
+// {{.TypePrefix}}MgnInitialize empties the manager and keeps runState to
+// stop the run with.
+func (mgn *{{.TypePrefix}}Mgn) {{.TypePrefix}}MgnInitialize(runState run.State) {
 	mgn.count = 0
 	mgn.runState = runState
 }
 
-// Alloc takes the next slot, zeroed, and returns its Gid. A caller with its
-// own message for a full manager checks Full first.
-func (mgn *{{.TypePrefix}}Mgn) Alloc() (gid {{.TypePrefix}}Gid) {
+// {{.TypePrefix}}Allocate takes the next slot, zeroed, and returns its Gid.
+{{- if .Emits "MgnFullRead"}} A caller with
+// its own message for a full manager checks {{.TypePrefix}}MgnFullRead first.{{end}}
+func (mgn *{{.TypePrefix}}Mgn) {{.TypePrefix}}Allocate() (gid {{.TypePrefix}}Gid) {
 	if mgn.count >= {{.Capacity}} {
 		run.Abort(&mgn.runState, "{{.TypePrefix}}Mgn is full")
 	}
@@ -156,43 +195,46 @@ func (mgn *{{.TypePrefix}}Mgn) Alloc() (gid {{.TypePrefix}}Gid) {
 	gid.{{.TypePrefix}}GidI64 = ({{.TypePrefix}}GidTypeTag << AgentGidTypeTagShift) | (i32.i64(AgentGidGenerationFirst) << AgentGidGenerationShift) | i32.i64(slot)
 }
 
-// Get returns the object gid names, and stops the run on a Gid of another
-// kind or of a slot not allocated. The pointer is borrowed: keep it in a
-// local only.
-func (mgn *{{.TypePrefix}}Mgn) Get(gid {{.TypePrefix}}Gid) (object *{{.TypePrefix}}Def) {
+// {{.TypePrefix}}Get returns the object gid names, and stops the run on a
+// Gid of another kind or of a slot not allocated. The pointer is borrowed:
+// keep it in a local only.
+func (mgn *{{.TypePrefix}}Mgn) {{.TypePrefix}}Get(gid {{.TypePrefix}}Gid) (object *{{.TypePrefix}}Def) {
 	var slot i32 = i64.i32(gid.{{.TypePrefix}}GidI64 & AgentGidIndexMask)
 	if (gid.{{.TypePrefix}}GidI64 >> AgentGidTypeTagShift) != {{.TypePrefix}}GidTypeTag || i64.i32((gid.{{.TypePrefix}}GidI64 >> AgentGidGenerationShift) & AgentGidGenerationMask) != AgentGidGenerationFirst || slot < 0 || slot >= mgn.count {
 		run.Abort(&mgn.runState, "stale {{.TypePrefix}}Gid")
 	}
 	object = &mgn.objects[slot]
 }
+{{- if .Emits "GidCompose"}}
 
-// GidOfSlot returns the Gid of the object allocated slot-th.
-func (mgn *{{.TypePrefix}}Mgn) GidOfSlot(slot i32) (gid {{.TypePrefix}}Gid) {
+// {{.TypePrefix}}GidCompose returns the Gid of the object allocated
+// slot-th.
+func (mgn *{{.TypePrefix}}Mgn) {{.TypePrefix}}GidCompose(slot i32) (gid {{.TypePrefix}}Gid) {
 	if slot < 0 || slot >= mgn.count {
 		run.Abort(&mgn.runState, "{{.TypePrefix}}Mgn has no such slot")
 	}
 	gid.{{.TypePrefix}}GidI64 = ({{.TypePrefix}}GidTypeTag << AgentGidTypeTagShift) | (i32.i64(AgentGidGenerationFirst) << AgentGidGenerationShift) | i32.i64(slot)
 }
+{{- end}}
+{{- if .Emits "MgnCountRead"}}
 
-// Len is the number of objects allocated.
-func (mgn *{{.TypePrefix}}Mgn) Len() (count i32) {
+// {{.TypePrefix}}MgnCountRead is the number of objects allocated.
+func (mgn *{{.TypePrefix}}Mgn) {{.TypePrefix}}MgnCountRead() (count i32) {
 	count = mgn.count
 }
+{{- end}}
+{{- if .Emits "MgnFullRead"}}
 
-// Cap is the number of slots.
-func (mgn *{{.TypePrefix}}Mgn) Cap() (capacity i32) {
-	capacity = {{.Capacity}}
-}
-
-// Full reports that Alloc has no slot left.
-func (mgn *{{.TypePrefix}}Mgn) Full() (full bool) {
+// {{.TypePrefix}}MgnFullRead reports that {{.TypePrefix}}Allocate has no
+// slot left.
+func (mgn *{{.TypePrefix}}Mgn) {{.TypePrefix}}MgnFullRead() (full bool) {
 	full = mgn.count >= {{.Capacity}}
 }
-{{- else -}}
-// Init empties the manager and keeps runState to stop the run with. Slot 0
-// is the first one Alloc takes.
-func (mgn *{{.TypePrefix}}Mgn) Init(runState run.State) {
+{{- end}}
+{{else}}
+// {{.TypePrefix}}MgnInitialize empties the manager and keeps runState to
+// stop the run with. Slot 0 is the first one {{.TypePrefix}}Allocate takes.
+func (mgn *{{.TypePrefix}}Mgn) {{.TypePrefix}}MgnInitialize(runState run.State) {
 	for slot := 0; slot < {{.Capacity}}; slot++ {
 		mgn.generations[slot] = AgentGidGenerationFirst
 		mgn.live[slot] = false
@@ -202,9 +244,10 @@ func (mgn *{{.TypePrefix}}Mgn) Init(runState run.State) {
 	mgn.runState = runState
 }
 
-// Alloc takes a free slot, zeroed, and returns its Gid. A caller with its
-// own message for a full manager checks Full first.
-func (mgn *{{.TypePrefix}}Mgn) Alloc() (gid {{.TypePrefix}}Gid) {
+// {{.TypePrefix}}Allocate takes a free slot, zeroed, and returns its Gid.
+{{- if .Emits "MgnFullRead"}} A caller with
+// its own message for a full manager checks {{.TypePrefix}}MgnFullRead first.{{end}}
+func (mgn *{{.TypePrefix}}Mgn) {{.TypePrefix}}Allocate() (gid {{.TypePrefix}}Gid) {
 	if mgn.freeCount <= 0 {
 		run.Abort(&mgn.runState, "{{.TypePrefix}}Mgn is full")
 	}
@@ -216,16 +259,17 @@ func (mgn *{{.TypePrefix}}Mgn) Alloc() (gid {{.TypePrefix}}Gid) {
 	gid.{{.TypePrefix}}GidI64 = ({{.TypePrefix}}GidTypeTag << AgentGidTypeTagShift) | (i32.i64(mgn.generations[slot]) << AgentGidGenerationShift) | i32.i64(slot)
 }
 
-// Get returns the object gid names, and stops the run on a Gid of another
-// kind or of a released object. The pointer is borrowed: keep it in a
-// local only, never across a Release of gid.
-func (mgn *{{.TypePrefix}}Mgn) Get(gid {{.TypePrefix}}Gid) (object *{{.TypePrefix}}Def) {
+// {{.TypePrefix}}Get returns the object gid names, and stops the run on a
+// Gid of another kind or of a released object. The pointer is borrowed:
+// keep it in a local only, never across a {{.TypePrefix}}Release of gid.
+func (mgn *{{.TypePrefix}}Mgn) {{.TypePrefix}}Get(gid {{.TypePrefix}}Gid) (object *{{.TypePrefix}}Def) {
 {{template "fixedSlotCheck" .}}
 	object = &mgn.objects[slot]
 }
 
-// Release frees the object gid names, and stops the run as Get does.
-func (mgn *{{.TypePrefix}}Mgn) Release(gid {{.TypePrefix}}Gid) {
+// {{.TypePrefix}}Release frees the object gid names, and stops the run as
+// {{.TypePrefix}}Get does.
+func (mgn *{{.TypePrefix}}Mgn) {{.TypePrefix}}Release(gid {{.TypePrefix}}Gid) {
 {{template "fixedSlotCheck" .}}
 	mgn.live[slot] = false
 	if mgn.generations[slot] >= AgentGidGenerationLast {
@@ -236,23 +280,41 @@ func (mgn *{{.TypePrefix}}Mgn) Release(gid {{.TypePrefix}}Gid) {
 	mgn.freeSlots[mgn.freeCount] = slot
 	mgn.freeCount = mgn.freeCount + 1
 }
+{{- if .Emits "MgnCountRead"}}
 
-// Len is the number of live objects.
-func (mgn *{{.TypePrefix}}Mgn) Len() (count i32) {
+// {{.TypePrefix}}MgnCountRead is the number of live objects.
+func (mgn *{{.TypePrefix}}Mgn) {{.TypePrefix}}MgnCountRead() (count i32) {
 	count = {{.Capacity}} - mgn.freeCount
 }
+{{- end}}
+{{- if .Emits "MgnFullRead"}}
 
-// Cap is the number of slots.
-func (mgn *{{.TypePrefix}}Mgn) Cap() (capacity i32) {
-	capacity = {{.Capacity}}
-}
-
-// Full reports that Alloc has no slot left.
-func (mgn *{{.TypePrefix}}Mgn) Full() (full bool) {
+// {{.TypePrefix}}MgnFullRead reports that {{.TypePrefix}}Allocate has no
+// slot left.
+func (mgn *{{.TypePrefix}}Mgn) {{.TypePrefix}}MgnFullRead() (full bool) {
 	full = mgn.freeCount <= 0
 }
 {{- end}}
+{{end -}}
 `))
+
+// slotStoreKindCheck reports an operation the templates cannot write for
+// the kind: every manager is initialized, allocates and gets, only a fixed
+// manager releases and only an append-only one composes the Gid of a slot.
+func slotStoreKindCheck(kind slotStoreKind) error {
+	for _, required := range []string{operationInitialize, operationAllocate, operationGet} {
+		if !kind.Emits(required) {
+			return fmt.Errorf("%s: every manager has %s", kind.TypePrefix, required)
+		}
+	}
+	if kind.AppendOnly && kind.Emits(operationRelease) {
+		return fmt.Errorf("%s: an append-only manager has no %s", kind.TypePrefix, operationRelease)
+	}
+	if !kind.AppendOnly && kind.Emits(operationGidCompose) {
+		return fmt.Errorf("%s: a fixed manager has no %s", kind.TypePrefix, operationGidCompose)
+	}
+	return nil
+}
 
 // generatedFilesFormat returns the content of every generated file by name.
 func generatedFilesFormat() (map[string][]byte, error) {
@@ -263,6 +325,9 @@ func generatedFilesFormat() (map[string][]byte, error) {
 	}
 	files[typeTagFile] = tags.Bytes()
 	for _, kind := range slotStoreKinds {
+		if err := slotStoreKindCheck(kind); err != nil {
+			return nil, err
+		}
 		var gid, store, operations bytes.Buffer
 		if err := gidTemplate.Execute(&gid, kind); err != nil {
 			return nil, err
