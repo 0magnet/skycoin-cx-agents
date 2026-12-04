@@ -1,0 +1,11 @@
+package main
+
+// The tool_use block of a model reply as json_parse_response of
+// json_util.c gives it: its id, name and printed input, each "" where the C
+// code holds NULL.
+type AgentBuiltinToolCall struct {
+	identifier AgentBuiltinToolCallIdentifier
+	identifierName AgentBuiltinToolIdentifierName
+	// JSON outside the LLM path: tool arguments kept as JSON text; replace with a typed argument record per tool
+	inputJson AgentBuiltinToolCallInputJsonText
+}

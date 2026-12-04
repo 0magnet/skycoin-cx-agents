@@ -1,0 +1,10 @@
+package main
+
+// How every network, clock and inbound operation is served, chosen at
+// start by ++host-calls=live|record|replay|resume. Resume becomes record
+// after it read its tape, and an unknown word stops the run.
+var HostCallModeLive i32 = 0
+var HostCallModeRecord i32 = 1
+var HostCallModeReplay i32 = 2
+var HostCallModeResume i32 = 3
+var HostCallModeUnknown i32 = 4

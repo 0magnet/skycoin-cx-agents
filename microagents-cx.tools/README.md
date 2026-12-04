@@ -82,8 +82,7 @@ inbound-end
 ## JSON layer
 
 The three ports hold one JSON layer, the same files in each
-`AGENT-cx/` folder (`hex-digit`, `utf8-encode`, every `json-` file but the
-zclaw agent files `json-build-request` and `json-parse-response`, and the
+`AGENT-cx/` folder (`hex-digit`, `utf8-encode`, every `json-` file and the
 `f64-` files). The go test `TestJSONLayerIsShared` fails when the copies
 differ. As in C, a port parses each JSON text once into a tree of nodes,
 the kind, member name, string, number and the first child and next sibling
@@ -374,7 +373,7 @@ PASS mimiclaw/replay-detects-divergence: the replay stopped at the diverging req
 PASS mimiclaw/replay-determinism: two replays: 782 identical bytes, equal to expected-output.txt
 PASS mimiclaw/store-detects-divergence: the store refused 9 diverging requests and the reference printed only errors
 PASS zclaw/before-after: before and after: 7323 identical bytes, every request of the reference found in the store
-PASS zclaw/file-layout: 116 files, one declaration each, every name declared before use, all in FILES.txt
+PASS zclaw/file-layout: 167 files, one declaration each, every name declared before use, all in FILES.txt
 PASS zclaw/replay-detects-divergence: the replay stopped at the diverging request: FATAL net-request body of 6416 bytes differs from the 6416 recorded bytes
 PASS zclaw/replay-determinism: two replays: 1605 identical bytes, equal to expected-output.txt
 PASS zclaw/store-detects-divergence: the store refused 4 diverging requests and the reference printed 4 retry errors

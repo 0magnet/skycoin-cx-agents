@@ -1,0 +1,16 @@
+package main
+
+// agentStateReset gives the state agent_test_reset and the static
+// initializers of agent.c and ratelimit.c give.
+func agentStateReset() { global gAgentState
+	gAgentState.persona = AgentPersonaNeutral
+	gAgentState.intakePaused = false
+	gAgentState.startReplyUptimeMicroseconds = 0L
+	gAgentState.nonCommandReplyUptimeMicroseconds = 0L
+	gAgentState.nonCommandUserRequest.AgentChatUserRequestTextStr = ""
+	gAgentState.rateLimitHourRequestCount = 0
+	gAgentState.rateLimitDayRequestCount = 0
+	gAgentState.rateLimitWindowHourIndex = -1L
+	gAgentState.rateLimitWindowDayIndex = -1L
+	gAgentState.rateLimitWindowYearIndex = -1L
+}

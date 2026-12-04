@@ -1,0 +1,17 @@
+package main
+
+// AgentChatCommandCode is a slash command of agent_commands.c and
+// local_admin.c. agentChatCommandWordFormat gives the word after the slash.
+const (
+	AgentChatCommandStart = iota
+	AgentChatCommandHelp
+	AgentChatCommandSettings
+	AgentChatCommandStop
+	AgentChatCommandResume
+	AgentChatCommandGpio
+	AgentChatCommandDiagnostics
+	AgentChatCommandReboot
+	AgentChatCommandWifi
+	AgentChatCommandBootCount
+	AgentChatCommandFactoryReset
+)

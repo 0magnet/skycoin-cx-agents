@@ -1,0 +1,23 @@
+package main
+
+// The static state of agent.c and ratelimit.c, and the key value store of
+// memory.c and the user tools of user_tools.c as the host mocks keep them.
+// persona is an AgentPersonaCode. The rate limit window is the hour of the
+// day, the day of the year and the year since 1900 of its start, as tm
+// holds them.
+type AgentState struct {
+	conversationEntries []AgentModelConversationEntry
+	persona i32
+	intakePaused bool
+	startReplyUptimeMicroseconds i64
+	nonCommandReplyUptimeMicroseconds i64
+	nonCommandUserRequest AgentChatUserRequestText
+	rateLimitHourRequestCount i32
+	rateLimitDayRequestCount i32
+	rateLimitWindowHourIndex i64
+	rateLimitWindowDayIndex i64
+	rateLimitWindowYearIndex i64
+	memoryStoreKeys []AgentMemoryStoreKeyName
+	memoryStoreValues []AgentMemoryStoreValueText
+	userToolDefinitions []AgentUserToolDefinition
+}

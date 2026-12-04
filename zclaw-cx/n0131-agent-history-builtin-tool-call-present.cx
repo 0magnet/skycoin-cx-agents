@@ -1,0 +1,21 @@
+package main
+
+import "sys/string"
+
+// Port of history_has_prior_tool_use of json_util.c: whether a tool_use
+// entry before index has the id identifier. The field goes through a local,
+// since CX gets `s.flag && f()` wrong when flag is a struct field.
+func agentHistoryBuiltinToolCallPresent(entries []AgentModelConversationEntry, index i32, identifier AgentBuiltinToolCallIdentifier) (found bool) {
+	found = false
+	if string.ByteLength(identifier.AgentBuiltinToolCallIdentifierStr) == 0 {
+		return
+	}
+	for i := 0; i < index; i++ {
+		var builtinToolCallEntry bool = entries[i].builtinToolCallEntry
+		// string on hot path: tool_use and tool_result matched by id text every round; link them by history index
+		if builtinToolCallEntry && string.EqualityByByteValue(entries[i].builtinToolCallIdentifier.AgentBuiltinToolCallIdentifierStr, identifier.AgentBuiltinToolCallIdentifierStr) {
+			found = true
+			return
+		}
+	}
+}

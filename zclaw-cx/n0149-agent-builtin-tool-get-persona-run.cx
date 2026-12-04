@@ -1,0 +1,16 @@
+package main
+
+// Port of tools_get_persona_handler and load_current_persona of
+// tools_persona.c. memory_get fills a 24 byte buffer.
+func agentBuiltinToolGetPersonaRun(tree JsonTree, input i32) (succeeded bool, output AgentBuiltinToolCallOutputText) { global ZclawMemoryStoreKeyPersona
+	var current i32 = AgentPersonaNeutral
+	stored, found := memoryStoreValueRead(ZclawMemoryStoreKeyPersona)
+	if found {
+		var persona i32 = agentPersonaCanonicalResolve(textBytesTruncate(stored.AgentMemoryStoreValueTextStr, 23))
+		if persona != AgentPersonaUnknown {
+			current = persona
+		}
+	}
+	output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Current persona: ", agentPersonaWordFormat(current), ". Available: neutral, friendly, technical, witty."})
+	succeeded = true
+}

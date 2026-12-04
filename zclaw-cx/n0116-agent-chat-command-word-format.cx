@@ -1,0 +1,28 @@
+package main
+
+// agentChatCommandWordFormat returns the word after the slash of an
+// AgentChatCommandCode.
+func agentChatCommandWordFormat(command i32) (commandWord str) {
+	commandWord = "factory-reset"
+	if command == AgentChatCommandStart {
+		commandWord = "start"
+	} else if command == AgentChatCommandHelp {
+		commandWord = "help"
+	} else if command == AgentChatCommandSettings {
+		commandWord = "settings"
+	} else if command == AgentChatCommandStop {
+		commandWord = "stop"
+	} else if command == AgentChatCommandResume {
+		commandWord = "resume"
+	} else if command == AgentChatCommandGpio {
+		commandWord = "gpio"
+	} else if command == AgentChatCommandDiagnostics {
+		commandWord = "diag"
+	} else if command == AgentChatCommandReboot {
+		commandWord = "reboot"
+	} else if command == AgentChatCommandWifi {
+		commandWord = "wifi"
+	} else if command == AgentChatCommandBootCount {
+		commandWord = "bootcount"
+	}
+}

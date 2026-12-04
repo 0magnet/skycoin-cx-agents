@@ -15,9 +15,8 @@ import (
 var agentNamesKnown = []string{"femtoclaw", "mimiclaw", "zclaw"}
 
 var (
-	agentToolPattern     = regexp.MustCompile(`(?:ToolDefinition\{name|AgentBuiltinToolIdentifierNameStr): "([a-z_]+)"`)
-	agentToolNamePattern = regexp.MustCompile(`\bname: "([a-z_]+)"`)
-	agentArgumentPattern = regexp.MustCompile(`(?:argumentValueRead\(|argumentWord = )"([a-z-]+)"`)
+	agentToolPattern     = regexp.MustCompile(`AgentBuiltinToolIdentifierNameStr: "([a-z_]+)"`)
+	agentArgumentPattern = regexp.MustCompile(`argumentWord = "([a-z-]+)"`)
 	agentCXPattern       = regexp.MustCompile(`(?m)^\s*github\.com/skycoin/skycoin-cx (\S+)`)
 )
 
@@ -29,9 +28,8 @@ func (s *server) agentFolder(name string) string {
 }
 
 // agentsLoad reads each agent folder once: its tree hash, its tools and the
-// arguments it reads with argumentValueRead, or names in femtoclaw's and
-// mimiclaw's agentSettingsArgumentWordFormat. A run records the tree hash,
-// which names the exact agent code it ran.
+// arguments its agentSettingsArgumentWordFormat names. A run records the
+// tree hash, which names the exact agent code it ran.
 func (s *server) agentsLoad() error {
 	s.agents = map[string]api.Agent{}
 	cxTested := ""
@@ -58,11 +56,7 @@ func (s *server) agentsLoad() error {
 			if err != nil {
 				return err
 			}
-			pattern := agentToolPattern
-			if name == "zclaw" {
-				pattern = agentToolNamePattern
-			}
-			for _, match := range pattern.FindAllSubmatch(source, -1) {
+			for _, match := range agentToolPattern.FindAllSubmatch(source, -1) {
 				tools[string(match[1])] = true
 			}
 			for _, match := range agentArgumentPattern.FindAllSubmatch(source, -1) {

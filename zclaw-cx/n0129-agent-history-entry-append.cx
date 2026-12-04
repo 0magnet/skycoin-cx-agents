@@ -1,0 +1,26 @@
+package main
+
+import "sys/string"
+
+// Port of history_add of agent.c. A full history drops its oldest entry,
+// and every field is cut to its C buffer.
+func agentHistoryEntryAppend(role i32, content AgentModelConversationEntryContentText, builtinToolCallEntry bool, builtinToolCallOutputEntry bool, identifier AgentBuiltinToolCallIdentifier, identifierName AgentBuiltinToolIdentifierName) { global gAgentState, ZclawAgentHistoryEntryMaximumCount, ZclawModelConversationEntryContentCapacityBytes, ZclawBuiltinToolCallIdentifierCapacityBytes, ZclawBuiltinToolIdentifierNameCapacityBytes
+	var entries []AgentModelConversationEntry
+	var first i32 = 0
+	if len(gAgentState.conversationEntries) >= ZclawAgentHistoryEntryMaximumCount {
+		first = 1
+	}
+	for i := first; i < len(gAgentState.conversationEntries); i++ {
+		entries = append(entries, gAgentState.conversationEntries[i])
+	}
+	var entry AgentModelConversationEntry
+	entry.role = role
+	entry.content.AgentModelConversationEntryContentTextStr = textBytesTruncate(content.AgentModelConversationEntryContentTextStr, ZclawModelConversationEntryContentCapacityBytes - 1)
+	entry.contentTruncated = string.ByteLength(content.AgentModelConversationEntryContentTextStr) > ZclawModelConversationEntryContentCapacityBytes - 1
+	entry.builtinToolCallEntry = builtinToolCallEntry
+	entry.builtinToolCallOutputEntry = builtinToolCallOutputEntry
+	entry.builtinToolCallIdentifier.AgentBuiltinToolCallIdentifierStr = textBytesTruncate(identifier.AgentBuiltinToolCallIdentifierStr, ZclawBuiltinToolCallIdentifierCapacityBytes - 1)
+	entry.builtinToolIdentifierName.AgentBuiltinToolIdentifierNameStr = textBytesTruncate(identifierName.AgentBuiltinToolIdentifierNameStr, ZclawBuiltinToolIdentifierNameCapacityBytes - 1)
+	entries = append(entries, entry)
+	gAgentState.conversationEntries = entries
+}
