@@ -1,0 +1,37 @@
+package main
+
+// AgentState is the whole agent, all of its state in RAM and the only
+// place state lives. It owns every manager, so every managed object of the
+// agent is named by a Gid and allocated in one of them. The tick systems
+// hold no data: each reads and writes this state only. The recording of
+// the host calls is AgentRecording, and AgentStorage alone saves and loads
+// state through AgentFileSystem. Every array is sized here, so the agent
+// allocates no value after start. chatTurnGid is the zero Gid between
+// turns, and chatUserRequestsExhausted ends the tick loop.
+type AgentState struct {
+	settings AgentSettings
+	fileSystem AgentFileSystem
+	recording AgentRecording
+	textByteStringTable []str
+	llmRequestJsonEscapeTable AgentLlmRequestJsonEscapeTable
+	runStartNanoseconds i64
+	llmHttpCallLastEndNanoseconds i64
+	chatUserRequestsExhausted bool
+	chatTurnGid AgentChatTurnGid
+	clockOverrideCursor AgentClockOverrideCursor
+	chatUserRequestOrder AgentChatUserRequestOrder
+	llmConversationEntryOrder AgentLlmConversationEntryOrder
+	chatReplyOrder AgentChatReplyOrder
+	chatUserRequestMgn AgentChatUserRequestMgn
+	chatTurnMgn AgentChatTurnMgn
+	llmConversationEntryMgn AgentLlmConversationEntryMgn
+	builtinToolDefinitionMgn AgentBuiltinToolDefinitionMgn
+	builtinToolCallMgn AgentBuiltinToolCallMgn
+	llmRequestMgn AgentLlmRequestMgn
+	llmReplyMgn AgentLlmReplyMgn
+	llmHttpCallTimingMgn AgentLlmHttpCallTimingMgn
+	hostCallRecordingLineMgn AgentHostCallRecordingLineMgn
+	clockOverrideMgn AgentClockOverrideMgn
+	workspaceFileAccessLogEntryMgn AgentWorkspaceFileAccessLogEntryMgn
+	chatReplyMgn AgentChatReplyMgn
+}

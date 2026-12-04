@@ -1,0 +1,20 @@
+package main
+
+import "sys/string"
+
+// agentLlmRequestJsonEncode is the one JSON encode of the LLM call: it turns
+// request and the first conversationEntryCount entries of order into an
+// Anthropic Messages request body, in the order the entries were added.
+func agentLlmRequestJsonEncode(request *AgentLlmRequestDef, escapeTable *AgentLlmRequestJsonEscapeTable, definitions *AgentBuiltinToolDefinitionMgn, order *AgentLlmConversationEntryOrder, entries *AgentLlmConversationEntryMgn, calls *AgentBuiltinToolCallMgn, imagePaths []AgentFileSystemPathSandboxText) (body AgentLlmHttpRequestBodyJsonText) {
+	body.AgentLlmHttpRequestBodyJsonTextStr = textJoin([]str{"{\"model\":", agentLlmRequestJsonStringQuote(escapeTable, request.llmIdentifierName.AgentModelIdentifierNameStr), ",\"max_tokens\":", i32.str(request.replyTokenLimitCount), ",\"system\":", agentLlmRequestJsonStringQuote(escapeTable, request.instructionsText.AgentLlmInstructionsTextStr), ",\"tools\":"})
+	agentLlmRequestJsonToolDefinitionsAppend(&body, escapeTable, definitions)
+	body.AgentLlmHttpRequestBodyJsonTextStr = string.Concatenation(body.AgentLlmHttpRequestBodyJsonTextStr, ",\"messages\":[")
+	var count i32 = request.conversationEntryCount
+	for entryIndex := 0; entryIndex < count; entryIndex++ {
+		if entryIndex > 0 {
+			body.AgentLlmHttpRequestBodyJsonTextStr = string.Concatenation(body.AgentLlmHttpRequestBodyJsonTextStr, ",")
+		}
+		agentLlmRequestJsonConversationEntryAppend(&body, escapeTable, entries.Get(order.entryGids[entryIndex]), calls, imagePaths)
+	}
+	body.AgentLlmHttpRequestBodyJsonTextStr = string.Concatenation(body.AgentLlmHttpRequestBodyJsonTextStr, "]}")
+}

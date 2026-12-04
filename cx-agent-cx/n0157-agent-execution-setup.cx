@@ -1,0 +1,16 @@
+package main
+
+import "sys/time"
+
+// agentExecutionSetup reads the settings, fills the tool table once, and has
+// AgentStorage load the recording or the inbound messages. main calls
+// agentStateInit before it.
+func agentExecutionSetup(state *AgentState) {
+	agentSettingsRead(&state.settings)
+	state.fileSystem.backing = AgentFileSystemBackingDisk
+	state.runStartNanoseconds = time.UnixNano()
+	state.llmHttpCallLastEndNanoseconds = state.runStartNanoseconds
+	state.recording.KindNamesSet()
+	agentBuiltinToolDefinitionsAlloc(&state.builtinToolDefinitionMgn, state.settings.codeToolRunCx, state.settings.codeToolCheck)
+	agentStorageLoad(state)
+}

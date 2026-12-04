@@ -1,0 +1,18 @@
+package main
+
+import "sys/time"
+
+// agentLlmHttpCallTimingFileWrite writes the times of the HTTP calls to the
+// LLM to the ++round-timings-file file at path at exit, in the form
+// codingbench reads: one round line each and a total line.
+func agentLlmHttpCallTimingFileWrite(fileSystem *AgentFileSystem, timings *AgentLlmHttpCallTimingMgn, runStartNanoseconds i64, llmHttpCallLastEndNanoseconds i64, path AgentFileSystemPathHostText) (written bool) {
+	var now i64 = time.UnixNano()
+	var text AgentFileSystemFileContentText = AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: ""}
+	var count i32 = timings.Len()
+	for roundIndex := 0; roundIndex < count; roundIndex++ {
+		var timing *AgentLlmHttpCallTimingDef = timings.Get(timings.GidOfSlot(roundIndex))
+		text.AgentFileSystemFileContentTextStr = textJoin([]str{text.AgentFileSystemFileContentTextStr, "round\t", i32.str(roundIndex + 1), "\t", i64.str(timing.encodeNanoseconds), "\t", i64.str(timing.networkNanoseconds), "\t", i64.str(timing.decodeNanoseconds), "\t", i64.str(timing.idleBeforeNanoseconds), "\n"})
+	}
+	text.AgentFileSystemFileContentTextStr = textJoin([]str{text.AgentFileSystemFileContentTextStr, "total\t", i64.str(now - runStartNanoseconds), "\t", i64.str(now - llmHttpCallLastEndNanoseconds), "\n"})
+	written = fileSystem.TextWrite(path, text)
+}

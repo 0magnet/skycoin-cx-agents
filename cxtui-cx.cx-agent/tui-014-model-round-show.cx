@@ -15,21 +15,21 @@ func tuiModelRoundShow(reply *AgentLlmReplyDef, calls *AgentBuiltinToolCallMgn) 
 	}
 	var stopReason i32 = reply.stopReasonCode
 	var stopReasonWord str = "other"
-	if stopReason == ReplyStopReasonEndTurn {
+	if stopReason == AgentLlmReplyStopReasonEndTurn {
 		stopReasonWord = "end_turn"
-	} else if stopReason == ReplyStopReasonToolUse {
+	} else if stopReason == AgentLlmReplyStopReasonToolUse {
 		stopReasonWord = "tool_use"
-	} else if stopReason == ReplyStopReasonMaxTokens {
+	} else if stopReason == AgentLlmReplyStopReasonMaxTokens {
 		stopReasonWord = "max_tokens"
 	}
 	tuiLinePrint(TuiTerminalEscapeColorCyan, textJoin([]str{roundLine, ", ", stopReasonWord}))
-	if stopReason != ReplyStopReasonToolUse {
+	if stopReason != AgentLlmReplyStopReasonToolUse {
 		return
 	}
 	var callCount i32 = reply.builtinToolCallCount
 	for callOffset := 0; callOffset < callCount; callOffset++ {
 		var call *AgentBuiltinToolCallDef = calls.Get(reply.builtinToolCallGids[callOffset])
-		var inputJsonText str = call.inputJson.AgentBuiltinToolCallInputJsonTextStr
+		var inputJsonText str = call.inputEchoJsonText.AgentBuiltinToolCallInputEchoJsonTextStr
 		if string.ByteLength(inputJsonText) > 120 {
 			inputJsonText = textJoin([]str{string.SubstringByByteRange(inputJsonText, 0, 117), "..."})
 		}

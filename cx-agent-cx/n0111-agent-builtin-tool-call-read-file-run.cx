@@ -1,0 +1,16 @@
+package main
+
+import "sys/string"
+
+// agentBuiltinToolCallReadFileRun runs read_file and returns its output.
+func agentBuiltinToolCallReadFileRun(call *AgentBuiltinToolCallDef, accessLog *AgentWorkspaceFileAccessLogEntryMgn, recording *AgentRecording, lines *AgentHostCallRecordingLineMgn, fileSystem *AgentFileSystem, mode i32) (output AgentBuiltinToolCallOutputText) {
+	if !call.pathPresent || !agentBuiltinToolPathValid(call.path) {
+		output.AgentBuiltinToolCallOutputTextStr = "Error: path must start with /spiffs/ and must not contain '..'"
+		return
+	}
+	content, found := agentWorkspaceFileRead(accessLog, recording, lines, fileSystem, mode, call.path)
+	output.AgentBuiltinToolCallOutputTextStr = content.AgentFileSystemFileContentTextStr
+	if !found {
+		output.AgentBuiltinToolCallOutputTextStr = string.Concatenation("Error: file not found: ", call.path.AgentFileSystemPathSandboxTextStr)
+	}
+}

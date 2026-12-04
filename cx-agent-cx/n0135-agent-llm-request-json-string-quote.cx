@@ -1,0 +1,20 @@
+package main
+
+import "sys/string"
+
+// agentLlmRequestJsonStringQuote returns text as a JSON string. Each kind of
+// byte that needs an escape is replaced in one pass of finds.
+func agentLlmRequestJsonStringQuote(escapeTable *AgentLlmRequestJsonEscapeTable, text str) (quoted str) {
+	var escaped str = textReplaceAll(text, "\\", "\\\\")
+	escaped = textReplaceAll(escaped, "\"", "\\\"")
+	escaped = textReplaceAll(escaped, "\n", "\\n")
+	escaped = textReplaceAll(escaped, "\r", "\\r")
+	escaped = textReplaceAll(escaped, "\t", "\\t")
+	var count i32 = len(escapeTable.controlByteTexts)
+	for controlIndex := 0; controlIndex < count; controlIndex++ {
+		if string.ByteIndexOfFirstSubstring(escaped, escapeTable.controlByteTexts[controlIndex]) >= 0 {
+			escaped = textReplaceAll(escaped, escapeTable.controlByteTexts[controlIndex], escapeTable.controlEscapeTexts[controlIndex])
+		}
+	}
+	quoted = string.Concatenation(string.Concatenation("\"", escaped), "\"")
+}

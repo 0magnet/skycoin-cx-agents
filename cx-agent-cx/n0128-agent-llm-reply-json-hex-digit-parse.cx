@@ -1,0 +1,13 @@
+package main
+
+// agentLlmReplyJsonHexDigitParse is the value of one hex digit, or -1.
+func agentLlmReplyJsonHexDigitParse(digit ui8) (value i32) {
+	value = 0 - 1
+	if digit >= 48UB && digit <= 57UB {
+		value = ui8.i32(digit) - 48
+	} else if digit >= 97UB && digit <= 102UB {
+		value = ui8.i32(digit) - 87
+	} else if digit >= 65UB && digit <= 70UB {
+		value = ui8.i32(digit) - 55
+	}
+}

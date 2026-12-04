@@ -1,0 +1,19 @@
+package main
+
+// agentLlmConversationEntryTurnRollback releases the entries of order from
+// index first on, and the calls each tool calls entry owns, so the
+// conversation stays a valid alternation of user and assistant entries.
+func agentLlmConversationEntryTurnRollback(order *AgentLlmConversationEntryOrder, entries *AgentLlmConversationEntryMgn, calls *AgentBuiltinToolCallMgn, first i32) {
+	var count i32 = order.entryCount
+	for entryIndex := first; entryIndex < count; entryIndex++ {
+		var entry *AgentLlmConversationEntryDef = entries.Get(order.entryGids[entryIndex])
+		if entry.kindCode == AgentLlmConversationEntryKindBuiltinToolCalls {
+			var callCount i32 = entry.builtinToolCallCount
+			for callIndex := 0; callIndex < callCount; callIndex++ {
+				calls.Release(entry.builtinToolCallGids[callIndex])
+			}
+		}
+		entries.Release(order.entryGids[entryIndex])
+	}
+	order.entryCount = first
+}

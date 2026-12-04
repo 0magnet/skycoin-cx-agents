@@ -1,8 +1,0 @@
-package main
-
-// ReplyBlockKind is the type of a content block of a model reply.
-const (
-	ReplyBlockKindOther = iota
-	ReplyBlockKindText
-	ReplyBlockKindToolUse
-)

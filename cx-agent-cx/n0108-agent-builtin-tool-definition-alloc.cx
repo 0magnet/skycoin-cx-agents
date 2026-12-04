@@ -1,0 +1,13 @@
+package main
+
+// agentBuiltinToolDefinitionAlloc allocates one definition of the tool
+// table. The definitions are allocated in kind order, so the slot of each
+// is its kind.
+func agentBuiltinToolDefinitionAlloc(definitions *AgentBuiltinToolDefinitionMgn, kind i32, name AgentBuiltinToolIdentifierName, description AgentBuiltinToolDescriptionText, inputSchemaJson AgentBuiltinToolInputSchemaJsonText, enabled bool) {
+	var definition *AgentBuiltinToolDefinitionDef = definitions.Get(definitions.Alloc())
+	definition.kindCode = kind
+	definition.name = name
+	definition.description = description
+	definition.inputSchemaJson = inputSchemaJson
+	definition.enabled = enabled
+}

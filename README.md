@@ -141,18 +141,10 @@ which empties every manager.
 | `AgentWorkspaceFileAccessLogEntry` | 512 | one /spiffs access, append-only |
 | `AgentChatReply` | 64 | a reply of the agent |
 
-The other parts of `AgentState` are named with the `Agent` prefix and work
-on those managers:
-
-| Part | What it does |
-|---|---|
-| `AgentClock` | reads the clock or the stand-in times in turn |
-| `AgentWorkspace` | the file host calls of the tools on /spiffs, and their log |
-| `AgentChatUserRequestOrder` | the requests in the order they came |
-| `AgentLlmConversationEntryOrder` | the conversation entries in order, rollback and restart |
-| `AgentBuiltinToolSet` | the tool table and the tool runs, dispatched on an integer kind |
-| `AgentModelExchange` | the request prefix, every entry encoded once, and the reply parse |
-| `AgentChatReplyOrder` | the replies in order |
+`AgentChatUserRequestOrder`, `AgentLlmConversationEntryOrder` and
+`AgentChatReplyOrder` keep the Gids of requests, entries and replies in
+order, since a free list does not. `AgentRecording` reads and writes the
+recording of the host calls.
 
 Every file of `cx-agent-cx` holds one function, one type with its methods, or
 one constant group, and is named `n0001-name.cx` in import order. A str that
@@ -160,16 +152,19 @@ carries meaning is held in a one-field struct named for what it holds, such as
 `AgentChatUserRequestText` or `AgentFileSystemPathSandboxText`, as CX takes no
 `type X str`. Only the text helpers work on plain str.
 
-`main` in `n0135-agent-main.cx` runs one loop like a game loop: poll input,
-send a model request, run the tools, queue the reply, render, in that order on
-every pass until the messages run out. Each step acts only in its own phase.
-There is no recursion, no callback and no interface; tools are dispatched on
-an integer kind.
+`main` in `n0166-agent-main.cx` runs one single threaded tick loop like a
+game loop until the requests run out. Each tick calls seven systems in order,
+free update functions that hold no data: take a user request, build the LLM
+request, make the HTTP call, parse the reply, run the tool calls, end the
+turn, print the replies. Each acts only on a turn in its own phase. There is
+no recursion, no callback and no interface; tools are dispatched on an
+integer kind.
 
-JSON exists only in `AgentModelExchange`, the path to the model. The system
-prompt and the tool schemas are escaped once at start, each message once when
-it is added, and a reply is read in one pass that keeps the assistant's
-content blocks as sent and decodes tool arguments into typed fields.
+JSON exists only at the HTTP boundary. The request is the typed
+`AgentLlmRequest` until `agentLlmHttpCallSystemUpdate` encodes it once, and
+the raw reply body is decoded once by `agentLlmReplyParseSystemUpdate` into
+the typed `AgentLlmReply` and its tool calls, in one pass. The assistant's
+content blocks and a tool call's input go back out as the bytes the LLM sent.
 
 `cx-agent-cx.test` holds the part tests and a recorded tape that the runner
 replays twice, on the old loop and on vm, and once changed by a byte.

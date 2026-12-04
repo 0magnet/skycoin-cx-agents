@@ -1,0 +1,12 @@
+package main
+
+// agentLlmConversationEntryRestart makes room for a new turn. When order has
+// no room left for a whole turn, a user entry, two per LLM call and the
+// final reply, it releases every entry and reports true.
+func agentLlmConversationEntryRestart(order *AgentLlmConversationEntryOrder, entries *AgentLlmConversationEntryMgn, calls *AgentBuiltinToolCallMgn, llmHttpCallLimit i32) (restarted bool) {
+	restarted = false
+	if order.entryCount + 2 + 2 * llmHttpCallLimit > AgentLlmConversationEntryCapacity {
+		agentLlmConversationEntryTurnRollback(order, entries, calls, 0)
+		restarted = true
+	}
+}

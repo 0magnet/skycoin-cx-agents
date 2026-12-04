@@ -1,0 +1,15 @@
+package main
+
+import "sys/string"
+
+// agentChatReplyTranscriptFileWrite writes every reply of order with its
+// header to the ++transcript-file file at path.
+func agentChatReplyTranscriptFileWrite(fileSystem *AgentFileSystem, order *AgentChatReplyOrder, replies *AgentChatReplyMgn, path AgentFileSystemPathHostText) (written bool) {
+	var text AgentFileSystemFileContentText = AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: ""}
+	var count i32 = order.replyCount
+	for replyIndex := 0; replyIndex < count; replyIndex++ {
+		var reply *AgentChatReplyDef = replies.Get(order.replyGids[replyIndex])
+		text.AgentFileSystemFileContentTextStr = textJoin([]str{text.AgentFileSystemFileContentTextStr, agentChatReplyHeaderFormat(reply.channel, reply.conversationIdentifier, string.ByteLength(reply.content.AgentChatReplyTextStr)).AgentChatReplyHeaderTextStr, "\n", reply.content.AgentChatReplyTextStr, "\n"})
+	}
+	written = fileSystem.TextWrite(path, text)
+}

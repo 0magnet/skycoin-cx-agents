@@ -1,0 +1,31 @@
+package main
+
+import "sys/string"
+
+// agentWorkspaceFileRead is the /spiffs read host call: the content of the
+// file at path, an agent path, through the recording and fileSystem.
+func agentWorkspaceFileRead(accessLog *AgentWorkspaceFileAccessLogEntryMgn, recording *AgentRecording, lines *AgentHostCallRecordingLineMgn, fileSystem *AgentFileSystem, mode i32, path AgentFileSystemPathSandboxText) (content AgentFileSystemFileContentText, found bool) {
+	var expected AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
+	if mode != HostCallModeLive {
+		expected.AgentHostCallRecordingEscapedTextStr = textJoin([]str{recording.PrefixFormat(HostCallKindFileRead).AgentHostCallRecordingEscapedTextStr, recordingFieldEscape(path.AgentFileSystemPathSandboxTextStr), "\t"})
+	}
+	if mode == HostCallModeReplay {
+		var rest AgentHostCallRecordingEscapedText = recording.Take(lines, HostCallKindFileRead, expected)
+		var foundPrefix AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeFound).AgentHostCallRecordingEscapedTextStr, "\t")}
+		found = textStartsWith(rest.AgentHostCallRecordingEscapedTextStr, foundPrefix.AgentHostCallRecordingEscapedTextStr)
+		content.AgentFileSystemFileContentTextStr = ""
+		if found {
+			content.AgentFileSystemFileContentTextStr = recordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, string.ByteLength(foundPrefix.AgentHostCallRecordingEscapedTextStr), string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr)))
+		}
+	} else {
+		content, found = fileSystem.TextRead(filePathLocalize(path))
+		if mode == HostCallModeRecord {
+			var presence i32 = AgentHostCallRecordingOutcomeMissing
+			if found {
+				presence = AgentHostCallRecordingOutcomeFound
+			}
+			recording.Append(lines, HostCallKindFileRead, expected, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: textJoin([]str{agentHostCallRecordingOutcomeWordFormat(presence).AgentHostCallRecordingEscapedTextStr, "\t", recordingFieldEscape(content.AgentFileSystemFileContentTextStr)})})
+		}
+	}
+	agentWorkspaceFileAccessLogEntryAppend(accessLog, FileAccessKindRead, path, string.ByteLength(content.AgentFileSystemFileContentTextStr), found)
+}

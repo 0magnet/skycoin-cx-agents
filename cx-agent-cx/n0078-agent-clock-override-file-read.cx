@@ -1,0 +1,23 @@
+package main
+
+import "sys/string"
+
+// agentClockOverrideFileRead keeps the values of ++clock-override-file at
+// path, one unix time per line, which stand in for the clock in live and
+// record mode. Values past the capacity of overrides are dropped.
+func agentClockOverrideFileRead(fileSystem *AgentFileSystem, overrides *AgentClockOverrideMgn, path AgentFileSystemPathHostText) {
+	text, found := fileSystem.TextRead(path)
+	if !found {
+		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot read clock values ", path.AgentFileSystemPathHostTextStr)})
+	}
+	var length i32 = string.ByteLength(text.AgentFileSystemFileContentTextStr)
+	var start i32 = 0
+	for start < length {
+		line, next := textLineRead(text.AgentFileSystemFileContentTextStr, start)
+		start = next
+		if string.ByteLength(line) > 0 && !overrides.Full() {
+			var override *AgentClockOverrideDef = overrides.Get(overrides.Alloc())
+			override.unixSeconds = string.ParseDecimalI64(line)
+		}
+	}
+}

@@ -1,0 +1,45 @@
+package main
+
+// agentBuiltinToolCallRunSystemUpdate runs the built-in tool calls of the
+// reply of a turn in phase BuiltinToolCallRun, in reply order, adds their
+// outputs entry to the conversation and releases the reply. Dispatch is a
+// chain of compares on the integer kind, as CX has no switch.
+func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
+	if state.chatTurnGid.AgentChatTurnGidI64 == 0L {
+		return
+	}
+	var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
+	if turn.phaseCode != AgentChatTurnPhaseBuiltinToolCallRun {
+		return
+	}
+	var reply *AgentLlmReplyDef = state.llmReplyMgn.Get(turn.llmReplyGid)
+	var mode i32 = state.settings.hostCallMode
+	var count i32 = reply.builtinToolCallCount
+	for callOffset := 0; callOffset < count; callOffset++ {
+		var call *AgentBuiltinToolCallDef = state.builtinToolCallMgn.Get(reply.builtinToolCallGids[callOffset])
+		var kind i32 = call.kindCode
+		if kind == AgentBuiltinToolKindReadFile {
+			call.outputText = agentBuiltinToolCallReadFileRun(call, &state.workspaceFileAccessLogEntryMgn, &state.recording, &state.hostCallRecordingLineMgn, &state.fileSystem, mode)
+		} else if kind == AgentBuiltinToolKindWriteFile {
+			call.outputText = agentBuiltinToolCallWriteFileRun(call, &state.workspaceFileAccessLogEntryMgn, &state.recording, &state.hostCallRecordingLineMgn, &state.fileSystem, &state.settings)
+		} else if kind == AgentBuiltinToolKindEditFile {
+			call.outputText = agentBuiltinToolCallEditFileRun(call, &state.workspaceFileAccessLogEntryMgn, &state.recording, &state.hostCallRecordingLineMgn, &state.fileSystem, &state.settings)
+		} else if kind == AgentBuiltinToolKindListDirectory {
+			call.outputText = agentBuiltinToolCallListDirectoryRun(call, &state.workspaceFileAccessLogEntryMgn, &state.recording, &state.hostCallRecordingLineMgn, &state.fileSystem, &state.settings)
+		} else if kind == AgentBuiltinToolKindGetCurrentTime {
+			call.outputText = agentBuiltinToolCallCurrentTimeRun(&state.clockOverrideMgn, &state.clockOverrideCursor, &state.recording, &state.hostCallRecordingLineMgn, mode)
+		} else if kind == AgentBuiltinToolKindRunCx || kind == AgentBuiltinToolKindTaskCheck {
+			call.outputText = agentBuiltinToolCallCodeToolRun(call, &state.builtinToolDefinitionMgn, &state.fileSystem, &state.recording, &state.hostCallRecordingLineMgn, &state.settings)
+		} else {
+			call.outputText.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: unknown tool '", call.name.AgentBuiltinToolIdentifierNameStr, "'"})
+		}
+	}
+	var entry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(agentLlmConversationEntryAppend(&state.llmConversationEntryOrder, &state.llmConversationEntryMgn, AgentLlmConversationEntryRoleUser, AgentLlmConversationEntryKindBuiltinToolCallOutputs))
+	for callIndex := 0; callIndex < count; callIndex++ {
+		entry.builtinToolCallGids[callIndex] = reply.builtinToolCallGids[callIndex]
+	}
+	entry.builtinToolCallCount = count
+	state.llmReplyMgn.Release(turn.llmReplyGid)
+	turn.llmReplyGid.AgentLlmReplyGidI64 = 0L
+	turn.phaseCode = AgentChatTurnPhaseLlmRequestBuild
+}

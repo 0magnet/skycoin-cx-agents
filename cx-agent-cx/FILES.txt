@@ -6,8 +6,8 @@ one in another agent. The README states the rule.
 
 n0001-agent-host-call-recording-outcome-code-values.cx  This file holds the constants AgentHostCallRecordingOutcomeFound, AgentHostCallRecordingOutcomeMissing, AgentHostCallRecordingOutcomeOk and AgentHostCallRecordingOutcomeFailed of AgentHostCallRecordingOutcomeCode, which is the outcome of a file host call.
 n0002-agent-settings-argument-code-values.cx  This file holds the constants AgentSettingsArgumentTask, AgentSettingsArgumentHostCalls, AgentSettingsArgumentRecordingFile and 12 more of AgentSettingsArgumentCode, which is the ++name of a command line argument.
-n0003-agent-builtin-tool-call-identifier.cx  This file holds the type AgentBuiltinToolCallIdentifier, which is the id of one built-in tool call as the model reply quoted it, quotes included, sent back as tool_use_id.
-n0004-agent-builtin-tool-call-input-json-text.cx  This file holds the type AgentBuiltinToolCallInputJsonText, which is the JSON input of one built-in tool call as the model sent it.
+n0003-agent-builtin-tool-call-identifier.cx  This file holds the type AgentBuiltinToolCallIdentifier, which is the id of one built-in tool call, decoded from the LLM reply and quoted again as tool_use_id.
+n0004-agent-builtin-tool-call-input-echo-json-text.cx  This file holds the type AgentBuiltinToolCallInputEchoJsonText, which is the JSON input of one built-in tool call, the bytes as the LLM sent them, read only by the code tool host call.
 n0005-agent-builtin-tool-call-output-text.cx  This file holds the type AgentBuiltinToolCallOutputText, which is the text one built-in tool call returns to the model.
 n0006-agent-builtin-tool-description-text.cx  This file holds the type AgentBuiltinToolDescriptionText, which is the description of a built-in tool that the model reads.
 n0007-agent-builtin-tool-identifier-name.cx  This file holds the type AgentBuiltinToolIdentifierName, which is the name of a built-in tool on the wire, such as read_file.
@@ -30,112 +30,143 @@ n0023-agent-host-call-kind-name.cx  This file holds the type AgentHostCallKindNa
 n0024-agent-host-call-recording-escaped-text.cx  This file holds the type AgentHostCallRecordingEscapedText, which is text of a recording line, its fields escaped by recordingFieldEscape.
 n0025-agent-model-endpoint-url.cx  This file holds the type AgentModelEndpointUrl, which is the URL the model requests are posted to.
 n0026-agent-model-identifier-name.cx  This file holds the type AgentModelIdentifierName, which is the model a request names, such as claude-opus-4-5.
-n0027-agent-model-output-text.cx  This file holds the type AgentModelOutputText, which is the text of the text blocks of a model reply.
-n0028-agent-model-request-json-text.cx  This file holds the type AgentModelRequestJsonText, which is JSON text of a model request: the whole body or a part of it.
-n0029-agent-model-response-json-text.cx  This file holds the type AgentModelResponseJsonText, which is JSON text of a model reply: the whole body or some of its content blocks.
-n0030-agent-llm-instructions-text.cx  This file holds the type AgentLlmInstructionsText, which is the instructions of the LLM requests, sent as the "system" field, or a part of them.
-n0031-agent-stop-fatal.cx  This file holds the function agentStopFatal, which ends the run when a replay leaves its recording or the agent cannot go on, with exit code 3.
-n0032-text-replace-all.cx  This file holds the function textReplaceAll, which returns text with every old replaced by replacement.
-n0033-text-starts-with.cx  This file holds the function textStartsWith, which reports whether text begins with prefix.
-n0034-text-join.cx  This file holds the function textJoin, which concatenates parts.
-n0035-text-line-read.cx  This file holds the function textLineRead, which returns the line of text that starts at start, without its newline, and the start of the next line.
-n0036-text-first-difference-find.cx  This file holds the function textFirstDifferenceFind, which returns the first byte at which a and b differ, by halving the compared prefix.
-n0037-text-two-digits-format.cx  This file holds the function textTwoDigitsFormat, which prints value, 0 to 99, as two digits.
-n0038-text-byte-table-build.cx  This file holds the function textByteTableBuild, which returns the 256 one byte strings in byte order, built once at start.
-n0039-text-comma-list-contains.cx  This file holds the function textCommaListContains, which reports whether item is one whole item of the comma separated list, so "precheck" does not contain "check".
-n0040-recording-field-escape.cx  This file holds the function recordingFieldEscape, which makes text fit one tab separated field of a recording line: backslash, newline, tab and carriage return become \\ \n \t \r.
-n0041-recording-field-unescape.cx  This file holds the function recordingFieldUnescape, which undoes recordingFieldEscape, from left to right.
-n0042-host-call-mode-values.cx  This file holds the constants HostCallModeLive, HostCallModeRecord and HostCallModeReplay of HostCallMode, which chooses how each host call is served, from ++host-calls=live|record|replay.
-n0043-host-call-kind-values.cx  This file holds the constants HostCallKindInbound, HostCallKindInboundEnd, HostCallKindFileRead and 9 more of HostCallKind, which is the kind of host call a recording line holds.
-n0044-agent-execution-phase-values.cx  This file holds the constants AgentExecutionPhaseInputPoll, AgentExecutionPhaseModelRequest, AgentExecutionPhaseToolRun, AgentExecutionPhaseReplyPush and AgentExecutionPhaseDone, the phases of the root loop.
-n0045-agent-model-conversation-entry-role-values.cx  This file holds the constants AgentModelConversationEntryRoleUser and AgentModelConversationEntryRoleAssistant of AgentModelConversationEntryRole, which is the role of a conversation entry.
-n0046-agent-model-conversation-entry-kind-values.cx  This file holds the constants AgentModelConversationEntryKindText, AgentModelConversationEntryKindBuiltinToolCalls and AgentModelConversationEntryKindBuiltinToolCallOutputs of AgentModelConversationEntryKind, which is what a conversation entry holds.
-n0047-agent-builtin-tool-kind-values.cx  This file holds the constants AgentBuiltinToolKindGetCurrentTime, AgentBuiltinToolKindReadFile, AgentBuiltinToolKindWriteFile and 5 more of AgentBuiltinToolKind, the built-in tools in the order the model sees them.
-n0048-reply-stop-reason-values.cx  This file holds the constants ReplyStopReasonEndTurn, ReplyStopReasonToolUse, ReplyStopReasonMaxTokens and ReplyStopReasonOther of ReplyStopReason, which is the stop_reason of a model reply.
-n0049-reply-block-kind-values.cx  This file holds the constants ReplyBlockKindOther, ReplyBlockKindText and ReplyBlockKindToolUse of ReplyBlockKind, which is the type of a content block of a model reply.
-n0050-reply-key-values.cx  This file holds the constants ReplyKeyOther, ReplyKeyContent, ReplyKeyFileContent and 10 more, the object keys the reply parser tells apart, resolved once per key as it is read.
-n0051-reply-container-kind-values.cx  This file holds the constants ReplyContainerKindObject and ReplyContainerKindArray of ReplyContainerKind, which is the kind of an open JSON container of a reply.
-n0052-file-access-kind-values.cx  This file holds the constants FileAccessKindRead, FileAccessKindWrite and FileAccessKindList of FileAccessKind, which is the kind of an AgentWorkspaceFileAccessLogEntryDef.
-n0053-agent-capacity-values.cx  This file holds the constants RecordingLineCapacity, ClockOverrideCapacity, FileAccessLogCapacity and 9 more, the capacities of the managers of AgentState and the limits of a turn and a reply.
-n0054-agent-gid-bit-values.cx  This file holds the constants AgentGidIndexMask, AgentGidGenerationShift, AgentGidGenerationMask and 3 more, the layout of a Gid: type tag, generation and slot.
-n0055-agent-gid-type-tag-values.cx  This file holds the constants AgentChatUserRequestGidTypeTag, AgentChatTurnGidTypeTag, AgentLlmConversationEntryGidTypeTag and 9 more, the type tag of each Gid kind, generated by go run ./cx-agent-cx.tools.
-n0056-agent-gid-compose.cx  This file holds the function agentGidCompose, which builds the i64 of a Gid from its type tag, generation and slot.
-n0057-agent-gid-index-read.cx  This file holds the function agentGidIndexRead, which returns the slot of a Gid.
-n0058-agent-gid-generation-read.cx  This file holds the function agentGidGenerationRead, which returns the generation of a Gid.
-n0059-agent-gid-type-tag-read.cx  This file holds the function agentGidTypeTagRead, which returns the type tag of a Gid.
-n0060-agent-execution-error-reply.cx  This file holds the variable agentExecutionErrorReply, of type AgentChatReplyText, which is the reply of a turn that failed, as femtoclaw sends.
-n0061-agent-settings.cx  This file holds the type AgentSettings, which is the command line, read once by agentSettingsRead.
-n0062-agent-settings-argument-resolve.cx  This file holds the function agentSettingsArgumentResolve, which returns the AgentSettingsArgumentCode of the name of a ++name=value argument, or AgentSettingsArgumentUnknown.
-n0063-agent-settings-read.cx  This file holds the function agentSettingsRead, which reads the command line once: the ++name=value arguments femtoclaw takes, so codingbench, the test runner and the agent server run cx-agent the same way.
-n0064-agent-host-call-recording-line-gid.cx  This file holds the type AgentHostCallRecordingLineGid, which names one AgentHostCallRecordingLineDef in its manager, generated by go run ./cx-agent-cx.tools.
-n0065-agent-host-call-recording-line-def.cx  This file holds the type AgentHostCallRecordingLineDef, which is one line of the recording, its host call kind parsed once when the recording loads, and the line as the file holds it, escaped.
-n0066-agent-host-call-recording-line-mgn.cx  This file holds the type AgentHostCallRecordingLineMgn, which holds every AgentHostCallRecordingLineDef of a run, append-only, and its 7 methods, generated by go run ./cx-agent-cx.tools.
-n0067-agent-recording.cx  This file holds the type AgentRecording, which reads and writes the recording of a run: every host call and its result, one line each, and its 9 methods.
-n0068-agent-clock-override-gid.cx  This file holds the type AgentClockOverrideGid, which names one AgentClockOverrideDef in its manager, generated by go run ./cx-agent-cx.tools.
-n0069-agent-clock-override-def.cx  This file holds the type AgentClockOverrideDef, which is one stand-in unix time of ++clock-override-file.
-n0070-agent-clock-override-mgn.cx  This file holds the type AgentClockOverrideMgn, which holds every AgentClockOverrideDef of a run, append-only, and its 7 methods, generated by go run ./cx-agent-cx.tools.
-n0071-agent-clock.cx  This file holds the type AgentClock, which reads the clock, or the stand-in times of ++clock-override-file in turn, and its 2 methods.
-n0072-clock-timestamp-format.cx  This file holds the function clockTimestampFormat, which prints seconds in UTC as yymmdd hhmmss, the timestamp format of the agents.
-n0073-file-path-localize.cx  This file holds the function filePathLocalize, which maps an agent path such as /spiffs/a.cx to spiffs/a.cx.
-n0074-agent-file-system-backing-values.cx  This file holds the constant AgentFileSystemBackingDisk of AgentFileSystemBacking, which is the store behind AgentFileSystem, chosen when the agent starts.
-n0075-agent-file-system.cx  This file holds the type AgentFileSystem, which is the file driver of the agent, the only place that reads, writes or lists files, and its 6 methods.
-n0076-agent-workspace-file-access-log-entry-gid.cx  This file holds the type AgentWorkspaceFileAccessLogEntryGid, which names one AgentWorkspaceFileAccessLogEntryDef in its manager, generated by go run ./cx-agent-cx.tools.
-n0077-agent-workspace-file-access-log-entry-def.cx  This file holds the type AgentWorkspaceFileAccessLogEntryDef, which is one file read, write or listing of a run.
-n0078-agent-workspace-file-access-log-entry-mgn.cx  This file holds the type AgentWorkspaceFileAccessLogEntryMgn, which holds every AgentWorkspaceFileAccessLogEntryDef of a run, append-only, and its 7 methods, generated by go run ./cx-agent-cx.tools.
-n0079-agent-host-call-recording-outcome-word-format.cx  This file holds the function agentHostCallRecordingOutcomeWordFormat, which returns the word a recording line holds for an AgentHostCallRecordingOutcomeCode: found, missing, ok or failed.
-n0080-agent-workspace.cx  This file holds the type AgentWorkspace, which makes the file host calls of the tools on the /spiffs files, through the recording and AgentFileSystem, and keeps a log of them, which the tests read, and its 4 methods.
-n0081-agent-chat-user-request-gid.cx  This file holds the type AgentChatUserRequestGid, which names one AgentChatUserRequestDef in its manager, generated by go run ./cx-agent-cx.tools.
-n0082-agent-chat-user-request-def.cx  This file holds the type AgentChatUserRequestDef, which is one request a person sent to the agent: a channel, a chat id and the text.
-n0083-agent-chat-user-request-mgn.cx  This file holds the type AgentChatUserRequestMgn, which holds the live AgentChatUserRequestDef objects, and its 7 methods, generated by go run ./cx-agent-cx.tools.
-n0084-agent-chat-user-request-order.cx  This file holds the type AgentChatUserRequestOrder, which is the queue of user requests to the agent in the order they came, and the index of the next one to take, and its 4 methods.
-n0085-agent-builtin-tool-call-gid.cx  This file holds the type AgentBuiltinToolCallGid, which names one AgentBuiltinToolCallDef in its manager, generated by go run ./cx-agent-cx.tools.
-n0086-agent-builtin-tool-call-def.cx  This file holds the type AgentBuiltinToolCallDef, which is one built-in tool call of the model with its arguments decoded once, and its output.
-n0087-agent-builtin-tool-call-mgn.cx  This file holds the type AgentBuiltinToolCallMgn, which holds the live AgentBuiltinToolCallDef objects, and its 7 methods, generated by go run ./cx-agent-cx.tools.
-n0088-agent-llm-conversation-entry-gid.cx  This file holds the type AgentLlmConversationEntryGid, which names one AgentLlmConversationEntryDef in its manager, generated by go run ./cx-agent-cx.tools.
-n0089-agent-llm-conversation-entry-def.cx  This file holds the type AgentLlmConversationEntryDef, which is one entry of the conversation with the LLM, with the tool calls it names.
-n0090-agent-llm-conversation-entry-mgn.cx  This file holds the type AgentLlmConversationEntryMgn, which holds the live AgentLlmConversationEntryDef objects, and its 7 methods, generated by go run ./cx-agent-cx.tools.
-n0091-agent-llm-conversation-entry-order.cx  This file holds the type AgentLlmConversationEntryOrder, which is the conversation with the LLM, the entries in conversation order, and its 4 methods.
-n0092-agent-builtin-tool-definition-gid.cx  This file holds the type AgentBuiltinToolDefinitionGid, which names one AgentBuiltinToolDefinitionDef in its manager, generated by go run ./cx-agent-cx.tools.
-n0093-agent-builtin-tool-definition-def.cx  This file holds the type AgentBuiltinToolDefinitionDef, which is one built-in tool as the model sees it.
-n0094-agent-builtin-tool-definition-mgn.cx  This file holds the type AgentBuiltinToolDefinitionMgn, which holds every AgentBuiltinToolDefinitionDef of a run, append-only, and its 7 methods, generated by go run ./cx-agent-cx.tools.
-n0095-agent-builtin-tool-path-valid.cx  This file holds the function agentBuiltinToolPathValid, which is validate_path of femtoclaw: below /spiffs/ and no "..".
-n0096-agent-builtin-tool-set.cx  This file holds the type AgentBuiltinToolSet, which fills the built-in tool table and runs the tool calls, and its 10 methods.
-n0097-agent-llm-http-call-timing-gid.cx  This file holds the type AgentLlmHttpCallTimingGid, which names one AgentLlmHttpCallTimingDef in its manager, generated by go run ./cx-agent-cx.tools.
-n0098-agent-llm-http-call-timing-def.cx  This file holds the type AgentLlmHttpCallTimingDef, which is the time of one HTTP call to the LLM in nanoseconds: building the request, the network, reading the reply, and the idle time before it.
-n0099-agent-llm-http-call-timing-mgn.cx  This file holds the type AgentLlmHttpCallTimingMgn, which holds every AgentLlmHttpCallTimingDef of a run, append-only, and its 7 methods, generated by go run ./cx-agent-cx.tools.
-n0100-agent-llm-reply-gid.cx  This file holds the type AgentLlmReplyGid, which names one AgentLlmReplyDef in its manager, generated by go run ./cx-agent-cx.tools.
-n0101-agent-llm-reply-def.cx  This file holds the type AgentLlmReplyDef, which is the reply of one HTTP call to the LLM: status, stop reason, text, content blocks and tool calls.
-n0102-agent-llm-reply-mgn.cx  This file holds the type AgentLlmReplyMgn, which holds the live AgentLlmReplyDef, one at a time, and its 7 methods, generated by go run ./cx-agent-cx.tools.
-n0103-agent-llm-request-gid.cx  This file holds the type AgentLlmRequestGid, which names one AgentLlmRequestDef in its manager, generated by go run ./cx-agent-cx.tools.
-n0104-agent-llm-request-def.cx  This file holds the type AgentLlmRequestDef, which is one HTTP call to the LLM on its way out: its entry count, its start times and its body.
-n0105-agent-llm-request-mgn.cx  This file holds the type AgentLlmRequestMgn, which holds the live AgentLlmRequestDef, one at a time, and its 7 methods, generated by go run ./cx-agent-cx.tools.
-n0106-reply-parse-state.cx  This file holds the type ReplyParseState, which is the state of the one pass over a reply: the kind and the current key of each open container, and the values of the content block being read, as byte ranges of the reply indexed by key.
-n0107-reply-string-end-find.cx  This file holds the function replyStringEndFind, which returns the index of the quote that closes the string whose body starts at start, or -1.
-n0108-reply-hex-digit-parse.cx  This file holds the function replyHexDigitParse, which is the value of one hex digit, or -1.
-n0109-reply-hex-four-parse.cx  This file holds the function replyHexFourParse, which reads the four hex digits at start, or -1.
-n0110-reply-key-resolve.cx  This file holds the function replyKeyResolve, which resolves the key from start to end at depth to a ReplyKey id.
-n0111-agent-llm-instructions-text-format.cx  This file holds the function agentLlmInstructionsTextFormat, which is the instructions of cx-agent, the "system" field of each LLM request.
-n0112-agent-model-exchange.cx  This file holds the type AgentModelExchange, which is the path to the model, the only place that reads or writes JSON, and its 23 methods.
-n0113-agent-chat-reply-gid.cx  This file holds the type AgentChatReplyGid, which names one AgentChatReplyDef in its manager, generated by go run ./cx-agent-cx.tools.
-n0114-agent-chat-reply-def.cx  This file holds the type AgentChatReplyDef, which is one reply of the agent.
-n0115-agent-chat-reply-mgn.cx  This file holds the type AgentChatReplyMgn, which holds the live AgentChatReplyDef objects, and its 7 methods, generated by go run ./cx-agent-cx.tools.
-n0116-agent-chat-reply-header-format.cx  This file holds the function agentChatReplyHeaderFormat, which is the line printed above a reply of contentByteCount bytes.
-n0117-agent-chat-reply-order.cx  This file holds the type AgentChatReplyOrder, which is the queue of replies of the agent in order, and its 3 methods.
-n0118-agent-chat-turn-gid.cx  This file holds the type AgentChatTurnGid, which names one AgentChatTurnDef in its manager, generated by go run ./cx-agent-cx.tools.
-n0119-agent-chat-turn-def.cx  This file holds the type AgentChatTurnDef, which is one turn answering one user request: the request, the LLM calls so far, whether it failed, its first entry and its live reply.
-n0120-agent-chat-turn-mgn.cx  This file holds the type AgentChatTurnMgn, which holds the live AgentChatTurnDef, one at a time, and its 7 methods, generated by go run ./cx-agent-cx.tools.
-n0121-agent-execution-state.cx  This file holds the type AgentExecutionState, which is the state of part A, the execution core: the phase of the root loop.
-n0122-agent-storage-recording-load.cx  This file holds the function agentStorageRecordingLoad, which loads the recording file at path into lines, for a replay.
-n0123-agent-state.cx  This file holds the type AgentState, which is the whole agent, all of its state in RAM and the only place state lives, the owner of every manager.
-n0124-agent-state-init.cx  This file holds the function agentStateInit, which empties every manager of state, the first thing main does.
-n0125-agent-storage-recording-save.cx  This file holds the function agentStorageRecordingSave, which saves the recording lines to the file at path, one at a time.
-n0126-agent-storage-load.cx  This file holds the function agentStorageLoad, which loads what a run starts from: the recording of a replay, or the ++clock-override-file values and the inbound file of live and record mode.
-n0127-agent-storage-save.cx  This file holds the function agentStorageSave, which saves the state a run leaves: the recording of a record run, the round timings, and the transcript of a one-shot run.
-n0128-agent-state-global.cx  This file holds the variable gAgentState, which is the one AgentState.
-n0129-agent-execution-setup.cx  This file holds the function agentExecutionSetup, which reads the settings, builds the tables and the request prefix once, and has AgentStorage load the recording or the inbound messages.
-n0130-agent-execution-input-poll.cx  This file holds the function agentExecutionInputPoll, which starts a turn with the next message, or ends the loop.
-n0131-agent-execution-model-round-run.cx  This file holds the function agentExecutionModelRoundRun, which sends one round to the model and reads the reply into the tool calls to run, or the final text.
-n0132-agent-execution-builtin-tool-run.cx  This file holds the function agentExecutionBuiltinToolRun, which runs the built-in tool calls of the last reply, adds their outputs to the conversation and releases the reply.
-n0133-agent-execution-reply-push.cx  This file holds the function agentExecutionReplyPush, which queues the reply of the turn, or the error reply after dropping the entries of a failed turn, and releases the turn.
-n0134-agent-execution-finish.cx  This file holds the function agentExecutionFinish, which checks that a replay read all of its recording, has AgentStorage save the state, and in one-shot mode prints the last reply and exits 1 when it is the error reply.
-n0135-agent-main.cx  This file holds the function main, which empties the managers of the one AgentState, sets it up and runs the root loop until the messages run out: poll input, step the model, run the tools, queue the reply, render.
+n0027-agent-llm-output-text.cx  This file holds the type AgentLlmOutputText, which is the text of the text blocks of an LLM reply.
+n0028-agent-llm-http-request-body-json-text.cx  This file holds the type AgentLlmHttpRequestBodyJsonText, which is the JSON body of one HTTP request to the LLM, a local of the HTTP call.
+n0029-agent-llm-http-response-body-json-text.cx  This file holds the type AgentLlmHttpResponseBodyJsonText, which is the raw JSON body of one HTTP reply of the LLM, held on the reply until the reply parse decodes it.
+n0030-agent-llm-content-blocks-echo-json-text.cx  This file holds the type AgentLlmContentBlocksEchoJsonText, which is the content blocks of an LLM reply as the LLM sent them, sent back unchanged by the next request.
+n0031-agent-llm-instructions-text.cx  This file holds the type AgentLlmInstructionsText, which is the instructions of the LLM requests, sent as the "system" field, or a part of them.
+n0032-agent-stop-fatal.cx  This file holds the function agentStopFatal, which ends the run when a replay leaves its recording or the agent cannot go on, with exit code 3.
+n0033-text-replace-all.cx  This file holds the function textReplaceAll, which returns text with every old replaced by replacement.
+n0034-text-starts-with.cx  This file holds the function textStartsWith, which reports whether text begins with prefix.
+n0035-text-join.cx  This file holds the function textJoin, which concatenates parts.
+n0036-text-line-read.cx  This file holds the function textLineRead, which returns the line of text that starts at start, without its newline, and the start of the next line.
+n0037-text-first-difference-find.cx  This file holds the function textFirstDifferenceFind, which returns the first byte at which a and b differ, by halving the compared prefix.
+n0038-text-two-digits-format.cx  This file holds the function textTwoDigitsFormat, which prints value, 0 to 99, as two digits.
+n0039-text-byte-table-build.cx  This file holds the function textByteTableBuild, which returns the 256 one byte strings in byte order, built once at start.
+n0040-text-comma-list-contains.cx  This file holds the function textCommaListContains, which reports whether item is one whole item of the comma separated list, so "precheck" does not contain "check".
+n0041-recording-field-escape.cx  This file holds the function recordingFieldEscape, which makes text fit one tab separated field of a recording line: backslash, newline, tab and carriage return become \\ \n \t \r.
+n0042-recording-field-unescape.cx  This file holds the function recordingFieldUnescape, which undoes recordingFieldEscape, from left to right.
+n0043-host-call-mode-values.cx  This file holds the constants HostCallModeLive, HostCallModeRecord and HostCallModeReplay of HostCallMode, which chooses how each host call is served, from ++host-calls=live|record|replay.
+n0044-host-call-kind-values.cx  This file holds the constants HostCallKindInbound, HostCallKindInboundEnd, HostCallKindFileRead and 9 more of HostCallKind, which is the kind of host call a recording line holds.
+n0045-agent-chat-turn-phase-values.cx  This file holds the constants AgentChatTurnPhaseLlmRequestBuild, AgentChatTurnPhaseLlmHttpCall, AgentChatTurnPhaseLlmReplyParse, AgentChatTurnPhaseBuiltinToolCallRun and AgentChatTurnPhaseTurnEnd, the phase of the live turn, which picks the tick system that acts on it.
+n0046-agent-llm-conversation-entry-role-values.cx  This file holds the constants AgentLlmConversationEntryRoleUser and AgentLlmConversationEntryRoleAssistant, the role of a conversation entry.
+n0047-agent-llm-conversation-entry-kind-values.cx  This file holds the constants AgentLlmConversationEntryKindText, AgentLlmConversationEntryKindBuiltinToolCalls and AgentLlmConversationEntryKindBuiltinToolCallOutputs, what a conversation entry holds.
+n0048-agent-builtin-tool-kind-values.cx  This file holds the constants AgentBuiltinToolKindGetCurrentTime, AgentBuiltinToolKindReadFile, AgentBuiltinToolKindWriteFile and 5 more of AgentBuiltinToolKind, the built-in tools in the order the model sees them.
+n0049-agent-llm-reply-stop-reason-values.cx  This file holds the constants AgentLlmReplyStopReasonEndTurn, AgentLlmReplyStopReasonToolUse, AgentLlmReplyStopReasonMaxTokens and AgentLlmReplyStopReasonOther, the stop_reason of an LLM reply.
+n0050-agent-llm-reply-content-block-kind-values.cx  This file holds the constants AgentLlmReplyContentBlockKindOther, AgentLlmReplyContentBlockKindText and AgentLlmReplyContentBlockKindToolUse, the type of a content block of an LLM reply.
+n0051-agent-llm-reply-json-key-values.cx  This file holds the constants AgentLlmReplyJsonKeyOther, AgentLlmReplyJsonKeyContent, AgentLlmReplyJsonKeyFileContent and 10 more, the object keys the reply parse tells apart.
+n0052-agent-llm-reply-json-container-kind-values.cx  This file holds the constants AgentLlmReplyJsonContainerKindObject and AgentLlmReplyJsonContainerKindArray, the kind of an open JSON container of a reply.
+n0053-file-access-kind-values.cx  This file holds the constants FileAccessKindRead, FileAccessKindWrite and FileAccessKindList of FileAccessKind, which is the kind of an AgentWorkspaceFileAccessLogEntryDef.
+n0054-agent-capacity-values.cx  This file holds the constants RecordingLineCapacity, ClockOverrideCapacity, FileAccessLogCapacity and 9 more, the capacities of the managers of AgentState and the limits of a turn and a reply.
+n0055-agent-gid-bit-values.cx  This file holds the constants AgentGidIndexMask, AgentGidGenerationShift, AgentGidGenerationMask and 3 more, the layout of a Gid: type tag, generation and slot.
+n0056-agent-gid-type-tag-values.cx  This file holds the constants AgentChatUserRequestGidTypeTag, AgentChatTurnGidTypeTag, AgentLlmConversationEntryGidTypeTag and 9 more, the type tag of each Gid kind, generated by go run ./cx-agent-cx.tools.
+n0057-agent-gid-compose.cx  This file holds the function agentGidCompose, which builds the i64 of a Gid from its type tag, generation and slot.
+n0058-agent-gid-index-read.cx  This file holds the function agentGidIndexRead, which returns the slot of a Gid.
+n0059-agent-gid-generation-read.cx  This file holds the function agentGidGenerationRead, which returns the generation of a Gid.
+n0060-agent-gid-type-tag-read.cx  This file holds the function agentGidTypeTagRead, which returns the type tag of a Gid.
+n0061-agent-execution-error-reply.cx  This file holds the variable agentExecutionErrorReply, of type AgentChatReplyText, which is the reply of a turn that failed, as femtoclaw sends.
+n0062-agent-settings.cx  This file holds the type AgentSettings, which is the command line, read once by agentSettingsRead.
+n0063-agent-settings-argument-resolve.cx  This file holds the function agentSettingsArgumentResolve, which returns the AgentSettingsArgumentCode of the name of a ++name=value argument, or AgentSettingsArgumentUnknown.
+n0064-agent-settings-read.cx  This file holds the function agentSettingsRead, which reads the command line once: the ++name=value arguments femtoclaw takes, so codingbench, the test runner and the agent server run cx-agent the same way.
+n0065-agent-host-call-recording-line-gid.cx  This file holds the type AgentHostCallRecordingLineGid, which names one AgentHostCallRecordingLineDef in its manager, generated by go run ./cx-agent-cx.tools.
+n0066-agent-host-call-recording-line-def.cx  This file holds the type AgentHostCallRecordingLineDef, which is one line of the recording, its host call kind parsed once when the recording loads, and the line as the file holds it, escaped.
+n0067-agent-host-call-recording-line-mgn.cx  This file holds the type AgentHostCallRecordingLineMgn, which holds every AgentHostCallRecordingLineDef of a run, append-only, and its 7 methods, generated by go run ./cx-agent-cx.tools.
+n0068-agent-recording.cx  This file holds the type AgentRecording, which reads and writes the recording of a run: every host call and its result, one line each, and its 9 methods.
+n0069-agent-clock-override-gid.cx  This file holds the type AgentClockOverrideGid, which names one AgentClockOverrideDef in its manager, generated by go run ./cx-agent-cx.tools.
+n0070-agent-clock-override-def.cx  This file holds the type AgentClockOverrideDef, which is one stand-in unix time of ++clock-override-file.
+n0071-agent-clock-override-mgn.cx  This file holds the type AgentClockOverrideMgn, which holds every AgentClockOverrideDef of a run, append-only, and its 7 methods, generated by go run ./cx-agent-cx.tools.
+n0072-agent-clock-override-cursor.cx  This file holds the type AgentClockOverrideCursor, which is the index of the next ++clock-override-file value the clock host call reads.
+n0073-agent-clock-seconds-read.cx  This file holds the function agentClockSecondsRead, the clock host call, which returns the unix time in seconds through the recording, or the next ++clock-override-file value.
+n0074-clock-timestamp-format.cx  This file holds the function clockTimestampFormat, which prints seconds in UTC as yymmdd hhmmss, the timestamp format of the agents.
+n0075-file-path-localize.cx  This file holds the function filePathLocalize, which maps an agent path such as /spiffs/a.cx to spiffs/a.cx.
+n0076-agent-file-system-backing-values.cx  This file holds the constant AgentFileSystemBackingDisk of AgentFileSystemBacking, which is the store behind AgentFileSystem, chosen when the agent starts.
+n0077-agent-file-system.cx  This file holds the type AgentFileSystem, which is the file driver of the agent, the only place that reads, writes or lists files, and its 6 methods.
+n0078-agent-clock-override-file-read.cx  This file holds the function agentClockOverrideFileRead, which keeps the values of ++clock-override-file, one unix time per line.
+n0079-agent-workspace-file-access-log-entry-gid.cx  This file holds the type AgentWorkspaceFileAccessLogEntryGid, which names one AgentWorkspaceFileAccessLogEntryDef in its manager, generated by go run ./cx-agent-cx.tools.
+n0080-agent-workspace-file-access-log-entry-def.cx  This file holds the type AgentWorkspaceFileAccessLogEntryDef, which is one file read, write or listing of a run.
+n0081-agent-workspace-file-access-log-entry-mgn.cx  This file holds the type AgentWorkspaceFileAccessLogEntryMgn, which holds every AgentWorkspaceFileAccessLogEntryDef of a run, append-only, and its 7 methods, generated by go run ./cx-agent-cx.tools.
+n0082-agent-host-call-recording-outcome-word-format.cx  This file holds the function agentHostCallRecordingOutcomeWordFormat, which returns the word a recording line holds for an AgentHostCallRecordingOutcomeCode: found, missing, ok or failed.
+n0083-agent-workspace-file-access-log-entry-append.cx  This file holds the function agentWorkspaceFileAccessLogEntryAppend, which keeps one /spiffs access in the log the tests read, while the log has room.
+n0084-agent-workspace-file-read.cx  This file holds the function agentWorkspaceFileRead, the /spiffs read host call, through the recording and the file system.
+n0085-agent-workspace-file-write.cx  This file holds the function agentWorkspaceFileWrite, the /spiffs write host call, through the recording and the file system.
+n0086-agent-workspace-directory-list.cx  This file holds the function agentWorkspaceDirectoryList, the /spiffs listing host call, through the recording and the file system.
+n0087-agent-chat-user-request-gid.cx  This file holds the type AgentChatUserRequestGid, which names one AgentChatUserRequestDef in its manager, generated by go run ./cx-agent-cx.tools.
+n0088-agent-chat-user-request-def.cx  This file holds the type AgentChatUserRequestDef, which is one request a person sent to the agent: a channel, a chat id and the text.
+n0089-agent-chat-user-request-mgn.cx  This file holds the type AgentChatUserRequestMgn, which holds the live AgentChatUserRequestDef objects, and its 7 methods, generated by go run ./cx-agent-cx.tools.
+n0090-agent-chat-user-request-order.cx  This file holds the type AgentChatUserRequestOrder, which is the user requests in the order they came and the index of the next one to take.
+n0091-agent-chat-user-request-order-append.cx  This file holds the function agentChatUserRequestOrderAppend, which allocates one user request and appends it to the order.
+n0092-agent-chat-user-request-order-empty.cx  This file holds the function agentChatUserRequestOrderEmpty, which releases the requests not taken yet and empties the order, for the TUI.
+n0093-agent-chat-user-request-inbound-file-read.cx  This file holds the function agentChatUserRequestInboundFileRead, which appends the user requests of the ++inbound-file file, one per line.
+n0094-agent-builtin-tool-call-gid.cx  This file holds the type AgentBuiltinToolCallGid, which names one AgentBuiltinToolCallDef in its manager, generated by go run ./cx-agent-cx.tools.
+n0095-agent-builtin-tool-call-def.cx  This file holds the type AgentBuiltinToolCallDef, which is one built-in tool call of the LLM, its decoded id and arguments, its input echo and its output.
+n0096-agent-builtin-tool-call-mgn.cx  This file holds the type AgentBuiltinToolCallMgn, which holds the live AgentBuiltinToolCallDef objects, and its 7 methods, generated by go run ./cx-agent-cx.tools.
+n0097-agent-llm-conversation-entry-gid.cx  This file holds the type AgentLlmConversationEntryGid, which names one AgentLlmConversationEntryDef in its manager, generated by go run ./cx-agent-cx.tools.
+n0098-agent-llm-conversation-entry-def.cx  This file holds the type AgentLlmConversationEntryDef, which is one entry of the conversation with the LLM, typed fields only, with the tool calls it names.
+n0099-agent-llm-conversation-entry-mgn.cx  This file holds the type AgentLlmConversationEntryMgn, which holds the live AgentLlmConversationEntryDef objects, and its 7 methods, generated by go run ./cx-agent-cx.tools.
+n0100-agent-llm-conversation-entry-order.cx  This file holds the type AgentLlmConversationEntryOrder, which is the conversation with the LLM, the entries in conversation order.
+n0101-agent-llm-conversation-entry-append.cx  This file holds the function agentLlmConversationEntryAppend, which allocates an entry and appends it to the conversation order.
+n0102-agent-llm-conversation-entry-turn-rollback.cx  This file holds the function agentLlmConversationEntryTurnRollback, which releases the entries of a turn and the calls they own.
+n0103-agent-llm-conversation-entry-restart.cx  This file holds the function agentLlmConversationEntryRestart, which releases every entry when a whole turn no longer fits.
+n0104-agent-builtin-tool-definition-gid.cx  This file holds the type AgentBuiltinToolDefinitionGid, which names one AgentBuiltinToolDefinitionDef in its manager, generated by go run ./cx-agent-cx.tools.
+n0105-agent-builtin-tool-definition-def.cx  This file holds the type AgentBuiltinToolDefinitionDef, which is one built-in tool as the model sees it.
+n0106-agent-builtin-tool-definition-mgn.cx  This file holds the type AgentBuiltinToolDefinitionMgn, which holds every AgentBuiltinToolDefinitionDef of a run, append-only, and its 7 methods, generated by go run ./cx-agent-cx.tools.
+n0107-agent-builtin-tool-path-valid.cx  This file holds the function agentBuiltinToolPathValid, which is validate_path of femtoclaw: below /spiffs/ and no "..".
+n0108-agent-builtin-tool-definition-alloc.cx  This file holds the function agentBuiltinToolDefinitionAlloc, which allocates one definition of the tool table, its slot its kind.
+n0109-agent-builtin-tool-definitions-alloc.cx  This file holds the function agentBuiltinToolDefinitionsAlloc, which fills the tool table once at start, with run_cx and check only when ++code-tools-enabled names them.
+n0110-agent-builtin-tool-definition-kind-resolve.cx  This file holds the function agentBuiltinToolDefinitionKindResolve, which resolves a tool name of an LLM reply to the kind of its enabled definition.
+n0111-agent-builtin-tool-call-read-file-run.cx  This file holds the function agentBuiltinToolCallReadFileRun, which runs read_file.
+n0112-agent-builtin-tool-call-write-file-run.cx  This file holds the function agentBuiltinToolCallWriteFileRun, which runs write_file.
+n0113-agent-builtin-tool-call-edit-file-run.cx  This file holds the function agentBuiltinToolCallEditFileRun, which runs edit_file.
+n0114-agent-builtin-tool-call-list-directory-run.cx  This file holds the function agentBuiltinToolCallListDirectoryRun, which runs list_dir.
+n0115-agent-builtin-tool-call-current-time-run.cx  This file holds the function agentBuiltinToolCallCurrentTimeRun, which runs get_current_time through the clock host call.
+n0116-agent-builtin-tool-call-code-tool-run.cx  This file holds the function agentBuiltinToolCallCodeToolRun, which runs run_cx or check through ++code-tool-command.
+n0117-agent-llm-http-call-timing-gid.cx  This file holds the type AgentLlmHttpCallTimingGid, which names one AgentLlmHttpCallTimingDef in its manager, generated by go run ./cx-agent-cx.tools.
+n0118-agent-llm-http-call-timing-def.cx  This file holds the type AgentLlmHttpCallTimingDef, which is the time of one HTTP call to the LLM in nanoseconds: building the request, the network, reading the reply, and the idle time before it.
+n0119-agent-llm-http-call-timing-mgn.cx  This file holds the type AgentLlmHttpCallTimingMgn, which holds every AgentLlmHttpCallTimingDef of a run, append-only, and its 7 methods, generated by go run ./cx-agent-cx.tools.
+n0120-agent-llm-reply-gid.cx  This file holds the type AgentLlmReplyGid, which names one AgentLlmReplyDef in its manager, generated by go run ./cx-agent-cx.tools.
+n0121-agent-llm-reply-def.cx  This file holds the type AgentLlmReplyDef, which is the HTTP-in object of one HTTP call to the LLM: its status and raw body, and what the reply parse decodes from it.
+n0122-agent-llm-reply-mgn.cx  This file holds the type AgentLlmReplyMgn, which holds the live AgentLlmReplyDef, one at a time, and its 7 methods, generated by go run ./cx-agent-cx.tools.
+n0123-agent-llm-request-gid.cx  This file holds the type AgentLlmRequestGid, which names one AgentLlmRequestDef in its manager, generated by go run ./cx-agent-cx.tools.
+n0124-agent-llm-request-def.cx  This file holds the type AgentLlmRequestDef, which is the HTTP-out object of one HTTP call to the LLM, typed fields only.
+n0125-agent-llm-request-mgn.cx  This file holds the type AgentLlmRequestMgn, which holds the live AgentLlmRequestDef, one at a time, and its 7 methods, generated by go run ./cx-agent-cx.tools.
+n0126-agent-llm-reply-json-parse-cursor.cx  This file holds the type AgentLlmReplyJsonParseCursor, which is the state of the one pass of the reply parse, a local of that pass, and its 3 methods.
+n0127-agent-llm-reply-json-string-end-find.cx  This file holds the function agentLlmReplyJsonStringEndFind, which returns the index of the quote that closes a string of a reply body, or -1.
+n0128-agent-llm-reply-json-hex-digit-parse.cx  This file holds the function agentLlmReplyJsonHexDigitParse, which is the value of one hex digit, or -1.
+n0129-agent-llm-reply-json-hex-four-parse.cx  This file holds the function agentLlmReplyJsonHexFourParse, which reads four hex digits, or -1.
+n0130-agent-llm-reply-json-string-decode.cx  This file holds the function agentLlmReplyJsonStringDecode, which decodes one JSON string of a reply body in one flat pass, UTF-8 by table lookups.
+n0131-agent-llm-reply-json-key-resolve.cx  This file holds the function agentLlmReplyJsonKeyResolve, which resolves an object key of a reply body to an AgentLlmReplyJsonKey id.
+n0132-agent-llm-instructions-text-format.cx  This file holds the function agentLlmInstructionsTextFormat, which is the instructions of cx-agent, the "system" field of each LLM request.
+n0133-agent-llm-request-json-escape-table.cx  This file holds the type AgentLlmRequestJsonEscapeTable, which is the control bytes a JSON string of a request escapes and their escapes.
+n0134-agent-llm-request-json-escape-table-build.cx  This file holds the function agentLlmRequestJsonEscapeTableBuild, which builds the JSON control escapes once, in the init stage.
+n0135-agent-llm-request-json-string-quote.cx  This file holds the function agentLlmRequestJsonStringQuote, which returns a text as a JSON string.
+n0136-agent-llm-request-json-tool-definitions-append.cx  This file holds the function agentLlmRequestJsonToolDefinitionsAppend, which appends the "tools" array of a request body.
+n0137-agent-llm-request-json-conversation-entry-append.cx  This file holds the function agentLlmRequestJsonConversationEntryAppend, which appends the message of one conversation entry to a request body, by its kind.
+n0138-agent-llm-request-json-encode.cx  This file holds the function agentLlmRequestJsonEncode, the one JSON encode of the LLM call, which turns the HTTP-out object and the conversation into the request body.
+n0139-agent-host-call-recording-line-net-image-append.cx  This file holds the function agentHostCallRecordingLineNetImageAppend, which appends a net-image line per image the client attached to a record run.
+n0140-agent-llm-http-call-timing-file-write.cx  This file holds the function agentLlmHttpCallTimingFileWrite, which writes the times of the HTTP calls to the LLM to ++round-timings-file at exit.
+n0141-agent-chat-reply-gid.cx  This file holds the type AgentChatReplyGid, which names one AgentChatReplyDef in its manager, generated by go run ./cx-agent-cx.tools.
+n0142-agent-chat-reply-def.cx  This file holds the type AgentChatReplyDef, which is one reply of the agent.
+n0143-agent-chat-reply-mgn.cx  This file holds the type AgentChatReplyMgn, which holds the live AgentChatReplyDef objects, and its 7 methods, generated by go run ./cx-agent-cx.tools.
+n0144-agent-chat-reply-header-format.cx  This file holds the function agentChatReplyHeaderFormat, which is the line printed above a reply of contentByteCount bytes.
+n0145-agent-chat-reply-order.cx  This file holds the type AgentChatReplyOrder, which is the replies of the agent, in order.
+n0146-agent-chat-reply-transcript-file-write.cx  This file holds the function agentChatReplyTranscriptFileWrite, which writes every reply with its header to ++transcript-file.
+n0147-agent-chat-turn-gid.cx  This file holds the type AgentChatTurnGid, which names one AgentChatTurnDef in its manager, generated by go run ./cx-agent-cx.tools.
+n0148-agent-chat-turn-def.cx  This file holds the type AgentChatTurnDef, which is one turn answering one user request: its phase, the request, the LLM calls so far, whether it failed, its first entry and its live request and reply.
+n0149-agent-chat-turn-mgn.cx  This file holds the type AgentChatTurnMgn, which holds the live AgentChatTurnDef, one at a time, and its 7 methods, generated by go run ./cx-agent-cx.tools.
+n0150-agent-storage-recording-load.cx  This file holds the function agentStorageRecordingLoad, which loads the recording file at path into lines, for a replay.
+n0151-agent-state.cx  This file holds the type AgentState, which is the whole agent, all of its state in RAM and the only place state lives, the owner of every manager.
+n0152-agent-state-init.cx  This file holds the function agentStateInit, which empties every manager of state and builds its constant tables, the first thing main does.
+n0153-agent-storage-recording-save.cx  This file holds the function agentStorageRecordingSave, which saves the recording lines to the file at path, one at a time.
+n0154-agent-storage-load.cx  This file holds the function agentStorageLoad, which loads what a run starts from: the recording of a replay, or the ++clock-override-file values and the inbound file of live and record mode.
+n0155-agent-storage-save.cx  This file holds the function agentStorageSave, which saves the state a run leaves: the recording of a record run, the round timings, and the transcript of a one-shot run.
+n0156-agent-state-global.cx  This file holds the variable gAgentState, which is the one AgentState.
+n0157-agent-execution-setup.cx  This file holds the function agentExecutionSetup, which reads the settings, fills the tool table once, and has AgentStorage load the recording or the inbound messages.
+n0158-agent-chat-user-request-take-system-update.cx  This file holds the function agentChatUserRequestTakeSystemUpdate, the tick system that starts a turn from the next user request, or ends the tick loop.
+n0159-agent-llm-request-build-system-update.cx  This file holds the function agentLlmRequestBuildSystemUpdate, the tick system that fills the HTTP-out object of the next HTTP call to the LLM.
+n0160-agent-llm-http-call-system-update.cx  This file holds the function agentLlmHttpCallSystemUpdate, the tick system that encodes the request once and makes the HTTP call through the recording.
+n0161-agent-llm-reply-parse-system-update.cx  This file holds the function agentLlmReplyParseSystemUpdate, the tick system that decodes the reply once and picks the next phase of the turn.
+n0162-agent-builtin-tool-call-run-system-update.cx  This file holds the function agentBuiltinToolCallRunSystemUpdate, the tick system that runs the tool calls of a reply and adds their outputs to the conversation.
+n0163-agent-chat-turn-end-system-update.cx  This file holds the function agentChatTurnEndSystemUpdate, the tick system that queues the reply of a turn, or the error reply after a rollback, and releases the turn.
+n0164-agent-chat-reply-print-system-update.cx  This file holds the function agentChatReplyPrintSystemUpdate, the tick system that prints the queued replies and releases them.
+n0165-agent-execution-finish.cx  This file holds the function agentExecutionFinish, which checks that a replay read all of its recording, has AgentStorage save the state, and in one-shot mode prints the last reply and exits 1 when it is the error reply.
+n0166-agent-main.cx  This file holds the function main, which empties the managers of the one AgentState, sets it up and runs the tick loop of the seven systems until the user requests run out.
