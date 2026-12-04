@@ -1,6 +1,6 @@
 package main
 
-// FileAccessKind is the kind of a FileAccessEntry.
+// FileAccessKind is the kind of an AgentWorkspaceFileAccessLogEntryDef.
 const (
 	FileAccessKindRead = iota
 	FileAccessKindWrite

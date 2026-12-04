@@ -11,23 +11,23 @@ func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, g
 	}
 	gTuiState.turnCount = gTuiState.turnCount + 1
 	gTuiState.turnModelRoundCount = 0
-	state.inbound.userRequestCount = 0
-	state.inbound.nextIndex = 0
-	state.inbound.UserRequestAdd(AgentChatChannelName{AgentChatChannelNameStr: "cli"}, AgentChatConversationIdentifier{AgentChatConversationIdentifierStr: "1"}, userRequest)
+	state.chatUserRequestOrder.Empty(&state.chatUserRequestMgn)
+	state.chatUserRequestOrder.UserRequestAdd(&state.chatUserRequestMgn, AgentChatChannelName{AgentChatChannelNameStr: "cli"}, AgentChatConversationIdentifier{AgentChatConversationIdentifierStr: "1"}, userRequest)
 	agentExecutionInputPoll(state)
 	if state.execution.phase == AgentExecutionPhaseDone {
 		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")
 		return
 	}
 	for state.execution.phase != AgentExecutionPhaseInputPoll {
-		var timingCountBefore i32 = state.model.timingCount
+		var timingCountBefore i32 = state.llmHttpCallTimingMgn.Len()
 		agentExecutionModelRoundRun(state)
-		if state.model.timingCount > timingCountBefore {
-			tuiModelRoundShow(&state.model, &state.tools)
+		if state.llmHttpCallTimingMgn.Len() > timingCountBefore {
+			var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
+			tuiModelRoundShow(state.llmReplyMgn.Get(turn.llmReplyGid), &state.builtinToolCallMgn)
 		}
 		agentExecutionBuiltinToolRun(state)
 		agentExecutionReplyPush(state)
-		state.outbound.Render(false)
+		state.chatReplyOrder.Render(&state.chatReplyMgn, false)
 	}
 	tuiLinePrint(TuiTerminalEscapeDim, textJoin([]str{"turn ", i32.str(gTuiState.turnCount), " done after ", i32.str(gTuiState.turnModelRoundCount), " model rounds"}))
 }

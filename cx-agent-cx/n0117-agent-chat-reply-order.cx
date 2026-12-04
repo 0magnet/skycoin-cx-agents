@@ -1,0 +1,55 @@
+package main
+
+import "sys/string"
+
+// AgentChatReplyOrder is the queue of replies of the agent, in order. The
+// replies live in AgentChatReplyMgn. Without ++task each reply is printed
+// as it is rendered, with a header line, and released; with ++task only
+// the last reply is printed at exit and ++transcript-file keeps all of
+// them.
+type AgentChatReplyOrder struct {
+	replyGids [64]AgentChatReplyGid
+	replyCount i32
+}
+
+// ReplyPush adds a reply.
+func (outbound *AgentChatReplyOrder) ReplyPush(replies *AgentChatReplyMgn, channel AgentChatChannelName, conversationIdentifier AgentChatConversationIdentifier, content AgentChatReplyText, failed bool) {
+	if outbound.replyCount >= AgentChatReplyCapacity || replies.Full() {
+		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "more replies than the outbound queue holds"})
+	}
+	var gid AgentChatReplyGid = replies.Alloc()
+	var reply *AgentChatReplyDef = replies.Get(gid)
+	reply.channel = channel
+	reply.conversationIdentifier = conversationIdentifier
+	reply.content = content
+	reply.failed = failed
+	outbound.replyGids[outbound.replyCount] = gid
+	outbound.replyCount = outbound.replyCount + 1
+}
+
+// Render prints the replies not printed yet and releases them. With ++task
+// it prints nothing, and the queue is kept for the transcript.
+func (outbound *AgentChatReplyOrder) Render(replies *AgentChatReplyMgn, oneShot bool) {
+	if oneShot {
+		return
+	}
+	var count i32 = outbound.replyCount
+	for replyIndex := 0; replyIndex < count; replyIndex++ {
+		var reply *AgentChatReplyDef = replies.Get(outbound.replyGids[replyIndex])
+		string.PrintLine(agentChatReplyHeaderFormat(reply.channel, reply.conversationIdentifier, string.ByteLength(reply.content.AgentChatReplyTextStr)).AgentChatReplyHeaderTextStr)
+		string.PrintLine(reply.content.AgentChatReplyTextStr)
+		replies.Release(outbound.replyGids[replyIndex])
+	}
+	outbound.replyCount = 0
+}
+
+// TranscriptFormat is every reply with its header, as ++transcript-file keeps
+// them.
+func (outbound *AgentChatReplyOrder) TranscriptFormat(replies *AgentChatReplyMgn) (text AgentFileSystemFileContentText) {
+	text.AgentFileSystemFileContentTextStr = ""
+	var count i32 = outbound.replyCount
+	for replyIndex := 0; replyIndex < count; replyIndex++ {
+		var reply *AgentChatReplyDef = replies.Get(outbound.replyGids[replyIndex])
+		text.AgentFileSystemFileContentTextStr = textJoin([]str{text.AgentFileSystemFileContentTextStr, agentChatReplyHeaderFormat(reply.channel, reply.conversationIdentifier, string.ByteLength(reply.content.AgentChatReplyTextStr)).AgentChatReplyHeaderTextStr, "\n", reply.content.AgentChatReplyTextStr, "\n"})
+	}
+}

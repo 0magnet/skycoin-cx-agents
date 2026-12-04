@@ -1,0 +1,12 @@
+package main
+
+// AgentLlmRequestDef is one HTTP call to the LLM on its way out: how many
+// conversation entries it sends, when its encoding and its network time
+// started, and its body in wire form and in recording form.
+type AgentLlmRequestDef struct {
+	conversationEntryCount i32
+	encodeStartNanoseconds i64
+	networkStartNanoseconds i64
+	bodyJsonWire AgentModelRequestJsonText
+	bodyJsonRecording AgentHostCallRecordingEscapedText
+}

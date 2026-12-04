@@ -1,0 +1,18 @@
+package main
+
+// agentStateInit empties every manager of state, the first thing main
+// does. It reads no argument and no file.
+func agentStateInit(state *AgentState) {
+	state.chatUserRequestMgn.Init()
+	state.chatTurnMgn.Init()
+	state.llmConversationEntryMgn.Init()
+	state.builtinToolDefinitionMgn.Init()
+	state.builtinToolCallMgn.Init()
+	state.llmRequestMgn.Init()
+	state.llmReplyMgn.Init()
+	state.llmHttpCallTimingMgn.Init()
+	state.hostCallRecordingLineMgn.Init()
+	state.clockOverrideMgn.Init()
+	state.workspaceFileAccessLogEntryMgn.Init()
+	state.chatReplyMgn.Init()
+}

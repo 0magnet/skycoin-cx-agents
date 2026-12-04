@@ -1,0 +1,18 @@
+package main
+
+import "sys/string"
+
+// agentStorageSave saves the state a run leaves: the recording of a record
+// run, the round timings, and the transcript of a one-shot run. It runs once
+// at the end of a run, the one point where the state in RAM goes to disk.
+func agentStorageSave(state *AgentState) {
+	if state.settings.hostCallMode == HostCallModeRecord && !agentStorageRecordingSave(&state.fileSystem, &state.hostCallRecordingLineMgn, state.settings.recordingFilePath) {
+		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write tape ", state.settings.recordingFilePath.AgentFileSystemPathHostTextStr)})
+	}
+	if string.ByteLength(state.settings.roundTimingsFilePath.AgentFileSystemPathHostTextStr) > 0 && !state.fileSystem.TextWrite(state.settings.roundTimingsFilePath, state.model.RoundTimingsFormat(&state.llmHttpCallTimingMgn)) {
+		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write metrics ", state.settings.roundTimingsFilePath.AgentFileSystemPathHostTextStr)})
+	}
+	if state.settings.oneShot && string.ByteLength(state.settings.transcriptFilePath.AgentFileSystemPathHostTextStr) > 0 && !state.fileSystem.TextWrite(state.settings.transcriptFilePath, state.chatReplyOrder.TranscriptFormat(&state.chatReplyMgn)) {
+		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("cannot write transcript ", state.settings.transcriptFilePath.AgentFileSystemPathHostTextStr)})
+	}
+}

@@ -11,7 +11,6 @@ const (
 	AgentModelConversationEntryCapacity = 64
 	AgentBuiltinToolCallCapacity = 256
 	AgentBuiltinToolCallsPerReplyLimit = 16
-	AgentModelRequestEntryCapacity = 64
 	ModelRoundTimingCapacity = 1024
 	ReplyDepthLimit = 32
 	ReplyKeyCount = 13

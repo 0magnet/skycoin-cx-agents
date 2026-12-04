@@ -1,0 +1,112 @@
+package main
+
+import "sys/string"
+
+// AgentChatUserRequestOrder is the queue of user requests to the agent, in
+// the order they came, and the index of the next one to take. The requests
+// live in AgentChatUserRequestMgn. ++task is one request; otherwise the
+// ++inbound-file file holds one per line as channel, chat id and text, tab
+// separated and escaped as the recording is.
+type AgentChatUserRequestOrder struct {
+	userRequestGids [64]AgentChatUserRequestGid
+	userRequestCount i32
+	nextIndex i32
+}
+
+// UserRequestAdd keeps one user request, while the queue has room.
+func (inbound *AgentChatUserRequestOrder) UserRequestAdd(requests *AgentChatUserRequestMgn, channel AgentChatChannelName, conversationIdentifier AgentChatConversationIdentifier, content AgentChatUserRequestText) {
+	if inbound.userRequestCount >= AgentChatUserRequestCapacity || requests.Full() {
+		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: string.Concatenation("more inbound messages than ", i32.str(AgentChatUserRequestCapacity))})
+	}
+	var gid AgentChatUserRequestGid = requests.Alloc()
+	var request *AgentChatUserRequestDef = requests.Get(gid)
+	request.channel = channel
+	request.conversationIdentifier = conversationIdentifier
+	request.content = content
+	inbound.userRequestGids[inbound.userRequestCount] = gid
+	inbound.userRequestCount = inbound.userRequestCount + 1
+}
+
+// Empty releases the requests not taken yet and empties the queue. The
+// TUI empties it before it adds each typed request.
+func (inbound *AgentChatUserRequestOrder) Empty(requests *AgentChatUserRequestMgn) {
+	var count i32 = inbound.userRequestCount
+	for requestIndex := inbound.nextIndex; requestIndex < count; requestIndex++ {
+		requests.Release(inbound.userRequestGids[requestIndex])
+	}
+	inbound.userRequestCount = 0
+	inbound.nextIndex = 0
+}
+
+// LinesParse adds the user requests of text, the inbound file of live and
+// record mode that AgentStorage loaded.
+func (inbound *AgentChatUserRequestOrder) LinesParse(requests *AgentChatUserRequestMgn, text AgentFileSystemFileContentText) {
+	var length i32 = string.ByteLength(text.AgentFileSystemFileContentTextStr)
+	var start i32 = 0
+	for start < length {
+		line, next := textLineRead(text.AgentFileSystemFileContentTextStr, start)
+		start = next
+		if string.ByteLength(line) > 0 {
+			var firstTab i32 = string.ByteIndexOfFirstSubstring(line, "\t")
+			var rest AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
+			if firstTab >= 0 {
+				rest.AgentHostCallRecordingEscapedTextStr = string.SubstringByByteRange(line, firstTab + 1, string.ByteLength(line))
+			}
+			var secondTab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallRecordingEscapedTextStr, "\t")
+			if firstTab < 0 || secondTab < 0 {
+				agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "an inbound line needs channel, chat id and content"})
+			}
+			var channel AgentChatChannelName = AgentChatChannelName{AgentChatChannelNameStr: recordingFieldUnescape(string.SubstringByByteRange(line, 0, firstTab))}
+			var conversationIdentifier AgentChatConversationIdentifier = AgentChatConversationIdentifier{AgentChatConversationIdentifierStr: recordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, secondTab))}
+			var content AgentChatUserRequestText = AgentChatUserRequestText{AgentChatUserRequestTextStr: recordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, secondTab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr)))}
+			inbound.UserRequestAdd(requests, channel, conversationIdentifier, content)
+		}
+	}
+}
+
+// UserRequestTake takes the next user request through the recording and
+// returns its Gid. A replay allocates the request from its inbound line,
+// and with ++task checks that the recorded request is the same.
+func (inbound *AgentChatUserRequestOrder) UserRequestTake(requests *AgentChatUserRequestMgn, recording *AgentRecording, lines *AgentHostCallRecordingLineMgn, settings *AgentSettings) (found bool, userRequestGid AgentChatUserRequestGid) {
+	found = false
+	var mode i32 = settings.hostCallMode
+	if mode == HostCallModeReplay {
+		if recording.KindPeek(lines) == HostCallKindInboundEnd {
+			// CX takes no call as a statement whose result is dropped, so end
+			// holds the empty rest of the inbound-end line.
+			var end AgentHostCallRecordingEscapedText = recording.Take(lines, HostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"})
+			return
+		}
+		var rest AgentHostCallRecordingEscapedText = recording.Take(lines, HostCallKindInbound, recording.PrefixFormat(HostCallKindInbound))
+		var firstTab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallRecordingEscapedTextStr, "\t")
+		var tail AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, firstTab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr))}
+		var secondTab i32 = string.ByteIndexOfFirstSubstring(tail.AgentHostCallRecordingEscapedTextStr, "\t")
+		if firstTab < 0 || secondTab < 0 {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "an inbound record needs channel, chat id and content"})
+		}
+		userRequestGid = requests.Alloc()
+		var replayed *AgentChatUserRequestDef = requests.Get(userRequestGid)
+		replayed.channel.AgentChatChannelNameStr = recordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, firstTab))
+		replayed.conversationIdentifier.AgentChatConversationIdentifierStr = recordingFieldUnescape(string.SubstringByByteRange(tail.AgentHostCallRecordingEscapedTextStr, 0, secondTab))
+		replayed.content.AgentChatUserRequestTextStr = recordingFieldUnescape(string.SubstringByByteRange(tail.AgentHostCallRecordingEscapedTextStr, secondTab + 1, string.ByteLength(tail.AgentHostCallRecordingEscapedTextStr)))
+		if settings.oneShot && !string.EqualityByByteValue(replayed.content.AgentChatUserRequestTextStr, settings.oneShotTask.AgentChatUserRequestTextStr) {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "the tape's inbound message differs from ++task"})
+		}
+		found = true
+		return
+	}
+	var position i32 = inbound.nextIndex
+	if position >= inbound.userRequestCount {
+		if mode == HostCallModeRecord {
+			recording.Append(lines, HostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""})
+		}
+		return
+	}
+	userRequestGid = inbound.userRequestGids[position]
+	inbound.nextIndex = position + 1
+	found = true
+	if mode == HostCallModeRecord {
+		var taken *AgentChatUserRequestDef = requests.Get(userRequestGid)
+		recording.Append(lines, HostCallKindInbound, recording.PrefixFormat(HostCallKindInbound), AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: textJoin([]str{recordingFieldEscape(taken.channel.AgentChatChannelNameStr), "\t", recordingFieldEscape(taken.conversationIdentifier.AgentChatConversationIdentifierStr), "\t", recordingFieldEscape(taken.content.AgentChatUserRequestTextStr)})})
+	}
+}

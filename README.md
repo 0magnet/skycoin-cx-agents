@@ -117,18 +117,42 @@ code tool. `HostCallMode` chooses whether each is made live, made and
 recorded, or replayed from the recording, and `HostCallKind` names the kind
 of host call on each line of the recording.
 
-The other parts of `AgentState` are named with the `Agent` prefix and hold
-fixed arrays of plain values, sized once:
+Every object the agent keeps is allocated in a manager that `AgentState`
+owns, and is named by a Gid, never by a pointer or an index held at rest.
+Each kind has three types: `<Object>Def` holds the object, `<Object>Gid`
+names one (type tag, generation and slot in one i64) and `<Object>Mgn` is
+the fixed array that allocates and releases them. CX has no generics, so
+`go run ./cx-agent-cx.tools` writes the Gid and Mgn files from one table
+and its test fails when one is stale. `main` calls `agentStateInit` first,
+which empties every manager.
 
-| Part | What it holds |
+| Object | Capacity | What it is |
+|---|---|---|
+| `AgentChatUserRequest` | 64 | a request a person sent to the agent |
+| `AgentChatTurn` | 1 | the turn answering one request |
+| `AgentLlmConversationEntry` | 64 | one entry of the conversation, with the tool calls it names |
+| `AgentBuiltinToolDefinition` | 8 | a built-in tool as the model sees it, append-only |
+| `AgentBuiltinToolCall` | 256 | a tool call, arguments decoded once |
+| `AgentLlmRequest` | 1 | one HTTP call to the LLM on its way out |
+| `AgentLlmReply` | 1 | the reply of that call |
+| `AgentLlmHttpCallTiming` | 1024 | the times of one call, append-only |
+| `AgentHostCallRecordingLine` | 4096 | one line of the recording, append-only |
+| `AgentClockOverride` | 256 | a stand-in time of `++clock-override-file`, append-only |
+| `AgentWorkspaceFileAccessLogEntry` | 512 | one /spiffs access, append-only |
+| `AgentChatReply` | 64 | a reply of the agent |
+
+The other parts of `AgentState` are named with the `Agent` prefix and work
+on those managers:
+
+| Part | What it does |
 |---|---|
-| `AgentClock` | the stand-in times of `++clock-override-file` |
-| `AgentWorkspace` | the file host calls of the tools on /spiffs, and `FileAccessEntry`, a log of them |
-| `AgentChatUserRequestQueue` | `AgentChatUserRequest`, the requests people sent to the agent |
-| `AgentConversation` | `AgentModelConversationEntry`, the conversation as typed messages |
-| `AgentBuiltinToolSet` | `AgentBuiltinToolDefinition` and `AgentBuiltinToolCall`, arguments decoded once |
-| `AgentModelExchange` | the request prefix and every message, encoded once, the reply parse state and `ModelRoundTiming` |
-| `AgentChatReplyQueue` | `AgentChatReply`, the replies |
+| `AgentClock` | reads the clock or the stand-in times in turn |
+| `AgentWorkspace` | the file host calls of the tools on /spiffs, and their log |
+| `AgentChatUserRequestOrder` | the requests in the order they came |
+| `AgentLlmConversationEntryOrder` | the conversation entries in order, rollback and restart |
+| `AgentBuiltinToolSet` | the tool table and the tool runs, dispatched on an integer kind |
+| `AgentModelExchange` | the request prefix, every entry encoded once, and the reply parse |
+| `AgentChatReplyOrder` | the replies in order |
 
 Every file of `cx-agent-cx` holds one function, one type with its methods, or
 one constant group, and is named `n0001-name.cx` in import order. A str that
@@ -136,7 +160,7 @@ carries meaning is held in a one-field struct named for what it holds, such as
 `AgentChatUserRequestText` or `AgentFileSystemPathSandboxText`, as CX takes no
 `type X str`. Only the text helpers work on plain str.
 
-`main` in `n0100-agent-main.cx` runs one loop like a game loop: poll input,
+`main` in `n0135-agent-main.cx` runs one loop like a game loop: poll input,
 send a model request, run the tools, queue the reply, render, in that order on
 every pass until the messages run out. Each step acts only in its own phase.
 There is no recursion, no callback and no interface; tools are dispatched on

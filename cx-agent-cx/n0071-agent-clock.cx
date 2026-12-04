@@ -1,0 +1,50 @@
+package main
+
+import "sys/string"
+import "sys/time"
+
+// AgentClock reads the clock, or the stand-in times of
+// ++clock-override-file in turn, which AgentClockOverrideMgn holds.
+type AgentClock struct {
+	overridePosition i32
+}
+
+// OverridesParse keeps the ++clock-override-file values of text, one unix time per line,
+// which AgentStorage loaded. They stand in for the clock in live and
+// record mode.
+func (clock *AgentClock) OverridesParse(overrides *AgentClockOverrideMgn, text AgentFileSystemFileContentText) {
+	var length i32 = string.ByteLength(text.AgentFileSystemFileContentTextStr)
+	var start i32 = 0
+	for start < length {
+		line, next := textLineRead(text.AgentFileSystemFileContentTextStr, start)
+		start = next
+		if string.ByteLength(line) > 0 && !overrides.Full() {
+			var override *AgentClockOverrideDef = overrides.Get(overrides.Alloc())
+			override.unixSeconds = string.ParseDecimalI64(line)
+		}
+	}
+}
+
+// SecondsRead returns the unix time in seconds through the recording. The
+// ++clock-override-file values are used in turn and the last one again when they run
+// out.
+func (clock *AgentClock) SecondsRead(overrides *AgentClockOverrideMgn, recording *AgentRecording, lines *AgentHostCallRecordingLineMgn, mode i32) (seconds i64) {
+	if mode == HostCallModeReplay {
+		seconds = string.ParseDecimalI64(recording.Take(lines, HostCallKindClock, recording.PrefixFormat(HostCallKindClock)).AgentHostCallRecordingEscapedTextStr)
+		return
+	}
+	seconds = time.UnixMilli() / 1000L
+	var count i32 = overrides.Len()
+	if count > 0 {
+		var at i32 = clock.overridePosition
+		if at >= count {
+			at = count - 1
+		}
+		var override *AgentClockOverrideDef = overrides.Get(overrides.GidOfSlot(at))
+		seconds = override.unixSeconds
+		clock.overridePosition = clock.overridePosition + 1
+	}
+	if mode == HostCallModeRecord {
+		recording.Append(lines, HostCallKindClock, recording.PrefixFormat(HostCallKindClock), AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: i64.str(seconds)})
+	}
+}

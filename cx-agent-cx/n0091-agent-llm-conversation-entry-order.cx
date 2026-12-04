@@ -1,0 +1,59 @@
+package main
+
+// AgentLlmConversationEntryOrder is the conversation with the LLM, the
+// entries in conversation order. The entries live in
+// AgentLlmConversationEntryMgn, whose free list does not keep this order
+// once entries are released, so the request body walks this list.
+type AgentLlmConversationEntryOrder struct {
+	entryGids [64]AgentLlmConversationEntryGid
+	entryCount i32
+}
+
+// EntryAppend adds an entry and returns its Gid.
+func (conversation *AgentLlmConversationEntryOrder) EntryAppend(entries *AgentLlmConversationEntryMgn, role i32, kind i32) (gid AgentLlmConversationEntryGid) {
+	var index i32 = conversation.entryCount
+	if index >= AgentModelConversationEntryCapacity || entries.Full() {
+		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "the conversation is full"})
+	}
+	gid = entries.Alloc()
+	var entry *AgentLlmConversationEntryDef = entries.Get(gid)
+	entry.roleCode = role
+	entry.kindCode = kind
+	conversation.entryGids[index] = gid
+	conversation.entryCount = index + 1
+}
+
+// EntriesRelease releases the entries from index first on, and the calls
+// each tool calls entry owns.
+func (conversation *AgentLlmConversationEntryOrder) EntriesRelease(entries *AgentLlmConversationEntryMgn, calls *AgentBuiltinToolCallMgn, first i32) {
+	var count i32 = conversation.entryCount
+	for entryIndex := first; entryIndex < count; entryIndex++ {
+		var entry *AgentLlmConversationEntryDef = entries.Get(conversation.entryGids[entryIndex])
+		if entry.kindCode == AgentModelConversationEntryKindBuiltinToolCalls {
+			var callCount i32 = entry.builtinToolCallCount
+			for callIndex := 0; callIndex < callCount; callIndex++ {
+				calls.Release(entry.builtinToolCallGids[callIndex])
+			}
+		}
+		entries.Release(conversation.entryGids[entryIndex])
+	}
+	conversation.entryCount = first
+}
+
+// TurnBegin makes room for a new turn. When the conversation has no room
+// left for a whole turn, a user entry, two per LLM call and the final
+// reply, it starts over and reports true.
+func (conversation *AgentLlmConversationEntryOrder) TurnBegin(entries *AgentLlmConversationEntryMgn, calls *AgentBuiltinToolCallMgn, roundLimit i32) (cleared bool) {
+	cleared = false
+	if conversation.entryCount + 2 + 2 * roundLimit > AgentModelConversationEntryCapacity {
+		conversation.EntriesRelease(entries, calls, 0)
+		cleared = true
+	}
+}
+
+// TurnRollback drops the entries of a turn that failed, from index first
+// on, so the conversation stays a valid alternation of user and assistant
+// entries.
+func (conversation *AgentLlmConversationEntryOrder) TurnRollback(entries *AgentLlmConversationEntryMgn, calls *AgentBuiltinToolCallMgn, first i32) {
+	conversation.EntriesRelease(entries, calls, first)
+}

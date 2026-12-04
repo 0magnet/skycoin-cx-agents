@@ -14,7 +14,9 @@ which gives the source behind each rule. In short:
 - A verb is the last word: `AgentChatUserRequestQueueAdd`,
   `AgentChatUserRequestQueueRemove`.
 - Words are whole words, so `Identifier` and not `ID`. The only abbreviations
-  are usual acronyms such as `JSON`, `URL` and `CX`.
+  are usual acronyms such as `JSON`, `URL`, `CX`, `LLM` and `HTTP`, and the
+  object model words of skycoin-cx: `Def` (the object struct), `Gid` (its
+  generational index) and `Mgn` (its manager).
 - These words say nothing and are not used: `Data`, `Info`, `Item`, `Value`,
   `Thing`, `Object`, `Stuff`, `Misc`, `Manager`, `Handler`, `Helper`, `Util`,
   `Process`, `Do`, `Tmp`, `Temp` and `Message`, nor a bare `Tool`, `Name` or

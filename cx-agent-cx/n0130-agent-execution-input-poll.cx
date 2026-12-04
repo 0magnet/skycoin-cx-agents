@@ -1,0 +1,24 @@
+package main
+
+// agentExecutionInputPoll starts a turn with the next message, or ends the loop.
+func agentExecutionInputPoll(state *AgentState) {
+	if state.execution.phase != AgentExecutionPhaseInputPoll {
+		return
+	}
+	found, userRequestGid := state.chatUserRequestOrder.UserRequestTake(&state.chatUserRequestMgn, &state.recording, &state.hostCallRecordingLineMgn, &state.settings)
+	if !found {
+		state.execution.phase = AgentExecutionPhaseDone
+		return
+	}
+	var cleared bool = state.llmConversationEntryOrder.TurnBegin(&state.llmConversationEntryMgn, &state.builtinToolCallMgn, AgentExecutionTurnRoundLimit)
+	state.chatTurnGid = state.chatTurnMgn.Alloc()
+	var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
+	turn.userRequestGid = userRequestGid
+	turn.llmHttpCallCount = 0
+	turn.failed = false
+	turn.conversationEntryFirstIndex = state.llmConversationEntryOrder.entryCount
+	var entry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(state.llmConversationEntryOrder.EntryAppend(&state.llmConversationEntryMgn, AgentModelConversationEntryRoleUser, AgentModelConversationEntryKindText))
+	var request *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(userRequestGid)
+	state.model.EntryEncodedSet(entry, state.model.UserRequestEncode(request.content, state.settings.imagePaths), state.settings.hostCallMode)
+	state.execution.phase = AgentExecutionPhaseModelRequest
+}

@@ -1,0 +1,65 @@
+package main
+
+import "sys/string"
+import "sys/time"
+
+// agentExecutionModelRoundRun sends one round to the model and reads the reply into
+// the tool calls to run, or the final text.
+func agentExecutionModelRoundRun(state *AgentState) {
+	if state.execution.phase != AgentExecutionPhaseModelRequest {
+		return
+	}
+	var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
+	if turn.llmHttpCallCount >= AgentExecutionTurnRoundLimit {
+		turn.failed = true
+		state.execution.phase = AgentExecutionPhaseReplyPush
+		return
+	}
+	turn.llmHttpCallCount = turn.llmHttpCallCount + 1
+	var requestGid AgentLlmRequestGid = state.llmRequestMgn.Alloc()
+	var request *AgentLlmRequestDef = state.llmRequestMgn.Get(requestGid)
+	request.encodeStartNanoseconds = time.UnixNano()
+	var mode i32 = state.settings.hostCallMode
+	request.conversationEntryCount = state.llmConversationEntryOrder.entryCount
+	request.bodyJsonWire.AgentModelRequestJsonTextStr = ""
+	request.bodyJsonRecording.AgentHostCallRecordingEscapedTextStr = ""
+	if mode != HostCallModeReplay {
+		request.bodyJsonWire = state.model.BodyWireBuild(&state.llmConversationEntryOrder, &state.llmConversationEntryMgn, request.conversationEntryCount)
+	}
+	if mode != HostCallModeLive {
+		request.bodyJsonRecording = state.model.BodyRecordingBuild(&state.llmConversationEntryOrder, &state.llmConversationEntryMgn, request.conversationEntryCount)
+	}
+	request.networkStartNanoseconds = time.UnixNano()
+	status, reply := state.model.ModelPost(&state.recording, &state.hostCallRecordingLineMgn, &state.fileSystem, &state.settings, request.bodyJsonWire, request.bodyJsonRecording)
+	var encodeStart i64 = request.encodeStartNanoseconds
+	var networkStart i64 = request.networkStartNanoseconds
+	state.llmRequestMgn.Release(requestGid)
+	turn.llmReplyGid = state.llmReplyMgn.Alloc()
+	var replyParsed *AgentLlmReplyDef = state.llmReplyMgn.Get(turn.llmReplyGid)
+	replyParsed.httpStatusCode = status
+	var decodeStart i64 = time.UnixNano()
+	var parsed bool = status == 200 && state.model.ReplyParse(&reply, replyParsed, &state.tools, &state.builtinToolCallMgn, &state.builtinToolDefinitionMgn)
+	state.model.TimingAdd(&state.llmHttpCallTimingMgn, encodeStart, networkStart, decodeStart, time.UnixNano())
+	var callCount i32 = replyParsed.builtinToolCallCount
+	if parsed && replyParsed.stopReasonCode == ReplyStopReasonToolUse && callCount > 0 {
+		var entry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(state.llmConversationEntryOrder.EntryAppend(&state.llmConversationEntryMgn, AgentModelConversationEntryRoleAssistant, AgentModelConversationEntryKindBuiltinToolCalls))
+		for callIndex := 0; callIndex < callCount; callIndex++ {
+			entry.builtinToolCallGids[callIndex] = replyParsed.builtinToolCallGids[callIndex]
+		}
+		entry.builtinToolCallCount = callCount
+		state.model.EntryEncodedSet(entry, state.model.AssistantBlocksEncode(replyParsed), mode)
+		state.execution.phase = AgentExecutionPhaseBuiltinToolRun
+		return
+	}
+	for callIndex := 0; callIndex < callCount; callIndex++ {
+		state.builtinToolCallMgn.Release(replyParsed.builtinToolCallGids[callIndex])
+	}
+	replyParsed.builtinToolCallCount = 0
+	if !parsed || string.ByteLength(replyParsed.outputText.AgentModelOutputTextStr) == 0 {
+		turn.failed = true
+	} else {
+		var textEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(state.llmConversationEntryOrder.EntryAppend(&state.llmConversationEntryMgn, AgentModelConversationEntryRoleAssistant, AgentModelConversationEntryKindText))
+		state.model.EntryEncodedSet(textEntry, state.model.AssistantTextEncode(replyParsed.outputText), mode)
+	}
+	state.execution.phase = AgentExecutionPhaseReplyPush
+}

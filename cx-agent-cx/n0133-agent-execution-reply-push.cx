@@ -1,0 +1,26 @@
+package main
+
+// agentExecutionReplyPush queues the reply of the turn, or the error reply
+// after dropping the entries of a failed turn, and releases the turn with
+// its user request and its last LLM reply.
+func agentExecutionReplyPush(state *AgentState) { global agentExecutionErrorReply
+	if state.execution.phase != AgentExecutionPhaseReplyPush {
+		return
+	}
+	var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
+	var request *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(turn.userRequestGid)
+	if turn.failed {
+		state.llmConversationEntryOrder.TurnRollback(&state.llmConversationEntryMgn, &state.builtinToolCallMgn, turn.conversationEntryFirstIndex)
+		state.chatReplyOrder.ReplyPush(&state.chatReplyMgn, request.channel, request.conversationIdentifier, agentExecutionErrorReply, true)
+	} else {
+		var replyParsed *AgentLlmReplyDef = state.llmReplyMgn.Get(turn.llmReplyGid)
+		state.chatReplyOrder.ReplyPush(&state.chatReplyMgn, request.channel, request.conversationIdentifier, AgentChatReplyText{AgentChatReplyTextStr: replyParsed.outputText.AgentModelOutputTextStr}, false)
+	}
+	if turn.llmReplyGid.AgentLlmReplyGidI64 != 0L {
+		state.llmReplyMgn.Release(turn.llmReplyGid)
+	}
+	state.chatUserRequestMgn.Release(turn.userRequestGid)
+	state.chatTurnMgn.Release(state.chatTurnGid)
+	state.chatTurnGid.AgentChatTurnGidI64 = 0L
+	state.execution.phase = AgentExecutionPhaseInputPoll
+}
