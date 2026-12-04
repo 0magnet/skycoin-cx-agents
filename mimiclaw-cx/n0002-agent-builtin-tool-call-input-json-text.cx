@@ -1,7 +1,0 @@
-package main
-
-// AgentBuiltinToolCallInputJsonText is the input of one tool call, the JSON
-// text printed from its tool_use block, or "" when the block had no input.
-type AgentBuiltinToolCallInputJsonText struct {
-	AgentBuiltinToolCallInputJsonTextStr str
-}

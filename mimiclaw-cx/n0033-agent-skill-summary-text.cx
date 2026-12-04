@@ -1,7 +1,0 @@
-package main
-
-// AgentSkillSummaryText is the list of skills the system prompt shows, one
-// line per skill file.
-type AgentSkillSummaryText struct {
-	AgentSkillSummaryTextStr str
-}

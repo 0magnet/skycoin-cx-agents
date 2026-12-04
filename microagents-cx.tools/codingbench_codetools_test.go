@@ -111,7 +111,7 @@ func TestCodeToolDefinitionsInPorts(t *testing.T) {
 	}
 	ports := map[string][3]string{
 		"femtoclaw": {"t0-femtoclaw-cx/N00817-agent-builtin-tool-definitions-build.cx", "t0-femtoclaw-cx/N00510-agent-model-system-prompt-head-format.cx", "femtoclaw-c/n0027-main-tools-tool_registry.c"},
-		"mimiclaw":  {"mimiclaw-cx/n0096-agent-builtin-tool-definitions-build.cx", "mimiclaw-cx/n0090-system-prompt-build.cx", "mimiclaw-c/n0026-main-tools-tool_registry.c"},
+		"mimiclaw":  {"t0-mimiclaw-cx/N00817-agent-builtin-tool-definitions-build.cx", "t0-mimiclaw-cx/N00510-agent-model-system-prompt-head-format.cx", "mimiclaw-c/n0026-main-tools-tool_registry.c"},
 	}
 	for agent, files := range ports {
 		definitions, prompt := read(files[0]), read(files[1])
@@ -204,7 +204,7 @@ func TestCodeToolNamesMatchedWhole(t *testing.T) {
 	helpers := map[string][3]string{
 		"cx-agent":  {"t0-cx-agent-cx/t0-text/N00109-text-comma-list-contains.cx", "texts.CommaListContains", "texts"},
 		"femtoclaw": {"t0-femtoclaw-cx/N01204-agent-settings-comma-list-contains.cx", "agentSettingsCommaListContains", ""},
-		"mimiclaw":  {"mimiclaw-cx/n0064-text-comma-list-contains.cx", "textCommaListContains", ""},
+		"mimiclaw":  {"t0-mimiclaw-cx/N01304-agent-settings-comma-list-contains.cx", "agentSettingsCommaListContains", ""},
 	}
 	cases := []struct {
 		list, name string
