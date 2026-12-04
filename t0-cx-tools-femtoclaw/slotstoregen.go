@@ -19,28 +19,30 @@ import (
 )
 
 // slotStoreKind is one managed kind of femtoclaw: the prefix its Def, Gid and
-// Mgn types start with, its type tag, its fixed capacity, and its files.
+// Mgn types start with, its type tag, its fixed capacity, and its files: the
+// Gid noun, the Mgn noun and the Mgn operations.
 // An append-only store never releases, so its slot order is allocation order.
 type slotStoreKind struct {
-	TypePrefix string
-	TypeTag    int
-	Capacity   int
-	AppendOnly bool
-	GidFile    string
-	StoreFile  string
+	TypePrefix     string
+	TypeTag        int
+	Capacity       int
+	AppendOnly     bool
+	GidFile        string
+	StoreFile      string
+	OperationsFile string
 }
 
 // slotStoreKinds holds the managed kinds of femtoclaw, skycoin-cx-agents
 // #17. A kind it shares with cx-agent keeps the name and type tag cx-agent
 // gives it in t0-cx-tools-cxagent.
 var slotStoreKinds = []slotStoreKind{
-	{"AgentChatUserRequest", 0x01, 1, false, "n0057-agent-chat-user-request-gid.cx", "n0059-agent-chat-user-request-mgn.cx"},
-	{"AgentLlmConversationEntry", 0x03, 64, false, "n0069-agent-llm-conversation-entry-gid.cx", "n0071-agent-llm-conversation-entry-mgn.cx"},
-	{"AgentBuiltinToolDefinition", 0x04, 16, true, "n0060-agent-builtin-tool-definition-gid.cx", "n0062-agent-builtin-tool-definition-mgn.cx"},
-	{"AgentBuiltinToolCall", 0x05, 4, false, "n0063-agent-builtin-tool-call-gid.cx", "n0065-agent-builtin-tool-call-mgn.cx"},
-	{"AgentLlmReply", 0x07, 1, false, "n0066-agent-llm-reply-gid.cx", "n0068-agent-llm-reply-mgn.cx"},
-	{"AgentHostCallRecordingLine", 0x09, 4096, true, "n0051-agent-host-call-recording-line-gid.cx", "n0053-agent-host-call-recording-line-mgn.cx"},
-	{"AgentClockOverride", 0x0A, 256, true, "n0054-agent-clock-override-gid.cx", "n0056-agent-clock-override-mgn.cx"},
+	{"AgentChatUserRequest", 0x01, 1, false, "n0057-agent-chat-user-request-gid.cx", "n0059-agent-chat-user-request-mgn.cx", "n0077-agent-chat-user-request-mgn-operations.cx"},
+	{"AgentLlmConversationEntry", 0x03, 64, false, "n0069-agent-llm-conversation-entry-gid.cx", "n0071-agent-llm-conversation-entry-mgn.cx", "n0081-agent-llm-conversation-entry-mgn-operations.cx"},
+	{"AgentBuiltinToolDefinition", 0x04, 16, true, "n0060-agent-builtin-tool-definition-gid.cx", "n0062-agent-builtin-tool-definition-mgn.cx", "n0078-agent-builtin-tool-definition-mgn-operations.cx"},
+	{"AgentBuiltinToolCall", 0x05, 4, false, "n0063-agent-builtin-tool-call-gid.cx", "n0065-agent-builtin-tool-call-mgn.cx", "n0079-agent-builtin-tool-call-mgn-operations.cx"},
+	{"AgentLlmReply", 0x07, 1, false, "n0066-agent-llm-reply-gid.cx", "n0068-agent-llm-reply-mgn.cx", "n0080-agent-llm-reply-mgn-operations.cx"},
+	{"AgentHostCallRecordingLine", 0x09, 4096, true, "n0051-agent-host-call-recording-line-gid.cx", "n0053-agent-host-call-recording-line-mgn.cx", "n0075-agent-host-call-recording-line-mgn-operations.cx"},
+	{"AgentClockOverride", 0x0A, 256, true, "n0054-agent-clock-override-gid.cx", "n0056-agent-clock-override-mgn.cx", "n0076-agent-clock-override-mgn-operations.cx"},
 }
 
 const typeTagFile = "n0050-agent-gid-type-tag-values.cx"
@@ -85,19 +87,44 @@ const fixedSlotCheck = `{{define "fixedSlotCheck"}}	var slot i32 = i64.i32(gid.{
 		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "stale {{.TypePrefix}}Gid"})
 	}{{end}}`
 
-var storeTemplate = template.Must(template.Must(template.New("store").Parse(fixedSlotCheck)).Parse(`package main
+// mgnNounTemplate writes the Mgn type alone. Under the rule of the lead
+// developer (2026-12-04), a noun file declares its type and no function.
+var mgnNounTemplate = template.Must(template.New("mgn").Parse(`package main
 
 ` + generatedNote + `
 
 {{if .AppendOnly -}}
 // {{.TypePrefix}}Mgn holds every {{.TypePrefix}}Def
 // of a run, the only place one is allocated. It is append-only: nothing is
-// released, so the slot order is the order of allocation.
+// released, so the slot order is the order of allocation. Its operations
+// are in the file after the nouns.
 type {{.TypePrefix}}Mgn struct {
 	objects [{{.Capacity}}]{{.TypePrefix}}Def
 	count i32
 }
+{{- else -}}
+// {{.TypePrefix}}Mgn holds the live {{.TypePrefix}}Def
+// objects, the only place one is allocated and released. A released slot
+// goes back on the free list and its generation moves on, so a Gid kept
+// past its Release is caught. Its operations are in the file after the
+// nouns.
+type {{.TypePrefix}}Mgn struct {
+	objects [{{.Capacity}}]{{.TypePrefix}}Def
+	generations [{{.Capacity}}]i32
+	live [{{.Capacity}}]bool
+	freeSlots [{{.Capacity}}]i32
+	freeCount i32
+}
+{{- end}}
+`))
 
+// mgnOperationsTemplate writes the object-level operations of one Mgn,
+// its methods, in a file of their own.
+var mgnOperationsTemplate = template.Must(template.Must(template.New("operations").Parse(fixedSlotCheck)).Parse(`package main
+
+` + generatedNote + `
+
+{{if .AppendOnly -}}
 // Init empties the manager.
 func (mgn *{{.TypePrefix}}Mgn) Init() {
 	mgn.count = 0
@@ -150,18 +177,6 @@ func (mgn *{{.TypePrefix}}Mgn) Full() (full bool) {
 	full = mgn.count >= {{.Capacity}}
 }
 {{- else -}}
-// {{.TypePrefix}}Mgn holds the live {{.TypePrefix}}Def
-// objects, the only place one is allocated and released. A released slot
-// goes back on the free list and its generation moves on, so a Gid kept
-// past its Release is caught.
-type {{.TypePrefix}}Mgn struct {
-	objects [{{.Capacity}}]{{.TypePrefix}}Def
-	generations [{{.Capacity}}]i32
-	live [{{.Capacity}}]bool
-	freeSlots [{{.Capacity}}]i32
-	freeCount i32
-}
-
 // Init empties the manager. Slot 0 is the first one Alloc takes.
 func (mgn *{{.TypePrefix}}Mgn) Init() {
 	for slot := 0; slot < {{.Capacity}}; slot++ {
@@ -233,15 +248,19 @@ func generatedFilesFormat() (map[string][]byte, error) {
 	}
 	files[typeTagFile] = tags.Bytes()
 	for _, kind := range slotStoreKinds {
-		var gid, store bytes.Buffer
+		var gid, store, operations bytes.Buffer
 		if err := gidTemplate.Execute(&gid, kind); err != nil {
 			return nil, err
 		}
-		if err := storeTemplate.Execute(&store, kind); err != nil {
+		if err := mgnNounTemplate.Execute(&store, kind); err != nil {
+			return nil, err
+		}
+		if err := mgnOperationsTemplate.Execute(&operations, kind); err != nil {
 			return nil, err
 		}
 		files[kind.GidFile] = gid.Bytes()
 		files[kind.StoreFile] = store.Bytes()
+		files[kind.OperationsFile] = operations.Bytes()
 	}
 	return files, nil
 }

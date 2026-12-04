@@ -23,7 +23,7 @@ for its tests and `.tools` for what builds and runs them.
 
 ```
 femtoclaw-c/            upstream files with the date patch, folders in the name: n0008-main-agent-agent_loop.c
-femtoclaw-cx/           the CX port, n0001-....cx to n0182-main.cx
+femtoclaw-cx/           the CX port, n0001-....cx to n0190-main.cx
 femtoclaw-cx.test/      the tests as flat files, and tests.table
 femtoclaw-cx.tools/     host harness, ESP-IDF shims, build-reference.sh, README
 mimiclaw-c/ ...         the same for mimiclaw and for zclaw
