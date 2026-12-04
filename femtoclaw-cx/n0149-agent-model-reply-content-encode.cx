@@ -7,7 +7,7 @@ func agentModelReplyContentEncode(reply AgentModelReply) (content AgentModelRequ
 	var text str = "["
 	var blockCount i32 = 0
 	if string.ByteLength(reply.outputText.AgentModelOutputTextStr) > 0 {
-		text = string.Concatenation(text, joinStrings([]str{"{\"type\":\"text\",\"text\":", jsonEscapeString(reply.outputText.AgentModelOutputTextStr), "}"}))
+		text = string.Concatenation(text, textJoin([]str{"{\"type\":\"text\",\"text\":", jsonEscapeString(reply.outputText.AgentModelOutputTextStr), "}"}))
 		blockCount++
 	}
 	for i := 0; i < len(reply.calls); i++ {
@@ -19,7 +19,7 @@ func agentModelReplyContentEncode(reply AgentModelReply) (content AgentModelRequ
 			text = string.Concatenation(text, ",")
 		}
 		// string on hot path: tool_use blocks joined by concatenation per call; keep typed blocks, print once in the request
-		text = string.Concatenation(text, joinStrings([]str{"{\"type\":\"tool_use\",\"id\":", jsonEscapeString(reply.calls[i].identifier.AgentBuiltinToolCallIdentifierStr), ",\"name\":", jsonEscapeString(reply.calls[i].identifierName.AgentBuiltinToolIdentifierNameStr), ",\"input\":", input, "}"}))
+		text = string.Concatenation(text, textJoin([]str{"{\"type\":\"tool_use\",\"id\":", jsonEscapeString(reply.calls[i].identifier.AgentBuiltinToolCallIdentifierStr), ",\"name\":", jsonEscapeString(reply.calls[i].identifierName.AgentBuiltinToolIdentifierNameStr), ",\"input\":", input, "}"}))
 		blockCount++
 	}
 	content.AgentModelRequestJsonTextStr = string.Concatenation(text, "]")

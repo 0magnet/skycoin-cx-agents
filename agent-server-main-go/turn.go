@@ -197,7 +197,7 @@ func (s *server) turnRun(r *run, n int) {
 	s.mu.Unlock()
 	folder := s.sandboxFolder(info.Sandbox)
 	foldersErr := s.agentFoldersMake(info.Sandbox, info.Agent)
-	startSnapshot, snapshotErr := s.historyTurnStart(info, n)
+	startSnapshot, snapshotErr := s.historyTurnStart(info)
 	if snapshotErr == nil {
 		snapshotErr = foldersErr
 	}

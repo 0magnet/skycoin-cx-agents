@@ -6,7 +6,7 @@ package main
 func agentBuiltinToolGetCurrentTimeRun() (output AgentBuiltinToolCallOutputText) {
 	var now i32 = dateInt32(clockSecondsRead())
 	if now > 1700000000 {
-		output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{dateFormatTimestamp(now), " | epoch=", i32.str(now)})
+		output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{dateFormatTimestamp(now), " | epoch=", i32.str(now)})
 		return
 	}
 	output.AgentBuiltinToolCallOutputTextStr = "Error: failed to fetch time (clock not set, HTTP fallback not ported)"

@@ -170,7 +170,7 @@ brackets); everything else is UNMEASURED.
 10, 11  Kind enums for block types; link tool_result to tool_use by
     history index. UNMEASURED.
  1 to 4  Same JSON layer work as femtoclaw (byte buffer escape, key
-    ids, joinStrings). Inside build and parse; UNMEASURED on their own.
+    ids, textJoin). Inside build and parse; UNMEASURED on their own.
 12, 18 to 24, 26 to 28  Role, persona and source enums, byte values in
     place of one byte strings, failed flag. UNMEASURED; each is small
     per call.

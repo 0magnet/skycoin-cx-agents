@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	bolt "go.etcd.io/bbolt"
@@ -33,7 +32,6 @@ var (
 type modelCache struct {
 	path string
 	db   *bolt.DB
-	mu   sync.Mutex
 }
 
 // cacheEntry is one stored reply. On disk it is a text header of

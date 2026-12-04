@@ -28,7 +28,7 @@ func sessionHistoryEntriesRead(conversationIdentifier AgentChatConversationIdent
 		}
 		if take > MimiSessionLineBufferBytes - 1 {
 			take = MimiSessionLineBufferBytes - 1
-			portReport(joinStrings([]str{"session ", path.AgentFileSystemPathSandboxTextStr, " piece ", i32.str(piece), ": a line longer than ", i32.str(take), " bytes, fgets splits it"}))
+			portReportLineAppend(PortReportLineText{PortReportLineTextStr: textJoin([]str{"session ", path.AgentFileSystemPathSandboxTextStr, " piece ", i32.str(piece), ": a line longer than ", i32.str(take), " bytes, fgets splits it"})})
 		}
 		// string on hot path: the session file is cut into substrings per entry; read length prefixed records
 		var line str = string.SubstringByByteRange(rest, 0, take)
@@ -38,7 +38,7 @@ func sessionHistoryEntriesRead(conversationIdentifier AgentChatConversationIdent
 		}
 		if string.ByteLength(line) > 0 {
 			// JSON outside the LLM path: session log parsed back from JSON per entry; replace with fixed records read by length
-			var tree JsonTree = jsonParse(line, joinStrings([]str{path.AgentFileSystemPathSandboxTextStr, " piece ", i32.str(piece)}))
+			var tree JsonTree = jsonParse(line, textJoin([]str{path.AgentFileSystemPathSandboxTextStr, " piece ", i32.str(piece)}))
 			if tree.parsed {
 				trees = append(trees, tree)
 			} else {
@@ -67,17 +67,17 @@ func sessionHistoryEntriesRead(conversationIdentifier AgentChatConversationIdent
 				if roleString {
 					members = string.Concatenation(members, ",")
 				}
-				members = joinStrings([]str{members, "\"content\":", jsonEscapeString(textContent)})
+				members = textJoin([]str{members, "\"content\":", jsonEscapeString(textContent)})
 			}
 		} else {
 			jsonReport(tree.context, "no role or no content, C sends {}")
 		}
-		var entry AgentModelRequestJsonText = AgentModelRequestJsonText{AgentModelRequestJsonTextStr: joinStrings([]str{"{", members, "}"})}
+		var entry AgentModelRequestJsonText = AgentModelRequestJsonText{AgentModelRequestJsonTextStr: textJoin([]str{"{", members, "}"})}
 		entries = append(entries, entry)
 		printedSize = printedSize + string.ByteLength(entry.AgentModelRequestJsonTextStr) + 1
 	}
 	if printedSize > MimiHistoryBufferBytes - 1 {
-		portReport(joinStrings([]str{"session ", path.AgentFileSystemPathSandboxTextStr, ": the history of ", i32.str(printedSize), " bytes does not fit the ", i32.str(MimiHistoryBufferBytes), " byte buffer, C sends none"}))
+		portReportLineAppend(PortReportLineText{PortReportLineTextStr: textJoin([]str{"session ", path.AgentFileSystemPathSandboxTextStr, ": the history of ", i32.str(printedSize), " bytes does not fit the ", i32.str(MimiHistoryBufferBytes), " byte buffer, C sends none"})})
 		var none []AgentModelRequestJsonText
 		entries = none
 	}

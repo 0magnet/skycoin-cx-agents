@@ -179,7 +179,7 @@ func tokenLoad(path string, rotate bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return token, fileWriteAtomic(path, []byte(token+"\n"), 0o600)
+	return token, fileWriteAtomic(path, []byte(token+"\n"))
 }
 
 func randomHex(n int) (string, error) {

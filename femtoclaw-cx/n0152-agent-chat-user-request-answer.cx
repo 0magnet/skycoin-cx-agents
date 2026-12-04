@@ -14,13 +14,13 @@ func agentChatUserRequestAnswer(userRequest AgentChatUserRequest, builtinToolsJs
 	if gHostCallState.imagePathsGiven {
 		content = "["
 		for i := 0; i < len(gHostCallState.imagePaths); i++ {
-			content = joinStrings([]str{content, "{\"type\":\"image\",\"source\":{\"type\":\"spiffs\",\"path\":", jsonEscapeString(gHostCallState.imagePaths[i].AgentFileSystemPathSandboxTextStr), "}},"})
+			content = textJoin([]str{content, "{\"type\":\"image\",\"source\":{\"type\":\"spiffs\",\"path\":", jsonEscapeString(gHostCallState.imagePaths[i].AgentFileSystemPathSandboxTextStr), "}},"})
 		}
-		content = joinStrings([]str{content, "{\"type\":\"text\",\"text\":", jsonEscapeString(userRequest.content.AgentChatUserRequestTextStr), "}]"})
+		content = textJoin([]str{content, "{\"type\":\"text\",\"text\":", jsonEscapeString(userRequest.content.AgentChatUserRequestTextStr), "}]"})
 	}
 	// JSON outside the LLM path: the conversation is kept as JSON text between rounds; keep typed entry records
 	// and print JSON only in modelRequestBodyBuild
-	entries = append(entries, AgentModelRequestJsonText{AgentModelRequestJsonTextStr: joinStrings([]str{"{\"role\":\"user\",\"content\":", content, "}"})})
+	entries = append(entries, AgentModelRequestJsonText{AgentModelRequestJsonTextStr: textJoin([]str{"{\"role\":\"user\",\"content\":", content, "}"})})
 	var finalText AgentModelOutputText = AgentModelOutputText{AgentModelOutputTextStr: ""}
 	var iteration i32 = 0
 	var sentWorkingStatus bool = false
@@ -38,8 +38,8 @@ func agentChatUserRequestAnswer(userRequest AgentChatUserRequest, builtinToolsJs
 			iteration = FemtoAgentBuiltinToolIterationMaximumCount
 		} else {
 			// JSON outside the LLM path: assistant and tool result entries stored as JSON text; append typed records instead
-			entries = append(entries, AgentModelRequestJsonText{AgentModelRequestJsonTextStr: joinStrings([]str{"{\"role\":\"assistant\",\"content\":", agentModelReplyContentEncode(reply).AgentModelRequestJsonTextStr, "}"})})
-			entries = append(entries, AgentModelRequestJsonText{AgentModelRequestJsonTextStr: joinStrings([]str{"{\"role\":\"user\",\"content\":", agentBuiltinToolCallOutputsBuild(reply).AgentModelRequestJsonTextStr, "}"})})
+			entries = append(entries, AgentModelRequestJsonText{AgentModelRequestJsonTextStr: textJoin([]str{"{\"role\":\"assistant\",\"content\":", agentModelReplyContentEncode(reply).AgentModelRequestJsonTextStr, "}"})})
+			entries = append(entries, AgentModelRequestJsonText{AgentModelRequestJsonTextStr: textJoin([]str{"{\"role\":\"user\",\"content\":", agentBuiltinToolCallOutputsBuild(reply).AgentModelRequestJsonTextStr, "}"})})
 			iteration++
 		}
 	}

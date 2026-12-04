@@ -4,5 +4,5 @@ package main
 // timestamp format of the agents. See docs/DateFormat.md.
 func dateFormatTimestamp(unixTime i32) (timestamp str) {
 	year, month, day, hour, minute, second := dateCivil(unixTime)
-	timestamp = joinStrings([]str{dateFormat(unixTime), " ", dateTwoDigits(hour), dateTwoDigits(minute), dateTwoDigits(second)})
+	timestamp = textJoin([]str{dateFormat(unixTime), " ", dateTwoDigits(hour), dateTwoDigits(minute), dateTwoDigits(second)})
 }

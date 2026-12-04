@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
 )
 
 // requestStreamStrip removes "stream": true from a request and says whether
@@ -138,8 +140,8 @@ func (l *serveLog) roundWrite(url string, request []byte, status int, reply []by
 	}
 	l.mu.Lock()
 	if l.err == nil && l.tapePath != "" {
-		record := "net-request\t" + escapeField(url) + "\t" + escapeField(string(request)) + "\n" +
-			"net-reply\t" + strconv.Itoa(status) + "\t" + escapeField(string(reply)) + "\n"
+		record := "net-request\t" + agenttrace.TapeEscape(url) + "\t" + agenttrace.TapeEscape(string(request)) + "\n" +
+			"net-reply\t" + strconv.Itoa(status) + "\t" + agenttrace.TapeEscape(string(reply)) + "\n"
 		l.err = fileAppend(l.tapePath, record)
 	}
 	if l.err != nil {

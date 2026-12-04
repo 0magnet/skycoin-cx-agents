@@ -1,0 +1,12 @@
+package main
+
+// tuiAgentUserRequestQueueEnd ends the inbound queue the way the root
+// loop does, so a recording ends in inbound-end and a replay reads it.
+func tuiAgentUserRequestQueueEnd() { global gAgentState
+	var state *AgentState = &gAgentState
+	state.inbound.userRequestCount = 0
+	state.inbound.nextIndex = 0
+	if state.execution.phase != AgentExecutionPhaseDone {
+		agentExecutionInputPoll(state)
+	}
+}

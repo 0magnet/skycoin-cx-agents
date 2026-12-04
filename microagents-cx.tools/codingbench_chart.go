@@ -95,7 +95,10 @@ func chartText(b *strings.Builder, x, y float64, class, anchor, text string) {
 	fmt.Fprintf(b, `<text x="%.1f" y="%.1f" class="%s" text-anchor="%s">%s</text>`, x, y, class, anchor, html.EscapeString(text))
 }
 
-func chartLegend(b *strings.Builder, x, y float64, names, colors []string) float64 {
+// chartLegend writes the legend row at the top left of a chart and returns
+// the y below it.
+func chartLegend(b *strings.Builder, names, colors []string) float64 {
+	x, y := 0.0, 16.0
 	for i, name := range names {
 		chartRect(b, x, y-9, 10, 10, colors[i], name)
 		chartText(b, x+14, y, "t", "start", name)
@@ -189,7 +192,7 @@ func chartHarness(rows, totals []metricsRow, agent string) chartSection {
 	for _, p := range chartTimeParts {
 		names, colors = append(names, p.name), append(colors, p.color)
 	}
-	y := chartLegend(&b, 0, 16, names, colors) + 10
+	y := chartLegend(&b, names, colors) + 10
 	chartText(&b, chartLabelWidth+10, y, "m", "start", "harness")
 	chartText(&b, chartLabelWidth+180, y, "m", "end", "rounds")
 	chartText(&b, barX, y, "m", "start", "0 ms")
@@ -268,7 +271,7 @@ func chartAgent(rows, totals []metricsRow, agent string) chartSection {
 	for _, l := range labels {
 		colors = append(colors, chartHarnessColors[l])
 	}
-	y := chartLegend(&b, 0, 16, labels, colors) + 14
+	y := chartLegend(&b, labels, colors) + 14
 	for i, m := range metrics {
 		x := float64(chartLabelWidth) + float64(i)*columnWidth
 		name, estimated, _ := strings.Cut(m.name, " (")
@@ -331,7 +334,7 @@ func chartAgentVersus(rows, totals []metricsRow, harness string) chartSection {
 	labelWidth := 230.0
 	panelHeight := 40 + float64(len(tasks))*14
 	var b strings.Builder
-	y0 := chartLegend(&b, 0, 16, agents, []string{chartAgentColors[agents[0]], chartAgentColors[agents[1]]}) + 10
+	y0 := chartLegend(&b, agents, []string{chartAgentColors[agents[0]], chartAgentColors[agents[1]]}) + 10
 	for i, m := range metrics {
 		px := float64(i%columns) * (panelWidth + 20)
 		py := y0 + float64(i/columns)*(panelHeight+20)
@@ -377,7 +380,7 @@ func chartAgentVersus(rows, totals []metricsRow, harness string) chartSection {
 func chartTokens(rows, totals []metricsRow) chartSection {
 	tasks, network := chartTasks(totals)
 	var b strings.Builder
-	y := chartLegend(&b, 0, 16, agents, []string{chartAgentColors[agents[0]], chartAgentColors[agents[1]]}) + 10
+	y := chartLegend(&b, agents, []string{chartAgentColors[agents[0]], chartAgentColors[agents[1]]}) + 10
 	panelWidth := float64(chartWidth-chartLabelWidth-40) / 2
 	headers := []string{tokenHeader(rows, "tokens in"), tokenHeader(rows, "tokens out")}
 	value := []func(metricsRow) int{func(r metricsRow) int { return r.tokensIn }, func(r metricsRow) int { return r.tokensOut }}
@@ -553,8 +556,8 @@ func figureSVG(height int, body string) string {
 		figureWidth, height, figureWidth, height, figureWidth, height, figureSurface, body)
 }
 
-func figureText(b *strings.Builder, x, y float64, size int, color, weight, anchor, text string) {
-	fmt.Fprintf(b, `<text x="%.1f" y="%.1f" fill="%s" style="font: %s %dpx DejaVu Sans, sans-serif" text-anchor="%s">%s</text>`, x, y, color, weight, size, anchor, html.EscapeString(text))
+func figureText(b *strings.Builder, x, y float64, size int, color, weight, text string) {
+	fmt.Fprintf(b, `<text x="%.1f" y="%.1f" fill="%s" style="font: %s %dpx DejaVu Sans, sans-serif" text-anchor="start">%s</text>`, x, y, color, weight, size, html.EscapeString(text))
 }
 
 // figureWrap breaks text into lines of at most limit characters.
@@ -582,12 +585,12 @@ func figureHead(b *strings.Builder, title, note string) float64 {
 	y := 12.0
 	for _, line := range figureWrap(title, 62) {
 		y += 32
-		figureText(b, figureMargin, y, 24, figureInk, "bold", "start", line)
+		figureText(b, figureMargin, y, 24, figureInk, "bold", line)
 	}
 	y += 6
 	for _, line := range figureWrap(note, 116) {
 		y += 24
-		figureText(b, figureMargin, y, 16, figureMuted, "normal", "start", line)
+		figureText(b, figureMargin, y, 16, figureMuted, "normal", line)
 	}
 	return y
 }
@@ -595,7 +598,7 @@ func figureHead(b *strings.Builder, title, note string) float64 {
 // figureSwatch draws a legend square and its label and returns the x after.
 func figureSwatch(b *strings.Builder, x, y float64, fill, stroke, label string) float64 {
 	fmt.Fprintf(b, `<rect x="%.1f" y="%.1f" width="18" height="18" rx="3" fill="%s" stroke="%s" stroke-width="1.5"/>`, x, y-15, fill, stroke)
-	figureText(b, x+26, y, 17, figureInk, "normal", "start", label)
+	figureText(b, x+26, y, 17, figureInk, "normal", label)
 	return x + 26 + float64(len([]rune(label)))*10 + 30
 }
 
@@ -638,16 +641,16 @@ func passChartSVG(title, note string, groups []passGroup) (string, int) {
 	unit := (figureWidth - barX - 200) / float64(maxTotal)
 	for _, g := range groups {
 		y += 44
-		figureText(&b, figureMargin, y, 19, figureInk, "bold", "start", g.label)
+		figureText(&b, figureMargin, y, 19, figureInk, "bold", g.label)
 		y += 10
 		for _, bar := range g.bars {
-			figureText(&b, figureMargin, y+barHeight-6, 17, figureInk, "normal", "start", bar.label)
+			figureText(&b, figureMargin, y+barHeight-6, 17, figureInk, "normal", bar.label)
 			end := passBarDraw(&b, barX, y, unit, barHeight, bar)
 			percent := 0
 			if bar.total > 0 {
 				percent = int(100*float64(bar.solved)/float64(bar.total) + 0.5)
 			}
-			figureText(&b, end+12, y+barHeight-6, 17, figureInk, "normal", "start", fmt.Sprintf("%d of %d · %d%%", bar.solved, bar.total, percent))
+			figureText(&b, end+12, y+barHeight-6, 17, figureInk, "normal", fmt.Sprintf("%d of %d · %d%%", bar.solved, bar.total, percent))
 			y += rowHeight
 		}
 	}
@@ -725,22 +728,22 @@ func taskGridSVG(title, note string, columns []gridColumn, rows []gridRow) (stri
 	y := figureHead(&b, title, note) + 40
 	x := figureSwatch(&b, figureMargin, y, figureMuted, figureMuted, "run solved")
 	x = figureSwatch(&b, x, y, figureSurface, figureMuted, "run failed")
-	figureText(&b, x, y, 19, figureInk, "bold", "start", "✓")
+	figureText(&b, x, y, 19, figureInk, "bold", "✓")
 	x += 50 + figureSwatchText(&b, x+22, y, "task solved")
-	figureText(&b, x, y, 19, figureMuted, "bold", "start", "✗")
+	figureText(&b, x, y, 19, figureMuted, "bold", "✗")
 	figureSwatchText(&b, x+22, y, "not solved")
 	columnWidth := (figureWidth - gridX - 10) / float64(len(columns))
 	y += 46
 	if columns[0].heading != "" {
 		y += 18
 	}
-	figureText(&b, tierX, y, 15, figureMuted, "normal", "start", "tier")
+	figureText(&b, tierX, y, 15, figureMuted, "normal", "tier")
 	for i, c := range columns {
 		cx := gridX + float64(i)*columnWidth
 		if c.heading != "" {
-			figureText(&b, cx, y-22, 15, figureMuted, "normal", "start", c.heading)
+			figureText(&b, cx, y-22, 15, figureMuted, "normal", c.heading)
 		}
-		figureText(&b, cx, y, 17, figureInk, "bold", "start", c.agent)
+		figureText(&b, cx, y, 17, figureInk, "bold", c.agent)
 	}
 	category := ""
 	stripe := false
@@ -754,8 +757,8 @@ func taskGridSVG(title, note string, columns []gridColumn, rows []gridRow) (stri
 				}
 			}
 			y += 46
-			figureText(&b, figureMargin, y, 19, figureInk, "bold", "start", category)
-			figureText(&b, figureMargin+float64(len(category))*12.5+14, y, 15, figureMuted, "normal", "start", fmt.Sprintf("%d tasks", count))
+			figureText(&b, figureMargin, y, 19, figureInk, "bold", category)
+			figureText(&b, figureMargin+float64(len(category))*12.5+14, y, 15, figureMuted, "normal", fmt.Sprintf("%d tasks", count))
 			y += 10
 			stripe = false
 		}
@@ -764,14 +767,14 @@ func taskGridSVG(title, note string, columns []gridColumn, rows []gridRow) (stri
 		}
 		stripe = !stripe
 		base := y + rowHeight/2 + 6
-		figureText(&b, figureMargin, base, 17, figureInk, "normal", "start", strings.TrimPrefix(r.task, r.category+"-"))
-		figureText(&b, tierX, base, 15, figureMuted, "normal", "start", r.tier)
+		figureText(&b, figureMargin, base, 17, figureInk, "normal", strings.TrimPrefix(r.task, r.category+"-"))
+		figureText(&b, tierX, base, 15, figureMuted, "normal", r.tier)
 		for i, c := range columns {
 			shade := chartShadeOf(c.agent)
 			cx := gridX + float64(i)*columnWidth
 			sy := y + (rowHeight-square)/2
 			if i >= len(r.runs) || len(r.runs[i]) == 0 {
-				figureText(&b, cx, base, 15, figureMuted, "normal", "start", "not run")
+				figureText(&b, cx, base, 15, figureMuted, "normal", "not run")
 				continue
 			}
 			solvedRuns := 0
@@ -799,7 +802,7 @@ func taskGridSVG(title, note string, columns []gridColumn, rows []gridRow) (stri
 }
 
 func figureSwatchText(b *strings.Builder, x, y float64, label string) float64 {
-	figureText(b, x, y, 17, figureInk, "normal", "start", label)
+	figureText(b, x, y, 17, figureInk, "normal", label)
 	return float64(len(label)) * 10
 }
 

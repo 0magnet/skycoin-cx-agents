@@ -18,7 +18,7 @@ func agentBuiltinToolCallOutputsBuild(reply AgentModelReply) (content AgentModel
 			text = string.Concatenation(text, ",")
 		}
 		// string on hot path: tool results joined by concatenation per call; keep typed result records
-		text = string.Concatenation(text, joinStrings([]str{"{\"type\":\"tool_result\",\"tool_use_id\":", jsonEscapeString(reply.calls[i].identifier.AgentBuiltinToolCallIdentifierStr), ",\"content\":", jsonEscapeString(output.AgentBuiltinToolCallOutputTextStr), "}"}))
+		text = string.Concatenation(text, textJoin([]str{"{\"type\":\"tool_result\",\"tool_use_id\":", jsonEscapeString(reply.calls[i].identifier.AgentBuiltinToolCallIdentifierStr), ",\"content\":", jsonEscapeString(output.AgentBuiltinToolCallOutputTextStr), "}"}))
 	}
 	content.AgentModelRequestJsonTextStr = string.Concatenation(text, "]")
 }

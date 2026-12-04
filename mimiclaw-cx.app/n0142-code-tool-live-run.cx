@@ -13,7 +13,7 @@ import "sys/string"
 // does not have.
 func codeToolLiveRun(identifierName AgentBuiltinToolIdentifierName, input AgentBuiltinToolCallInputJsonText) (output AgentBuiltinToolCallOutputText) { global JsonKindArray, JsonKindString
 	if !string.EqualityByByteValue(identifierName.AgentBuiltinToolIdentifierNameStr, "run_cx") {
-		output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Error: tool '", identifierName.AgentBuiltinToolIdentifierNameStr, "' is not available on the phone, which has no task checks"})
+		output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: tool '", identifierName.AgentBuiltinToolIdentifierNameStr, "' is not available on the phone, which has no task checks"})
 		return
 	}
 	var tree JsonTree = jsonParse(input.AgentBuiltinToolCallInputJsonTextStr, "run_cx input")
@@ -38,7 +38,7 @@ func codeToolLiveRun(identifierName AgentBuiltinToolIdentifierName, input AgentB
 		var sourceBytes []ui8 = string.BytesOfString(source)
 		var pathBytes []ui8 = string.BytesOfString(path)
 		if !found || len(sourceBytes) > 65535 || len(pathBytes) > 255 {
-			output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Error: ", path, " does not exist below /spiffs/ or is longer than 65535 bytes"})
+			output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: ", path, " does not exist below /spiffs/ or is longer than 65535 bytes"})
 			return
 		}
 		for i := 0; i < len(sourceBytes); i++ {
@@ -65,11 +65,11 @@ func codeToolLiveRun(identifierName AgentBuiltinToolIdentifierName, input AgentB
 				}
 				text = string.StringOfBytes(textBytes)
 			}
-			output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{output.AgentBuiltinToolCallOutputTextStr, "error: line ", i32.str(compiler.CxCompilerErrorSourceLineGet(e)), ": ", text, "\n"})
+			output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{output.AgentBuiltinToolCallOutputTextStr, "error: line ", i32.str(compiler.CxCompilerErrorSourceLineGet(e)), ": ", text, "\n"})
 		}
 		return
 	}
 	var code i32 = cxir.CxProgramImageRun(image)
 	var released i32 = cxir.CxProgramImageRelease(image)
-	output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"exit code ", i32.str(code), "\nstdout:\nnot available on the phone, the program printed to the terminal\nstderr:\n"})
+	output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"exit code ", i32.str(code), "\nstdout:\nnot available on the phone, the program printed to the terminal\nstderr:\n"})
 }

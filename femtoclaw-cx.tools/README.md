@@ -72,23 +72,23 @@ int32 time, see [docs/DateFormat.md](../docs/DateFormat.md).
 
 | Reference file : function | Port file |
 |---|---|
-| (new) one-field types, one per kind of text, so no meaningful text is a bare str | n0001 to n0033 |
-| (new) code sets: tool kinds, recording outcomes, conversation roles, ++name arguments, tape record kinds, host call modes | n0034 to n0039 |
-| femto_config.h, bus/message_bus.h channel names | n0040-configuration-values.cx |
-| (new) text building without sprintf | n0041-join-strings.cx |
-| (new) host calls: state, byte table, tape | n0042 to n0064 |
-| harness.c : code_tool_enabled, ++code-tools-enabled read once into two bools | n0065-text-comma-list-contains.cx |
-| (new) port-report.txt, the reports of what C passes over | n0055-port-report-values.cx, n0056-port-report.cx |
-| llm/llm_proxy.c : llm_api_url, run once at start | n0067-model-endpoint-url-build.cx |
-| (new) host call setup and finish | n0066-host-call-mode-resolve.cx, n0068-host-calls-setup.cx, n0069-host-calls-finish.cx |
-| (new) file host call | n0070-file-read.cx, n0071-file-append-open.cx, n0072-file-append.cx, n0073-file-write.cx |
-| (new) directory host call, the port of opendir and readdir on SPIFFS | n0074-directory-list.cx |
-| (new) clock host call, the port of `time(NULL)` | n0075-clock-seconds-read.cx |
-| (new) network host call | n0076-model-request-live-post.cx, n0077-model-request-post.cx |
-| bus/message_bus.h : femto_msg_t | n0078-agent-chat-user-request.cx |
-| bus/message_bus.c : message_bus_pop_inbound (host call) | n0079-agent-chat-user-request-take.cx |
-| bus/message_bus.c : message_bus_pop_inbound, the strncpy into the request | n0080-agent-chat-user-request-fit.cx |
-| cJSON : parse into a tree, print unformatted, GetObjectItem, print_number, the shared JSON layer | n0081 to n0105 |
+| (new) one-field types, one per kind of text, so no meaningful text is a bare str | n0001 to n0034 |
+| (new) code sets: tool kinds, recording outcomes, conversation roles, ++name arguments, tape record kinds, host call modes | n0035 to n0040 |
+| femto_config.h, bus/message_bus.h channel names | n0041-configuration-values.cx |
+| (new) text building without sprintf | n0042-text-join.cx |
+| (new) host calls: state, byte table, tape | n0043 to n0065 |
+| harness.c : code_tool_enabled, ++code-tools-enabled read once into two bools | n0066-text-comma-list-contains.cx |
+| (new) port-report.txt, the reports of what C passes over | n0056-port-report-values.cx, n0057-port-report-line-append.cx |
+| llm/llm_proxy.c : llm_api_url, run once at start | n0068-model-endpoint-url-build.cx |
+| (new) host call setup and finish | n0067-host-call-mode-resolve.cx, n0069-host-calls-setup.cx, n0070-host-calls-finish.cx |
+| (new) file host call | n0071-file-read.cx, n0072-file-append-open.cx, n0073-file-append.cx, n0074-file-write.cx |
+| (new) directory host call, the port of opendir and readdir on SPIFFS | n0075-directory-list.cx |
+| (new) clock host call, the port of `time(NULL)` | n0076-clock-seconds-read.cx |
+| (new) network host call | n0077-model-request-live-post.cx, n0078-model-request-post.cx |
+| bus/message_bus.h : femto_msg_t | n0079-agent-chat-user-request.cx |
+| bus/message_bus.c : message_bus_pop_inbound (host call) | n0080-agent-chat-user-request-take.cx |
+| bus/message_bus.c : message_bus_pop_inbound, the strncpy into the request | n0081-agent-chat-user-request-fit.cx |
+| cJSON : parse into a tree, print unformatted, GetObjectItem, print_number, the shared JSON layer | n0082 to n0105 |
 | date_format.h : the shared date layer, yymmdd and yymmdd hhmmss on int32 time | n0106 to n0112 |
 | memory/memory_store.c : get_date_str and the daily note path | n0113-memory-daily-note-path-build.cx |
 | memory/memory_store.c : memory_read_long_term | n0114-memory-long-term-read.cx |
@@ -111,7 +111,7 @@ int32 time, see [docs/DateFormat.md](../docs/DateFormat.md).
 | tools/tool_files.c : tool_read_file_execute | n0132-agent-builtin-tool-read-file-run.cx |
 | tools/tool_files.c : tool_write_file_execute | n0133-agent-builtin-tool-write-file-run.cx |
 | tools/tool_files.c : tool_edit_file_execute | n0134-agent-builtin-tool-edit-file-run.cx |
-| tools/tool_files.c : tool_list_dir_execute | n0135-agent-builtin-tool-list-dir-run.cx |
+| tools/tool_files.c : tool_list_dir_execute | n0135-agent-builtin-tool-list-directory-run.cx |
 | tools/tool_send_message.c : tool_send_message_execute | n0136-agent-builtin-tool-chat-reply-send-run.cx |
 | tools/tool_get_time.c : tool_get_time_execute | n0137-agent-builtin-tool-get-current-time-run.cx |
 | (new) code tool host call, run_cx and check through backendstore tool, see microagents-cx.tools/README.md | n0138-code-tool-live-run.cx, n0139-code-tool-run.cx |

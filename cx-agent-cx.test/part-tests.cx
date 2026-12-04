@@ -252,7 +252,7 @@ func testModelExchange() (failed bool) {
 	testExpect(!tools.calls[first].listPrefixPresent, "no prefix")
 	testExpectText(tools.calls[first].inputJson.AgentBuiltinToolCallInputJsonTextStr, "{\"path\":\"/spiffs/a.cx\",\"content\":\"x \\u003c y\\n\",\"extra\":[1,{\"k\":\"v\"}]}", "raw input")
 	testExpectText(model.callIdsWire[first].AgentBuiltinToolCallIdentifierStr, "\"toolu_1\"", "quoted id")
-	testExpectNumber(tools.calls[first + 1].kind, AgentBuiltinToolKindListDir, "second kind")
+	testExpectNumber(tools.calls[first + 1].kind, AgentBuiltinToolKindListDirectory, "second kind")
 	testExpect(textStartsWith(model.AssistantBlocksEncode().AgentModelRequestJsonTextStr, "{\"role\":\"assistant\",\"content\":[{\"type\":\"text\""), "assistant blocks as sent")
 	var unterminated AgentModelResponseJsonText = AgentModelResponseJsonText{AgentModelResponseJsonTextStr: "{\"content\":[{\"type\":\"text\",\"text\":\"cut"}
 	testExpect(!model.ReplyParse(&unterminated, &tools), "unterminated string")

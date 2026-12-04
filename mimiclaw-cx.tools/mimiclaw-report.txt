@@ -11,7 +11,7 @@ OUT = outside the LLM path (state, tool dispatch, storage, logging).
 Every OUT line carries a "JSON outside the LLM path" comment in the
 source. Files are named without their number, as mimiclaw-cx/NNN-NAME.cx.
 
-The JSON layer, json-kind-values to json-member-number-int (23 files,
+The JSON layer, json-kind-values to json-member-string (22 files,
 the port of cJSON): parse into a JsonTree, print, member lookup, string
 escape, number print. It serves both paths today. LLM path code in it:
 all of it. It is the codec to isolate, not a use of its own.
@@ -151,7 +151,7 @@ brackets); everything else is UNMEASURED.
     strings in the core, not speed.
  7  Preallocated body buffer. Steps cannot show it (one Concatenation is
     one step); UNMEASURED in wall time on its own.
- 1, 10, 12  joinStrings and the content builders: size once, copy into
+ 1, 10, 12  textJoin and the content builders: size once, copy into
     one buffer. UNMEASURED.
  2  Escape into a byte buffer with a switch on the byte, no
     replacement str per byte. Part of the 214762 steps of [system];
@@ -295,7 +295,7 @@ when the model is reached in JSON. The agent core holds typed records.
     in run-tests.cx.
  6  Lines codec in the agent and in backendstore, with the oracle test
     over every recorded request.
- 7  Byte buffer escape and joinStrings, key ids in the JSON layer
+ 7  Byte buffer escape and textJoin, key ids in the JSON layer
     (string sites 1 to 4, 8), measured again with json-bench.sh.
  8  Code tool input as typed arguments to ++tool-command (JSON sites
     17, 18; needs a matching change in backendstore tool).

@@ -1,0 +1,39 @@
+package main
+
+import "sys/string"
+import "sys/osproc"
+
+// modelRequestLivePost posts body to url through the backendstore client,
+// since the CX tcp package has no read or write. The client prints the
+// status line and then the response body.
+// A status line with images goes on with a net-image group for each,
+// which a recording keeps before the request.
+func modelRequestLivePost(url AgentModelEndpointUrl, body AgentModelRequestJsonText) (status i32, reply AgentModelResponseJsonText) { global gHostCallState, HostCallModeRecord
+	status = 0
+	reply.AgentModelResponseJsonTextStr = ""
+	if !fileHostWrite(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "net-request.json"}, body.AgentModelRequestJsonTextStr) {
+		return
+	}
+	var command str = textJoin([]str{gHostCallState.hostClientCommand.AgentHostCallCommandLineTextStr, " post -url ", url.AgentModelEndpointUrlStr, " -body net-request.json"})
+	runError, exitCode, output := osproc.Run(command, 0, 300000, ".")
+	if runError != 0 || exitCode != 0 {
+		return
+	}
+	var newline i32 = string.ByteIndexOfFirstSubstring(output, "\n")
+	if newline < 0 {
+		return
+	}
+	var statusLine str = string.SubstringByByteRange(output, 0, newline)
+	var tab i32 = string.ByteIndexOfFirstSubstring(statusLine, "\t")
+	if tab >= 0 {
+		var images []str = recordingLineFieldsSplit(string.SubstringByByteRange(statusLine, tab + 1, string.ByteLength(statusLine)))
+		for i := 0; i + 4 < len(images); i = i + 5 {
+			if gHostCallState.mode == HostCallModeRecord {
+				recordingLineAppend([]str{images[i], images[i + 1], images[i + 2], images[i + 3], images[i + 4]})
+			}
+		}
+		statusLine = string.SubstringByByteRange(statusLine, 0, tab)
+	}
+	status = string.ParseDecimalI32(statusLine)
+	reply.AgentModelResponseJsonTextStr = string.SubstringByByteRange(output, newline + 1, string.ByteLength(output))
+}

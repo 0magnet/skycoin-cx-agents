@@ -20,7 +20,7 @@ func agentBuiltinToolReadFileRun(input AgentBuiltinToolCallInputJsonText) (outpu
 	}
 	content, found := fileRead(path)
 	if !found {
-		output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Error: file not found: ", path.AgentFileSystemPathSandboxTextStr})
+		output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: file not found: ", path.AgentFileSystemPathSandboxTextStr})
 		return
 	}
 	output.AgentBuiltinToolCallOutputTextStr = content.AgentFileSystemFileContentTextStr

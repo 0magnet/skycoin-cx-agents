@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
 )
 
 // TestCodeToolRunCx checks the output of run_cx, its path checks, and that
@@ -178,7 +180,7 @@ func TestCodeToolsScriptedStep(t *testing.T) {
 // counts, from a port's tape and from pi's alike.
 func TestCodeToolsRan(t *testing.T) {
 	reply := func(name string) string {
-		return "net-reply\t200\t" + escapeField(`{"content":[{"type":"text","text":"x"},{"type":"tool_use","name":"`+name+`","input":{}}]}`)
+		return "net-reply\t200\t" + agenttrace.TapeEscape(`{"content":[{"type":"text","text":"x"},{"type":"tool_use","name":"`+name+`","input":{}}]}`)
 	}
 	for tape, want := range map[string]bool{
 		reply("write_file") + "\n" + reply("check"): true,
@@ -200,8 +202,8 @@ func TestCodeToolNamesMatchedWhole(t *testing.T) {
 	c := realCX(t)
 	helpers := map[string][2]string{
 		"cx-agent":  {"cx-agent-cx/n0039-text-comma-list-contains.cx", "textCommaListContains"},
-		"femtoclaw": {"femtoclaw-cx/n0065-text-comma-list-contains.cx", "textCommaListContains"},
-		"mimiclaw":  {"mimiclaw-cx/n0068-text-comma-list-contains.cx", "textCommaListContains"},
+		"femtoclaw": {"femtoclaw-cx/n0066-text-comma-list-contains.cx", "textCommaListContains"},
+		"mimiclaw":  {"mimiclaw-cx/n0069-text-comma-list-contains.cx", "textCommaListContains"},
 	}
 	cases := []struct {
 		list, name string

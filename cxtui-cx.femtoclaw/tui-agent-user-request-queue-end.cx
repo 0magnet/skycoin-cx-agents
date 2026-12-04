@@ -1,0 +1,10 @@
+package main
+
+// tuiAgentUserRequestQueueEnd ends the inbound queue the way the agent
+// loop does, so a recorded tape ends in inbound-end and a replay reads it.
+func tuiAgentUserRequestQueueEnd() { global gHostCallState
+	var none []AgentHostCallRecordingEscapedText
+	gHostCallState.userRequestLines = none
+	gHostCallState.userRequestLineIndex = 0
+	userRequest, found := agentChatUserRequestTake()
+}

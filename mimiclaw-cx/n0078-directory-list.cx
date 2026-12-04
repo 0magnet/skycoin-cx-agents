@@ -1,0 +1,34 @@
+package main
+
+import "sys/string"
+import "sys/osproc"
+
+// directoryList is the file system host call for listing the files of
+// /spiffs, the port of opendir and readdir. SPIFFS is flat, so the paths
+// are the files below /spiffs in byte order. backendstore listdir lists
+// them live, without the /spiffs/ the paths start with.
+func directoryList() (paths []AgentFileSystemPathSandboxText, found bool) { global gHostCallState, HostCallModeReplay, HostCallModeRecord
+	var listing str = ""
+	if gHostCallState.mode == HostCallModeReplay || (gHostCallState.resuming && gHostCallState.recordingLineIndex < len(gHostCallState.recordingLines)) {
+		var fields []str = recordingLineTake(HostCallKindDirectoryList, 4)
+		found = string.EqualityByByteValue(fields[2], agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeOk).AgentHostCallRecordingEscapedTextStr)
+		listing = fields[3]
+	} else {
+		runError, exitCode, output := osproc.Run(textJoin([]str{gHostCallState.hostClientCommand.AgentHostCallCommandLineTextStr, " listdir -root spiffs"}), 0, 300000, ".")
+		found = runError == 0 && exitCode == 0
+		if found {
+			listing = output
+		}
+		if gHostCallState.mode == HostCallModeRecord {
+			var outcome i32 = AgentHostCallRecordingOutcomeFailed
+			if found {
+				outcome = AgentHostCallRecordingOutcomeOk
+			}
+			recordingLineAppend([]str{hostCallKindNameFormat(HostCallKindDirectoryList).AgentHostCallKindNameStr, "/spiffs", agentHostCallRecordingOutcomeWordFormat(outcome).AgentHostCallRecordingEscapedTextStr, listing})
+		}
+	}
+	var listingLines []str = textLinesSplit(listing)
+	for i := 0; i < len(listingLines); i++ {
+		paths = append(paths, AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: string.Concatenation("/spiffs/", listingLines[i])})
+	}
+}

@@ -1147,7 +1147,7 @@ At skycoin-cx main c673902f these are fixed, and the ports keep their
 workaround until they are moved off it:
 
 - `printf` and `sprintf` expanded backslash escapes inside `%s`
-  arguments. The port builds text with `joinStrings` and prints with
+  arguments. The port builds text with `textJoin` and prints with
   `string.PrintLine`.
 - String literals with `\x41`, `\u0041` or `\U00000041` did not compile, so
   the byte table uses octal escapes such as `"\101"`.

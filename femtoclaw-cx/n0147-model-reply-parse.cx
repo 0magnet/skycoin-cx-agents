@@ -44,7 +44,7 @@ func modelReplyParse(response AgentModelResponseJsonText) (reply AgentModelReply
 		callType, callTypeFound := jsonMemberString(tree, block, "type", false)
 		if callTypeFound && string.EqualityByByteValue(callType, "tool_use") {
 			if len(reply.calls) >= FemtoAgentBuiltinToolCallMaximumCount {
-				jsonReport(tree.context, joinStrings([]str{"a tool_use past the limit of ", i32.str(FemtoAgentBuiltinToolCallMaximumCount), " calls is dropped"}))
+				jsonReport(tree.context, textJoin([]str{"a tool_use past the limit of ", i32.str(FemtoAgentBuiltinToolCallMaximumCount), " calls is dropped"}))
 				return
 			}
 			var call AgentBuiltinToolCall

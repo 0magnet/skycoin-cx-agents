@@ -26,6 +26,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
 )
 
 const (
@@ -295,7 +297,7 @@ func piToolCallsApply(tape []byte, spiffs string) error {
 		if len(fields) != 3 {
 			continue
 		}
-		body := []byte(unescapeField(fields[2]))
+		body := []byte(agenttrace.TapeUnescape(fields[2]))
 		switch fields[0] {
 		case "net-request":
 			requests = append(requests, body)

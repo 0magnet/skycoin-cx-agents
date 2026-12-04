@@ -22,6 +22,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
 )
 
 const (
@@ -205,7 +207,7 @@ func codeToolCheckOutput(c *config, spiffs, taskName string) string {
 		fields := strings.Split(line, "\t")
 		title := strings.TrimSpace(fields[0] + " " + fields[1])
 		if fields[0] == "contains" || fields[0] == "lacks" {
-			title += " '" + unescapeField(fields[2]) + "'"
+			title += " '" + agenttrace.TapeUnescape(fields[2]) + "'"
 		}
 		err := codeToolCheckRun(c, taskName, copyDir, line, fields)
 		if err == nil {
@@ -244,7 +246,7 @@ func codeToolCheckRun(c *config, taskName, tree, line string, fields []string) e
 			return fmt.Errorf("%s is missing", f)
 		}
 	}
-	want := strings.TrimRight(unescapeField(fields[2]), "\n")
+	want := strings.TrimRight(agenttrace.TapeUnescape(fields[2]), "\n")
 	stdout, stderr, exit, err := cxProgramRun(c, tree, files, nil)
 	if err != nil {
 		detail := textCut(stderr, 2000)
@@ -343,7 +345,7 @@ func codeToolsRan(tape []byte) bool {
 				Name string `json:"name"`
 			} `json:"content"`
 		}
-		if json.Unmarshal([]byte(unescapeField(fields[2])), &reply) != nil {
+		if json.Unmarshal([]byte(agenttrace.TapeUnescape(fields[2])), &reply) != nil {
 			continue
 		}
 		for _, block := range reply.Content {

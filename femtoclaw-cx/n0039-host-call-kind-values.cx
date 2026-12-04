@@ -1,0 +1,18 @@
+package main
+
+// HostCallKind is the kind of host call a tape record holds.
+// hostCallKindNameFormat gives the word the tape holds for it. A word that
+// is no kind, or the end of the tape, is HostCallKindUnknown.
+const (
+	HostCallKindInbound = iota
+	HostCallKindInboundEnd
+	HostCallKindFileRead
+	HostCallKindFileWrite
+	HostCallKindFileAppend
+	HostCallKindDirectoryList
+	HostCallKindClock
+	HostCallKindNetRequest
+	HostCallKindNetReply
+	HostCallKindToolRun
+	HostCallKindUnknown
+)

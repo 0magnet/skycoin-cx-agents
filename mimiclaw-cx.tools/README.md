@@ -96,24 +96,24 @@ same path.
 
 | Reference file : function | Port file |
 |---|---|
-| (new) one-field types, one per kind of text, so no meaningful text is a bare str | n0001 to n0034 |
-| (new) code sets: tool kinds, esp_err_t names, recording outcomes, conversation roles, ++name arguments, tape record kinds, host call modes | n0035 to n0041 |
-| mimi_config.h, bus/message_bus.h channel names | n0042-configuration-values.cx |
-| (new) text building without sprintf | n0043-join-strings.cx |
-| (new) host calls: state, byte table, tape | n0044 to n0067 |
-| harness.c : code_tool_enabled, ++code-tools-enabled read once into two bools | n0068-text-comma-list-contains.cx |
-| (new) port-report.txt, the reports of what C passes over | n0057-port-report-values.cx, n0058-port-report.cx |
-| llm/llm_proxy.c : llm_api_url, the fixed Anthropic URL in MimiModelEndpointUrl, sent to the backend with the same path | n0070-model-backend-endpoint-url-build.cx |
-| (new) host call setup and finish | n0069-host-call-mode-resolve.cx, n0071-host-calls-setup.cx, n0072-host-calls-finish.cx |
-| (new) file host call | n0073-file-read.cx, n0074-file-append-open.cx, n0075-file-append.cx, n0076-file-write.cx |
-| (new) directory host call, the port of opendir and readdir on SPIFFS | n0077-directory-list.cx |
-| (new) clock host call, the port of `time(NULL)` | n0078-clock-seconds-read.cx |
-| (new) network host call for POST | n0079-model-request-live-post.cx, n0080-model-request-post.cx |
-| (new) network host call for HEAD | n0081-clock-server-date-live-read.cx, n0082-clock-server-date-read.cx |
-| bus/message_bus.h : mimi_msg_t | n0083-agent-chat-user-request.cx |
-| bus/message_bus.c : message_bus_pop_inbound (host call) | n0084-agent-chat-user-request-take.cx |
-| bus/message_bus.c : message_bus_pop_inbound, the strncpy into the request | n0085-agent-chat-user-request-fit.cx |
-| cJSON : parse into a tree, print unformatted, GetObjectItem, print_number, the shared JSON layer | n0086 to n0110 |
+| (new) one-field types, one per kind of text, so no meaningful text is a bare str | n0001 to n0035 |
+| (new) code sets: tool kinds, esp_err_t names, recording outcomes, conversation roles, ++name arguments, tape record kinds, host call modes | n0036 to n0042 |
+| mimi_config.h, bus/message_bus.h channel names | n0043-configuration-values.cx |
+| (new) text building without sprintf | n0044-text-join.cx |
+| (new) host calls: state, byte table, tape | n0045 to n0068 |
+| harness.c : code_tool_enabled, ++code-tools-enabled read once into two bools | n0069-text-comma-list-contains.cx |
+| (new) port-report.txt, the reports of what C passes over | n0058-port-report-values.cx, n0059-port-report-line-append.cx |
+| llm/llm_proxy.c : llm_api_url, the fixed Anthropic URL in MimiModelEndpointUrl, sent to the backend with the same path | n0071-model-backend-endpoint-url-build.cx |
+| (new) host call setup and finish | n0070-host-call-mode-resolve.cx, n0072-host-calls-setup.cx, n0073-host-calls-finish.cx |
+| (new) file host call | n0074-file-read.cx, n0075-file-append-open.cx, n0076-file-append.cx, n0077-file-write.cx |
+| (new) directory host call, the port of opendir and readdir on SPIFFS | n0078-directory-list.cx |
+| (new) clock host call, the port of `time(NULL)` | n0079-clock-seconds-read.cx |
+| (new) network host call for POST | n0080-model-request-live-post.cx, n0081-model-request-post.cx |
+| (new) network host call for HEAD | n0082-clock-server-date-live-read.cx, n0083-clock-server-date-read.cx |
+| bus/message_bus.h : mimi_msg_t | n0084-agent-chat-user-request.cx |
+| bus/message_bus.c : message_bus_pop_inbound (host call) | n0085-agent-chat-user-request-take.cx |
+| bus/message_bus.c : message_bus_pop_inbound, the strncpy into the request | n0086-agent-chat-user-request-fit.cx |
+| cJSON : parse into a tree, print unformatted, GetObjectItem, print_number, the shared JSON layer | n0087 to n0110 |
 | date_format.h : the shared date layer, yymmdd and yymmdd hhmmss on int32 time | n0111 to n0117 |
 | memory/memory_store.c : get_date_str and the daily note path | n0118-memory-daily-note-path-build.cx |
 | memory/memory_store.c : memory_read_long_term | n0119-memory-long-term-read.cx |
@@ -136,7 +136,7 @@ same path.
 | tools/tool_files.c : tool_read_file_execute | n0137-agent-builtin-tool-read-file-run.cx |
 | tools/tool_files.c : tool_write_file_execute | n0138-agent-builtin-tool-write-file-run.cx |
 | tools/tool_files.c : tool_edit_file_execute | n0139-agent-builtin-tool-edit-file-run.cx |
-| tools/tool_files.c : tool_list_dir_execute | n0140-agent-builtin-tool-list-dir-run.cx |
+| tools/tool_files.c : tool_list_dir_execute | n0140-agent-builtin-tool-list-directory-run.cx |
 | tools/tool_get_time.c : tool_get_time_execute, fetch_time_direct | n0141-agent-builtin-tool-get-current-time-run.cx |
 | (new) code tool host call, run_cx and check through backendstore tool, see microagents-cx.tools/README.md | n0142-code-tool-live-run.cx, n0143-code-tool-run.cx |
 | harness.c : tool stubs | n0144-agent-builtin-tool-unavailable-output-format.cx |

@@ -2,5 +2,5 @@ package main
 
 // Port of session_path of memory/session_mgr.c.
 func sessionFilePathBuild(conversationIdentifier AgentChatConversationIdentifier) (path AgentFileSystemPathSandboxText) { global FemtoSessionDirectoryPath
-	path.AgentFileSystemPathSandboxTextStr = joinStrings([]str{FemtoSessionDirectoryPath.AgentFileSystemPathSandboxTextStr, "/tg_", conversationIdentifier.AgentChatConversationIdentifierStr, ".jsonl"})
+	path.AgentFileSystemPathSandboxTextStr = textJoin([]str{FemtoSessionDirectoryPath.AgentFileSystemPathSandboxTextStr, "/tg_", conversationIdentifier.AgentChatConversationIdentifierStr, ".jsonl"})
 }

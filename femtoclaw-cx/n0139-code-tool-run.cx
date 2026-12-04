@@ -10,7 +10,7 @@ func codeToolRun(identifierName AgentBuiltinToolIdentifierName, input AgentBuilt
 		var fields []str = recordingLineTake(HostCallKindToolRun, 4)
 		// JSON outside the LLM path: (replay) tool-run record keyed by tool name and JSON input text; key it by tool id and typed arguments
 		if !string.EqualityByByteValue(fields[1], identifierName.AgentBuiltinToolIdentifierNameStr) || !string.EqualityByByteValue(fields[2], input.AgentBuiltinToolCallInputJsonTextStr) {
-			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: joinStrings([]str{"tool-run of ", identifierName.AgentBuiltinToolIdentifierNameStr, " ", input.AgentBuiltinToolCallInputJsonTextStr, ", the tape has ", fields[1], " ", fields[2]})})
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: textJoin([]str{"tool-run of ", identifierName.AgentBuiltinToolIdentifierNameStr, " ", input.AgentBuiltinToolCallInputJsonTextStr, ", the tape has ", fields[1], " ", fields[2]})})
 		}
 		output.AgentBuiltinToolCallOutputTextStr = fields[3]
 		return

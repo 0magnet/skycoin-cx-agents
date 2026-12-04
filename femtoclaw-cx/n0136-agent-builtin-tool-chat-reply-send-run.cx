@@ -34,5 +34,5 @@ func agentBuiltinToolChatReplySendRun(input AgentBuiltinToolCallInputJsonText) (
 		conversationIdentifier.AgentChatConversationIdentifierStr = string.SubstringByByteRange(conversationIdentifierText, 0, FemtoChatConversationIdentifierCapacityBytes - 1)
 	}
 	agentChatReplyPush(channel, conversationIdentifier, AgentChatReplyText{AgentChatReplyTextStr: replyText})
-	output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"OK: Message queued for delivery to ", channel.AgentChatChannelNameStr, ":", conversationIdentifier.AgentChatConversationIdentifierStr})
+	output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"OK: Message queued for delivery to ", channel.AgentChatChannelNameStr, ":", conversationIdentifier.AgentChatConversationIdentifierStr})
 }

@@ -152,6 +152,14 @@ func textOperation(kind string) string {
 	return strings.ToLower(kind)
 }
 
+var tapeEscapeReplacer = strings.NewReplacer(`\`, `\\`, "\n", `\n`, "\t", `\t`, "\r", `\r`)
+
+// TapeEscape writes the \\, \n, \t and \r escapes of a field of a tape,
+// the inverse of TapeUnescape.
+func TapeEscape(field string) string {
+	return tapeEscapeReplacer.Replace(field)
+}
+
 // TapeUnescape undoes the \n, \t, \r and \\ escapes of a field of a tape
 // or of the text trace of cx.
 func TapeUnescape(field string) string {

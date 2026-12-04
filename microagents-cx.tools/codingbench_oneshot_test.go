@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 
 	modelstub "github.com/skycoin/skycoin-cx-agents/modelstub-go"
 )
@@ -96,7 +98,7 @@ func TestPiToolCallsApply(t *testing.T) {
 	}
 	reply1 := `{"content":[{"type":"tool_use","id":"t1","name":"edit","input":{"path":"/spiffs/a.cx","edits":[{"oldText":"Helo","newText":"Hello"}]}},{"type":"tool_use","id":"t2","name":"write","input":{"path":"lib/b.cx","content":"b\n"}},{"type":"tool_use","id":"t3","name":"write","input":{"path":"/spiffs/c.cx","content":"c"}}]}`
 	request2 := `{"messages":[{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"},{"type":"tool_result","tool_use_id":"t2","content":"ok"},{"type":"tool_result","tool_use_id":"t3","content":"denied","is_error":true}]}]}`
-	tape := "net-request\tu\t{}\nnet-reply\t200\t" + escapeField(reply1) + "\nnet-request\tu\t" + escapeField(request2) + "\nnet-reply\t200\t{\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}\n"
+	tape := "net-request\tu\t{}\nnet-reply\t200\t" + agenttrace.TapeEscape(reply1) + "\nnet-request\tu\t" + agenttrace.TapeEscape(request2) + "\nnet-reply\t200\t{\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}\n"
 	if err := piToolCallsApply([]byte(tape), spiffs); err != nil {
 		t.Fatal(err)
 	}
