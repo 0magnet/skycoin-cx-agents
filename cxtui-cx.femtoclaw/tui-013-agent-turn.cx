@@ -1,0 +1,20 @@
+package main
+
+// tuiAgentTurn hands one typed request to femtoclaw through its inbound
+// host call, so record and replay keep working: live and record take the
+// request, and replay takes the recorded one instead.
+func tuiAgentTurn(text str) { global gTuiState, gHostCallState, TuiCodeDim, FemtoChatChannelTelegram
+	gTuiState.turns = gTuiState.turns + 1
+	gTuiState.turnModelRounds = 0
+	var lines []AgentHostCallRecordingEscapedText
+	lines = append(lines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: joinStrings([]str{FemtoChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", recordingFieldEscape(text)})})
+	gHostCallState.userRequestLines = lines
+	gHostCallState.userRequestLineIndex = 0
+	userRequest, found := agentChatUserRequestTake()
+	if !found {
+		tuiPrint(TuiCodeDim, "the tape holds no further message")
+		return
+	}
+	agentChatUserRequestAnswer(agentChatUserRequestFit(userRequest), agentBuiltinToolsJsonBuild(agentBuiltinToolDefinitionsBuild()))
+	tuiPrint(TuiCodeDim, joinStrings([]str{"turn ", i32.str(gTuiState.turns), " done after ", i32.str(gTuiState.turnModelRounds), " model rounds"}))
+}

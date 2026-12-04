@@ -108,7 +108,7 @@ func TestCodeToolDefinitionsInPorts(t *testing.T) {
 		return string(data)
 	}
 	ports := map[string][3]string{
-		"femtoclaw": {"femtoclaw-cx/n0081-tool-definitions.cx", "femtoclaw-cx/n0076-context-build-system-prompt.cx", "femtoclaw-c/n0027-main-tools-tool_registry.c"},
+		"femtoclaw": {"femtoclaw-cx/n0127-agent-builtin-tool-definitions-build.cx", "femtoclaw-cx/n0121-system-prompt-build.cx", "femtoclaw-c/n0027-main-tools-tool_registry.c"},
 		"mimiclaw":  {"mimiclaw-cx/n0084-tool-definitions.cx", "mimiclaw-cx/n0079-context-build-system-prompt.cx", "mimiclaw-c/n0026-main-tools-tool_registry.c"},
 	}
 	for agent, files := range ports {
@@ -200,7 +200,7 @@ func TestCodeToolNamesMatchedWhole(t *testing.T) {
 	c := realCX(t)
 	helpers := map[string][2]string{
 		"cx-agent":  {"cx-agent-cx/n0039-text-comma-list-contains.cx", "textCommaListContains"},
-		"femtoclaw": {"femtoclaw-cx/n0022-code-tool-enabled.cx", "codeToolEnabled"},
+		"femtoclaw": {"femtoclaw-cx/n0065-text-comma-list-contains.cx", "textCommaListContains"},
 		"mimiclaw":  {"mimiclaw-cx/n0022-code-tool-enabled.cx", "codeToolEnabled"},
 	}
 	cases := []struct {

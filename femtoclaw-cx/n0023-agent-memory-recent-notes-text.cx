@@ -1,0 +1,7 @@
+package main
+
+// AgentMemoryRecentNotesText is the daily notes of the last days joined by
+// --- lines, as memory_read_recent fills recent_buf.
+type AgentMemoryRecentNotesText struct {
+	AgentMemoryRecentNotesTextStr str
+}

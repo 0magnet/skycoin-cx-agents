@@ -1,0 +1,12 @@
+package main
+
+import "sys/string"
+
+// filePathLocalize maps an agent path such as /spiffs/config/SOUL.md to the
+// relative path spiffs/config/SOUL.md that the CX file sandbox accepts.
+func filePathLocalize(path AgentFileSystemPathSandboxText) (local AgentFileSystemPathHostText) {
+	local.AgentFileSystemPathHostTextStr = path.AgentFileSystemPathSandboxTextStr
+	if string.ByteIndexOfFirstSubstring(local.AgentFileSystemPathHostTextStr, "/") == 0 {
+		local.AgentFileSystemPathHostTextStr = string.SubstringByByteRange(local.AgentFileSystemPathHostTextStr, 1, string.ByteLength(local.AgentFileSystemPathHostTextStr))
+	}
+}
