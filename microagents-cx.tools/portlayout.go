@@ -1,9 +1,10 @@
 // Command portlayout checks the file layout rule R13 of an agent folder: each
 // file is named n0001-name.cx, numbered from 1 in byte order, or in the
 // system layout N00101-system-object.cx, and holds one function, one type
-// with its methods, or one group of constants or variables. It uses only
-// names declared in files that sort before it, so byte order is import
-// order and there are no cycles.
+// with its methods, the methods of one type declared earlier, or one
+// group of constants or variables. It uses only names declared in files
+// that sort before it, so byte order is import order and there are no
+// cycles.
 //
 //	portlayout DIR
 package main
@@ -22,6 +23,7 @@ var (
 	fileNamePattern       = regexp.MustCompile(`^n[0-9]{4}-[a-z0-9-]+\.cx$`)
 	systemFileNamePattern = regexp.MustCompile(`^N([0-9]{3})([0-9]{2})-([a-z0-9]+(?:-[a-z0-9]+)*)\.cx$`)
 	funcPattern           = regexp.MustCompile(`(?m)^func\s+([A-Za-z_][A-Za-z0-9_]*)`)
+	methodPattern         = regexp.MustCompile(`(?m)^func\s*\(\s*\w+\s+\*?([A-Za-z_][A-Za-z0-9_]*)\s*\)`)
 	typePattern           = regexp.MustCompile(`(?m)^type\s+([A-Za-z_][A-Za-z0-9_]*)`)
 	varPattern            = regexp.MustCompile(`(?m)^var\s+([A-Za-z_][A-Za-z0-9_]*)`)
 	constPattern          = regexp.MustCompile(`(?m)^const\s+([A-Za-z_][A-Za-z0-9_]*)`)
@@ -81,9 +83,10 @@ func portlayoutMain() {
 		}
 		single := (len(funcs) == 1 && len(types) == 0 && len(vars) == 0) ||
 			(len(types) == 1 && len(funcs) == 0 && len(vars) == 0) ||
-			(len(vars) >= 1 && len(funcs) == 0 && len(types) == 0)
+			(len(vars) >= 1 && len(funcs) == 0 && len(types) == 0) ||
+			(len(funcs) == 0 && len(types) == 0 && len(vars) == 0 && methodsOfOneType(code))
 		if !single {
-			problems = append(problems, fmt.Sprintf("%s: %d funcs, %d types, %d constants and vars; want one func, one type or one constant group", name, len(funcs), len(types), len(vars)))
+			problems = append(problems, fmt.Sprintf("%s: %d funcs, %d types, %d constants and vars; want one func, one type, the methods of one type or one constant group", name, len(funcs), len(types), len(vars)))
 		}
 		file := portFile{name: name, code: code}
 		for _, group := range [][][]string{funcs, types, vars} {
@@ -231,6 +234,18 @@ func fileListCheck(dir string, files []portFile) (problems []string) {
 
 // stripCommentsAndStrings blanks line comments and the contents of string
 // literals, so names inside them do not count as uses.
+// methodsOfOneType reports whether code holds methods and all of them have
+// the same receiver type: an operations file kept apart from its noun file.
+func methodsOfOneType(code string) bool {
+	methods := methodPattern.FindAllStringSubmatch(code, -1)
+	for _, m := range methods {
+		if m[1] != methods[0][1] {
+			return false
+		}
+	}
+	return len(methods) > 0
+}
+
 func stripCommentsAndStrings(source string) string {
 	var out strings.Builder
 	for i := 0; i < len(source); i++ {

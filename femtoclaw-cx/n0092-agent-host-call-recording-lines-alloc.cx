@@ -1,0 +1,15 @@
+package main
+
+// agentHostCallRecordingLinesAlloc adds each line of tape text, the tape a
+// replay or a resume reads, to the tape lines of the one AgentState.
+func agentHostCallRecordingLinesAlloc(text str) { global gAgentState
+	var lines []AgentHostCallRecordingEscapedText = recordingLinesSplit(text)
+	for i := 0; i < len(lines); i++ {
+		if gAgentState.hostCallRecordingLineMgn.Full() {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: textJoin([]str{"the tape holds more than ", i32.str(gAgentState.hostCallRecordingLineMgn.Cap()), " records"})})
+		}
+		var lineGid AgentHostCallRecordingLineGid = gAgentState.hostCallRecordingLineMgn.Alloc()
+		var line *AgentHostCallRecordingLineDef = gAgentState.hostCallRecordingLineMgn.Get(lineGid)
+		line.lineEscapedText = lines[i]
+	}
+}

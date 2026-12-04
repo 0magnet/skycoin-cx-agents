@@ -10,11 +10,12 @@ func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, g
 	lines = append(lines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: textJoin([]str{FemtoChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", recordingFieldEscape(userRequest.AgentChatUserRequestTextStr)})})
 	gHostCallState.userRequestLines = lines
 	gHostCallState.userRequestLineIndex = 0
-	takenUserRequest, found := agentChatUserRequestTake()
+	userRequestGid, found := agentChatUserRequestTake()
 	if !found {
 		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")
 		return
 	}
-	agentChatUserRequestAnswer(agentChatUserRequestFit(takenUserRequest), agentBuiltinToolsJsonBuild(agentBuiltinToolDefinitionsBuild()))
+	agentChatUserRequestFit(userRequestGid)
+	agentChatUserRequestAnswer(userRequestGid, agentBuiltinToolsJsonBuild())
 	tuiLinePrint(TuiTerminalEscapeDim, textJoin([]str{"turn ", i32.str(gTuiState.turnCount), " done after ", i32.str(gTuiState.turnModelRoundCount), " model rounds"}))
 }

@@ -1,0 +1,10 @@
+package main
+
+// Append adds gid as the last entry.
+func (order *AgentLlmConversationEntryOrder) Append(gid AgentLlmConversationEntryGid) {
+	if order.entryCount >= 64 {
+		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "AgentLlmConversationEntryOrder is full"})
+	}
+	order.entryGids[order.entryCount] = gid
+	order.entryCount = order.entryCount + 1
+}
