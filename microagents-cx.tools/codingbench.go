@@ -57,7 +57,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -67,6 +66,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 )
 
 // agents are the agents with file tools. zclaw has none and is reported so.
@@ -942,7 +944,7 @@ func tapeInboundMessage(tape []byte) (string, bool) {
 	for _, line := range strings.Split(string(tape), "\n") {
 		fields := strings.Split(line, "\t")
 		if (len(fields) == 4 || len(fields) == 5) && fields[0] == "inbound" {
-			return unescapeField(fields[len(fields)-1]), true
+			return agenttrace.TapeUnescape(fields[len(fields)-1]), true
 		}
 	}
 	return "", false
@@ -1050,33 +1052,6 @@ func taskMessage(c *config, task, agent string) (string, error) {
 	return message + " " + strings.Join(parts, " [[then]] "), nil
 }
 
-// escapeField escapes a line of inbound.txt.
-func escapeField(s string) string {
-	return strings.NewReplacer(`\`, `\\`, "\n", `\n`, "\t", `\t`, "\r", `\r`).Replace(s)
-}
-
-func unescapeField(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' && i+1 < len(s) {
-			i++
-			switch s[i] {
-			case 'n':
-				b.WriteByte('\n')
-			case 't':
-				b.WriteByte('\t')
-			case 'r':
-				b.WriteByte('\r')
-			default:
-				b.WriteByte(s[i])
-			}
-			continue
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
-}
-
 // tapeMetrics counts the model turns, the tool calls the model asked for,
 // and the request and reply bytes on a tape.
 func tapeMetrics(tape []byte) (turns, calls, sent, received int) {
@@ -1088,9 +1063,9 @@ func tapeMetrics(tape []byte) (turns, calls, sent, received int) {
 		switch fields[0] {
 		case "net-request":
 			turns++
-			sent += len(unescapeField(fields[2]))
+			sent += len(agenttrace.TapeUnescape(fields[2]))
 		case "net-reply":
-			body := unescapeField(fields[2])
+			body := agenttrace.TapeUnescape(fields[2])
 			received += len(body)
 			var reply struct {
 				Content []struct {
@@ -1136,7 +1111,7 @@ func checksRun(c *config, task, tree, report string, ran bool) error {
 			reportChecked = true
 		case strings.HasPrefix(fields[0], "answer-"):
 			if workErr == nil {
-				workErr = answerCheck(fields[0], unescapeField(fields[2]), report)
+				workErr = answerCheck(fields[0], agenttrace.TapeUnescape(fields[2]), report)
 			}
 		case workErr == nil:
 			workErr = checkRun(c, task, tree, line, fields)
@@ -1156,7 +1131,7 @@ func checksRun(c *config, task, tree, report string, ran bool) error {
 
 // checkRun runs one check of check.txt on tree.
 func checkRun(c *config, task, tree, line string, fields []string) error {
-	kind, files, want := fields[0], strings.Fields(fields[1]), strings.TrimRight(unescapeField(fields[2]), "\n")
+	kind, files, want := fields[0], strings.Fields(fields[1]), strings.TrimRight(agenttrace.TapeUnescape(fields[2]), "\n")
 	if kind == "script" {
 		if len(files) < 2 {
 			return fmt.Errorf("check.txt: script takes a fixture and the files to run in %q", line)

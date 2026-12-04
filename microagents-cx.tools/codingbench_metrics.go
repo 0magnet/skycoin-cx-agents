@@ -22,6 +22,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
 )
 
 // Harness names, in the order the reports list them.
@@ -66,13 +68,13 @@ func tapeRounds(tape []byte) []tapeRound {
 		}
 		switch fields[0] {
 		case "net-request":
-			rounds = append(rounds, tapeRound{sent: len(unescapeField(fields[2]))})
+			rounds = append(rounds, tapeRound{sent: len(agenttrace.TapeUnescape(fields[2]))})
 		case "net-reply":
 			if len(rounds) == 0 {
 				continue
 			}
 			r := &rounds[len(rounds)-1]
-			body := unescapeField(fields[2])
+			body := agenttrace.TapeUnescape(fields[2])
 			r.received = len(body)
 			var reply struct {
 				Model   string `json:"model"`

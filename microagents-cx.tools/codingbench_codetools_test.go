@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
 )
 
 // TestCodeToolRunCx checks the output of run_cx, its path checks, and that
@@ -178,7 +180,7 @@ func TestCodeToolsScriptedStep(t *testing.T) {
 // counts, from a port's tape and from pi's alike.
 func TestCodeToolsRan(t *testing.T) {
 	reply := func(name string) string {
-		return "net-reply\t200\t" + escapeField(`{"content":[{"type":"text","text":"x"},{"type":"tool_use","name":"`+name+`","input":{}}]}`)
+		return "net-reply\t200\t" + agenttrace.TapeEscape(`{"content":[{"type":"text","text":"x"},{"type":"tool_use","name":"`+name+`","input":{}}]}`)
 	}
 	for tape, want := range map[string]bool{
 		reply("write_file") + "\n" + reply("check"): true,

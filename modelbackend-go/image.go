@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
 )
 
 // An agent attaches an image to a message with a reference block in its
@@ -146,7 +148,7 @@ func ImageTapeCheck(tape []byte, root string) error {
 			problems = append(problems, fmt.Sprintf("a net-image record has %d fields, want 5", len(fields)))
 			continue
 		}
-		path, want := tapeFieldUnescape(fields[1]), fields[2]
+		path, want := agenttrace.TapeUnescape(fields[1]), fields[2]
 		_, image, err := ImageRead(root, path)
 		switch {
 		case err != nil:
@@ -159,9 +161,4 @@ func ImageTapeCheck(tape []byte, root string) error {
 		return errors.New(strings.Join(problems, "; "))
 	}
 	return nil
-}
-
-// tapeFieldUnescape undoes the tape escapes \n, \t, \r and \\.
-func tapeFieldUnescape(s string) string {
-	return strings.NewReplacer(`\\`, `\`, `\n`, "\n", `\t`, "\t", `\r`, "\r").Replace(s)
 }

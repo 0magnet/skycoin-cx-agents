@@ -499,17 +499,13 @@ func (s *server) checkSave(check *api.Check) error {
 	var lines bytes.Buffer
 	for _, group := range [][]api.CheckValues{check.Original, check.Results} {
 		for _, v := range group {
-			fmt.Fprintf(&lines, "%s\t%d\t%d\t%d\t%s\t%v\t%s\t%s\t%s\t%v\t%s\t%f\n", v.Executor, v.Repeat, v.Turn, v.ExitCode, v.StdoutHash, v.ReadThrough, v.TreeHash, v.ChainHash, v.RecordHead, v.Same, agenttraceEscape(v.Message), v.Seconds)
+			fmt.Fprintf(&lines, "%s\t%d\t%d\t%d\t%s\t%v\t%s\t%s\t%s\t%v\t%s\t%f\n", v.Executor, v.Repeat, v.Turn, v.ExitCode, v.StdoutHash, v.ReadThrough, v.TreeHash, v.ChainHash, v.RecordHead, v.Same, agenttrace.TapeEscape(v.Message), v.Seconds)
 		}
 	}
 	s.mu.Unlock()
 	content := append(record.bytes(), '\n')
 	content = append(content, lines.Bytes()...)
-	return fileWriteAtomic(filepath.Join(s.dataDir, "checks", check.ID+".txt"), content, 0o600)
-}
-
-func agenttraceEscape(text string) string {
-	return strings.NewReplacer("\\", "\\\\", "\t", "\\t", "\n", "\\n", "\r", "\\r").Replace(text)
+	return fileWriteAtomic(filepath.Join(s.dataDir, "checks", check.ID+".txt"), content)
 }
 
 func (s *server) checkRead(id string) (*api.Check, error) {

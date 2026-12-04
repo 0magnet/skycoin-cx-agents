@@ -133,7 +133,7 @@ func (s *server) exportCache(info api.Run) ([]byte, error) {
 			continue
 		}
 		fmt.Fprintf(&out, "%s\t%d\t%s\t%s\t%s\t%s\t%s\n", key, entry.status, entry.backend, entry.model, strconv.FormatFloat(entry.costUSD, 'f', -1, 64),
-			agenttraceEscape(string(entry.request)), agenttraceEscape(string(entry.reply)))
+			agenttrace.TapeEscape(string(entry.request)), agenttrace.TapeEscape(string(entry.reply)))
 	}
 	return out.Bytes(), nil
 }

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
 )
 
 func TestStrictJSONCheck(t *testing.T) {
@@ -42,7 +44,7 @@ func TestTapeJSONIsStrict(t *testing.T) {
 		var inbound strings.Builder
 		for _, line := range strings.Split(string(data), "\n") {
 			if strings.HasPrefix(line, "inbound\t") {
-				inbound.WriteString(TapeUnescape(line))
+				inbound.WriteString(agenttrace.TapeUnescape(line))
 			}
 		}
 		for n, line := range strings.Split(string(data), "\n") {
@@ -55,7 +57,7 @@ func TestTapeJSONIsStrict(t *testing.T) {
 			if !jsonText {
 				continue
 			}
-			body := TapeUnescape(fields[2])
+			body := agenttrace.TapeUnescape(fields[2])
 			checked++
 			if err := StrictJSONCheck(body); err != nil {
 				if fields[0] == "net-reply" && strings.Contains(inbound.String(), "[[raw "+fields[1]+" "+body) {

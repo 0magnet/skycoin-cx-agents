@@ -34,7 +34,7 @@ func (s *server) objectWrite(content []byte) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return "", err
 	}
-	return hash, fileWriteAtomic(path, content, 0o600)
+	return hash, fileWriteAtomic(path, content)
 }
 
 func (s *server) objectRead(hash string) ([]byte, error) {
@@ -118,7 +118,7 @@ func (s *server) snapshotTake(sandbox string) (string, error) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return "", err
 		}
-		if err := fileWriteAtomic(path, text, 0o600); err != nil {
+		if err := fileWriteAtomic(path, text); err != nil {
 			return "", err
 		}
 	}

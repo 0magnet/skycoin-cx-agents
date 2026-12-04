@@ -7,7 +7,6 @@ package main
 
 import (
 	"encoding/json"
-	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -16,6 +15,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 
 	bolt "go.etcd.io/bbolt"
 )
@@ -181,7 +183,7 @@ func TestCheckToolNeverShowsHiddenFixtures(t *testing.T) {
 		var secrets []string
 		for _, line := range strings.Split(string(checks), "\n") {
 			if fields := strings.Split(line, "\t"); len(fields) == 3 && fields[0] == "script" {
-				secrets = append(secrets, strings.Split(unescapeField(fields[2]), "\n")...)
+				secrets = append(secrets, strings.Split(agenttrace.TapeUnescape(fields[2]), "\n")...)
 			}
 		}
 		if len(secrets) == 0 {
@@ -328,12 +330,12 @@ func tapeToolOutputs(t *testing.T, tape []byte, agent string) []string {
 		fields := strings.Split(line, "\t")
 		switch {
 		case agent != agentPi && len(fields) == 4 && fields[0] == "tool-run":
-			outputs = append(outputs, unescapeField(fields[3]))
+			outputs = append(outputs, agenttrace.TapeUnescape(fields[3]))
 		case agent == agentPi && len(fields) == 3 && fields[0] == "net-reply":
 			var reply struct {
 				Content []struct{ Type, ID, Name string } `json:"content"`
 			}
-			json.Unmarshal([]byte(unescapeField(fields[2])), &reply)
+			json.Unmarshal([]byte(agenttrace.TapeUnescape(fields[2])), &reply)
 			for _, b := range reply.Content {
 				if b.Type == "tool_use" && (b.Name == codeToolRunCx || b.Name == codeToolCheck) {
 					ids[b.ID] = true
@@ -343,7 +345,7 @@ func tapeToolOutputs(t *testing.T, tape []byte, agent string) []string {
 			var request struct {
 				Messages []struct{ Content json.RawMessage } `json:"messages"`
 			}
-			if err := json.Unmarshal([]byte(unescapeField(fields[2])), &request); err != nil || len(request.Messages) == 0 {
+			if err := json.Unmarshal([]byte(agenttrace.TapeUnescape(fields[2])), &request); err != nil || len(request.Messages) == 0 {
 				t.Fatalf("pi request: %v", err)
 			}
 			var blocks []struct {
@@ -383,7 +385,7 @@ func tapeToolDefinitions(t *testing.T, tape []byte) []codeToolDefinition {
 		var request struct {
 			Tools []codeToolDefinition `json:"tools"`
 		}
-		if err := json.Unmarshal([]byte(unescapeField(fields[2])), &request); err != nil {
+		if err := json.Unmarshal([]byte(agenttrace.TapeUnescape(fields[2])), &request); err != nil {
 			t.Fatal(err)
 		}
 		var defs []codeToolDefinition
@@ -640,7 +642,7 @@ func TestMalformedModelReplies(t *testing.T) {
 		``,
 	}
 	for _, reply := range replies {
-		tape := []byte("net-request\turl\t{\"messages\":[{\"role\":\"user\",\"content\":\"go\"}]}\nnet-reply\t200\t" + escapeField(reply) + "\nnet-request\turl\t{\"messages\":[{\"role\":\"user\",\"content\":[]}]}\n")
+		tape := []byte("net-request\turl\t{\"messages\":[{\"role\":\"user\",\"content\":\"go\"}]}\nnet-reply\t200\t" + agenttrace.TapeEscape(reply) + "\nnet-request\turl\t{\"messages\":[{\"role\":\"user\",\"content\":[]}]}\n")
 		turns, calls, _, _ := tapeMetrics(tape)
 		if turns != 2 || calls > 1 {
 			t.Errorf("%q: %d turns, %d calls", reply, turns, calls)

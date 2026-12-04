@@ -130,9 +130,9 @@ func (s *server) historyAppend(sandbox, source, before, after string) error {
 	return err
 }
 
-// historyTurnStart takes the snapshot of spiffs/ before turn n. History
+// historyTurnStart takes the snapshot of spiffs/ before a turn. History
 // off takes none, so a checkpoint of it cannot put the folder back.
-func (s *server) historyTurnStart(info api.Run, n int) (string, error) {
+func (s *server) historyTurnStart(info api.Run) (string, error) {
 	if s.historyLevel(info.Sandbox) == api.HistoryOff {
 		return "", nil
 	}
