@@ -1,0 +1,18 @@
+package main
+
+import "run"
+
+// agentLlmConversationEntryAppend allocates an entry of role and kind,
+// appends it to order and returns its Gid.
+func agentLlmConversationEntryAppend(order *AgentLlmConversationEntryOrder, entries *AgentLlmConversationEntryMgn, role i32, kind i32) (gid AgentLlmConversationEntryGid) {
+	var index i32 = order.entryCount
+	if index >= AgentLlmConversationEntryCapacity || entries.Full() {
+		run.Abort("the conversation is full")
+	}
+	gid = entries.Alloc()
+	var entry *AgentLlmConversationEntryDef = entries.Get(gid)
+	entry.roleCode = role
+	entry.kindCode = kind
+	order.entryGids[index] = gid
+	order.entryCount = index + 1
+}

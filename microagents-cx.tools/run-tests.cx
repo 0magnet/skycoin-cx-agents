@@ -443,8 +443,13 @@ func testGenerated(agent str, test str, expected str) (passed bool) { global gMe
 
 // testFileLayout: one declaration per n0001-name.cx file, numbered in import
 // order (R13).
-func testFileLayout(agent str) (passed bool) { global gMessage, gDetail
-	code, output := run(joinStrings([]str{tool("portlayout"), " ", quote(repoPath(string.Concatenation(agent, "-cx")))}))
+func testFileLayout(agent str) (passed bool) {
+	passed = testFolderLayout(string.Concatenation(agent, "-cx"))
+}
+
+// testFolderLayout runs portlayout on one folder of the repository.
+func testFolderLayout(folder str) (passed bool) { global gMessage, gDetail
+	code, output := run(joinStrings([]str{tool("portlayout"), " ", quote(repoPath(folder))}))
 	passed = code == 0
 	if passed {
 		gMessage = lastLine(output)
@@ -482,6 +487,18 @@ func fileNames(folder str) (names []str) {
 	for i := 0; i < len(lines); i++ {
 		if !endsWith(lines[i], "/") {
 			names = append(names, lines[i])
+		}
+	}
+}
+
+// moduleFolderNames lists the module folders of an agent folder, the folders
+// named tN-name, without their slash.
+func moduleFolderNames(folder str) (names []str) {
+	listing, listed := os.DirectoryList(folder)
+	var lines []str = splitLines(listing)
+	for i := 0; i < len(lines); i++ {
+		if endsWith(lines[i], "/") && startsWith(lines[i], "t") {
+			names = append(names, string.SubstringByByteRange(lines[i], 0, string.ByteLength(lines[i]) - 1))
 		}
 	}
 }
@@ -603,6 +620,17 @@ func cxAgentPartTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilt
 			}
 		}
 	}
+	// Each module folder of cx-agent-cx, such as t0-texts, is its own package.
+	var modules []str = moduleFolderNames("cx-agent-cx")
+	for m := 0; m < len(modules); m++ {
+		var moduleFiles []str = fileNames(joinStrings([]str{"cx-agent-cx/", modules[m]}))
+		for i := 0; i < len(moduleFiles); i++ {
+			if endsWith(moduleFiles[i], ".cx") && !fileCopy(joinStrings([]str{"cx-agent-cx/", modules[m], "/", moduleFiles[i]}), joinStrings([]str{program, "/", modules[m], "/", moduleFiles[i]})) {
+				report("cx-agent/parts", false)
+				return
+			}
+		}
+	}
 	if !fileCopy("cx-agent-cx.test/part-tests.cx", string.Concatenation(program, "/part-tests.cx")) {
 		report("cx-agent/parts", false)
 		return
@@ -640,6 +668,10 @@ func cxAgentTestsRun() {
 	cxAgentPartTestsRun()
 	if selected("cx-agent/file-layout") {
 		report("cx-agent/file-layout", testFileLayout("cx-agent"))
+		var modules []str = moduleFolderNames("cx-agent-cx")
+		for m := 0; m < len(modules); m++ {
+			report(joinStrings([]str{"cx-agent/file-layout/", modules[m]}), testFolderLayout(joinStrings([]str{"cx-agent-cx/", modules[m]})))
+		}
 	}
 	var tests []str = []str{"replay-determinism", "replay-detects-divergence", "executors"}
 	for i := 0; i < len(tests); i++ {

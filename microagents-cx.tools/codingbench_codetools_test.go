@@ -200,10 +200,11 @@ func TestCodeToolsRan(t *testing.T) {
 // run_cx_extra, must not enable the tool, while run_cx,check enables both.
 func TestCodeToolNamesMatchedWhole(t *testing.T) {
 	c := realCX(t)
-	helpers := map[string][2]string{
-		"cx-agent":  {"cx-agent-cx/n0040-text-comma-list-contains.cx", "textCommaListContains"},
-		"femtoclaw": {"femtoclaw-cx/n0066-text-comma-list-contains.cx", "textCommaListContains"},
-		"mimiclaw":  {"mimiclaw-cx/n0069-text-comma-list-contains.cx", "textCommaListContains"},
+	// The third field names the module of a helper that is not in package main.
+	helpers := map[string][3]string{
+		"cx-agent":  {"cx-agent-cx/t0-texts/n0008-text-comma-list-contains.cx", "texts.CommaListContains", "texts"},
+		"femtoclaw": {"femtoclaw-cx/n0066-text-comma-list-contains.cx", "textCommaListContains", ""},
+		"mimiclaw":  {"mimiclaw-cx/n0069-text-comma-list-contains.cx", "textCommaListContains", ""},
 	}
 	cases := []struct {
 		list, name string
@@ -222,7 +223,11 @@ func TestCodeToolNamesMatchedWhole(t *testing.T) {
 	for agent, helper := range helpers {
 		programSource.Reset()
 		wantOutput.Reset()
-		programSource.WriteString("package main\n\nimport \"sys/string\"\n\nfunc main() {\n")
+		programSource.WriteString("package main\n\nimport \"sys/string\"\n")
+		if helper[2] != "" {
+			fmt.Fprintf(&programSource, "import %q\n", helper[2])
+		}
+		programSource.WriteString("\nfunc main() {\n")
 		for _, tc := range cases {
 			fmt.Fprintf(&programSource, "\tif %s(%q, %q) {\n\t\tstring.PrintLine(\"true\")\n\t} else {\n\t\tstring.PrintLine(\"false\")\n\t}\n", helper[1], tc.list, tc.name)
 			fmt.Fprintf(&wantOutput, "%t\n", tc.enabled)
@@ -233,8 +238,14 @@ func TestCodeToolNamesMatchedWhole(t *testing.T) {
 			t.Fatal(err)
 		}
 		dir := t.TempDir()
-		filesWrite(t, dir, map[string]string{"helper.cx": string(source), "main.cx": programSource.String()})
-		command := exec.Command(c.cx, "helper.cx", "main.cx")
+		helperPath := "helper.cx"
+		arguments := []string{"helper.cx", "main.cx"}
+		if helper[2] != "" {
+			helperPath = filepath.Join(helper[2], "helper.cx")
+			arguments = []string{"."}
+		}
+		filesWrite(t, dir, map[string]string{helperPath: string(source), "main.cx": programSource.String()})
+		command := exec.Command(c.cx, arguments...)
 		command.Dir = dir
 		out, err := command.CombinedOutput()
 		if err != nil {

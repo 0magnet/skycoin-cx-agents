@@ -1,0 +1,21 @@
+package main
+
+import "texts"
+import "sys/string"
+
+// agentBuiltinToolCallWriteFileRun runs write_file and returns its output.
+func agentBuiltinToolCallWriteFileRun(call *AgentBuiltinToolCallDef, accessLog *AgentWorkspaceFileAccessLogEntryMgn, recording *AgentRecording, lines *AgentHostCallRecordingLineMgn, fileSystem *AgentFileSystem, settings *AgentSettings) (output AgentBuiltinToolCallOutputText) {
+	if !call.pathPresent || !agentBuiltinToolPathValid(call.path) {
+		output.AgentBuiltinToolCallOutputTextStr = "Error: path must start with /spiffs/ and must not contain '..'"
+		return
+	}
+	if !call.fileContentPresent {
+		output.AgentBuiltinToolCallOutputTextStr = "Error: missing 'content' field"
+		return
+	}
+	if !agentWorkspaceFileWrite(accessLog, recording, lines, fileSystem, settings.hostCallMode, settings.replayFileWrites, call.path, call.fileContent) {
+		output.AgentBuiltinToolCallOutputTextStr = string.Concatenation("Error: cannot open file for writing: ", call.path.AgentFileSystemPathSandboxTextStr)
+		return
+	}
+	output.AgentBuiltinToolCallOutputTextStr = texts.Join([]str{"OK: wrote ", i32.str(string.ByteLength(call.fileContent.AgentFileSystemFileContentTextStr)), " bytes to ", call.path.AgentFileSystemPathSandboxTextStr})
+}

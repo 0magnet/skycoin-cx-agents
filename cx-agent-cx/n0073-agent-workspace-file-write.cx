@@ -1,0 +1,30 @@
+package main
+
+import "texts"
+import "sys/string"
+
+// agentWorkspaceFileWrite is the /spiffs write host call: it replaces the
+// file at path with content. A replay checks the write against the
+// recording and writes the file only with ++replay-file-writes=1.
+func agentWorkspaceFileWrite(accessLog *AgentWorkspaceFileAccessLogEntryMgn, recording *AgentRecording, lines *AgentHostCallRecordingLineMgn, fileSystem *AgentFileSystem, mode i32, replayFileWrites bool, path AgentFileSystemPathSandboxText, content AgentFileSystemFileContentText) (written bool) {
+	var expected AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
+	if mode != HostCallModeLive {
+		expected.AgentHostCallRecordingEscapedTextStr = texts.Join([]str{recording.PrefixFormat(HostCallKindFileWrite).AgentHostCallRecordingEscapedTextStr, texts.RecordingFieldEscape(path.AgentFileSystemPathSandboxTextStr), "\t", texts.RecordingFieldEscape(content.AgentFileSystemFileContentTextStr), "\t"})
+	}
+	if mode == HostCallModeReplay {
+		written = string.EqualityByByteValue(recording.Take(lines, HostCallKindFileWrite, expected).AgentHostCallRecordingEscapedTextStr, agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeOk).AgentHostCallRecordingEscapedTextStr)
+		if written && replayFileWrites {
+			written = fileSystem.TextWrite(filePathLocalize(path), content)
+		}
+	} else {
+		written = fileSystem.TextWrite(filePathLocalize(path), content)
+		if mode == HostCallModeRecord {
+			var outcome i32 = AgentHostCallRecordingOutcomeFailed
+			if written {
+				outcome = AgentHostCallRecordingOutcomeOk
+			}
+			recording.Append(lines, HostCallKindFileWrite, expected, agentHostCallRecordingOutcomeWordFormat(outcome))
+		}
+	}
+	agentWorkspaceFileAccessLogEntryAppend(accessLog, FileAccessKindWrite, path, string.ByteLength(content.AgentFileSystemFileContentTextStr), written)
+}

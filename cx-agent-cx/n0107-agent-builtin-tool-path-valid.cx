@@ -1,8 +1,0 @@
-package main
-
-import "sys/string"
-
-// agentBuiltinToolPathValid is validate_path of femtoclaw: below /spiffs/ and no "..".
-func agentBuiltinToolPathValid(path AgentFileSystemPathSandboxText) (valid bool) {
-	valid = textStartsWith(path.AgentFileSystemPathSandboxTextStr, "/spiffs/") && string.ByteIndexOfFirstSubstring(path.AgentFileSystemPathSandboxTextStr, "..") < 0
-}

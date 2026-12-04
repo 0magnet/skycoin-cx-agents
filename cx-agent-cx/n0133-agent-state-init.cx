@@ -1,0 +1,26 @@
+package main
+
+import "json"
+import "texts"
+
+// agentStateInit empties every manager of state and builds its constant
+// tables, the first thing main does. It reads no argument and no file.
+func agentStateInit(state *AgentState) {
+	state.chatUserRequestMgn.Init()
+	state.chatTurnMgn.Init()
+	state.llmConversationEntryMgn.Init()
+	state.builtinToolDefinitionMgn.Init()
+	state.builtinToolCallMgn.Init()
+	state.llmRequestMgn.Init()
+	state.llmReplyMgn.Init()
+	state.llmHttpCallTimingMgn.Init()
+	state.hostCallRecordingLineMgn.Init()
+	state.clockOverrideMgn.Init()
+	state.workspaceFileAccessLogEntryMgn.Init()
+	state.chatReplyMgn.Init()
+	state.textByteStringTable = texts.ByteTableBuild()
+	state.llmRequestJsonEscapeTable = json.StringEscapeTableBuild(state.textByteStringTable)
+	state.chatUserRequestsExhausted = false
+	state.chatTurnGid.AgentChatTurnGidI64 = 0L
+	state.clockOverrideCursor.nextIndex = 0
+}

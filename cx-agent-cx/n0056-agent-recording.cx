@@ -1,0 +1,138 @@
+package main
+
+import "run"
+import "texts"
+import "sys/string"
+
+// AgentRecording reads and writes the recording of a run: every host call
+// and its result, one line each, held in AgentHostCallRecordingLineMgn.
+// Record mode appends the lines and replay mode serves them back in order
+// from replayPosition. A line is the kind name of the host call and then
+// tab separated fields escaped by recordingFieldEscape. The format is
+// shared with femtoclaw, mimiclaw and zclaw, and codingbench and
+// backendstore read it.
+type AgentRecording struct {
+	replayPosition i32
+	kindNames [12]AgentHostCallKindName
+}
+
+// KindNamesSet fills the names of the host call kinds, once at start.
+func (recording *AgentRecording) KindNamesSet() {
+	recording.kindNames[HostCallKindInbound].AgentHostCallKindNameStr = "inbound"
+	recording.kindNames[HostCallKindInboundEnd].AgentHostCallKindNameStr = "inbound-end"
+	recording.kindNames[HostCallKindFileRead].AgentHostCallKindNameStr = "file-read"
+	recording.kindNames[HostCallKindFileWrite].AgentHostCallKindNameStr = "file-write"
+	recording.kindNames[HostCallKindFileAppend].AgentHostCallKindNameStr = "file-append"
+	recording.kindNames[HostCallKindDirectoryList].AgentHostCallKindNameStr = "dir-list"
+	recording.kindNames[HostCallKindClock].AgentHostCallKindNameStr = "clock"
+	recording.kindNames[HostCallKindNetRequest].AgentHostCallKindNameStr = "net-request"
+	recording.kindNames[HostCallKindNetReply].AgentHostCallKindNameStr = "net-reply"
+	recording.kindNames[HostCallKindToolRun].AgentHostCallKindNameStr = "tool-run"
+	recording.kindNames[HostCallKindNetImage].AgentHostCallKindNameStr = "net-image"
+	recording.kindNames[HostCallKindUnknown].AgentHostCallKindNameStr = "unknown"
+}
+
+// KindResolve returns the kind whose name name is, or HostCallKindUnknown.
+// It runs once per line when a recording loads.
+func (recording *AgentRecording) KindResolve(name AgentHostCallKindName) (kind i32) {
+	kind = HostCallKindUnknown
+	for kindIndex := 0; kindIndex < HostCallKindUnknown; kindIndex++ {
+		if string.EqualityByByteValue(recording.kindNames[kindIndex].AgentHostCallKindNameStr, name.AgentHostCallKindNameStr) {
+			kind = kindIndex
+			return
+		}
+	}
+}
+
+// LinesParse adds the lines of text, a recording that AgentStorage loaded
+// for a replay, the kind of each parsed once.
+func (recording *AgentRecording) LinesParse(lines *AgentHostCallRecordingLineMgn, text AgentFileSystemFileContentText) {
+	var length i32 = string.ByteLength(text.AgentFileSystemFileContentTextStr)
+	var start i32 = 0
+	for start < length {
+		var line str
+		var next i32
+		line, next = texts.LineRead(text.AgentFileSystemFileContentTextStr, start)
+		start = next
+		if string.ByteLength(line) > 0 {
+			if lines.Full() {
+				run.Abort(string.Concatenation("the tape holds more records than ", i32.str(RecordingLineCapacity)))
+			}
+			var tab i32 = string.ByteIndexOfFirstSubstring(line, "\t")
+			var name AgentHostCallKindName = AgentHostCallKindName{AgentHostCallKindNameStr: line}
+			if tab >= 0 {
+				name.AgentHostCallKindNameStr = string.SubstringByByteRange(line, 0, tab)
+			}
+			var parsed *AgentHostCallRecordingLineDef = lines.Get(lines.Alloc())
+			parsed.kindCode = recording.KindResolve(name)
+			parsed.lineEscapedText.AgentHostCallRecordingEscapedTextStr = line
+		}
+	}
+}
+
+// KindPeek returns the kind of the next line of a replay, or
+// HostCallKindUnknown at the end.
+func (recording *AgentRecording) KindPeek(lines *AgentHostCallRecordingLineMgn) (kind i32) {
+	var position i32 = recording.replayPosition
+	kind = HostCallKindUnknown
+	if position < lines.Len() {
+		var next *AgentHostCallRecordingLineDef = lines.Get(lines.GidOfSlot(position))
+		kind = next.kindCode
+	}
+}
+
+// Take reads the next line of a replay. It must be of kind and start
+// with expected, which is the kind name and the fields the agent knows,
+// each escaped and followed by its tab. It returns the rest of the line,
+// still escaped. Anything else means the replay left the recording.
+func (recording *AgentRecording) Take(lines *AgentHostCallRecordingLineMgn, kind i32, expected AgentHostCallRecordingEscapedText) (rest AgentHostCallRecordingEscapedText) {
+	var position i32 = recording.replayPosition
+	if position >= lines.Len() {
+		run.Abort(string.Concatenation("the tape ended, cx-agent asked for ", recording.kindNames[kind].AgentHostCallKindNameStr))
+	}
+	var recorded *AgentHostCallRecordingLineDef = lines.Get(lines.GidOfSlot(position))
+	var line AgentHostCallRecordingEscapedText = recorded.lineEscapedText
+	var recordedKind i32 = recorded.kindCode
+	if recordedKind != kind {
+		run.Abort(texts.Join([]str{"tape record ", i32.str(position + 1), " is '", recording.kindNames[recordedKind].AgentHostCallKindNameStr, "', cx-agent asked for '", recording.kindNames[kind].AgentHostCallKindNameStr, "'"}))
+	}
+	if !texts.StartsWith(line.AgentHostCallRecordingEscapedTextStr, expected.AgentHostCallRecordingEscapedTextStr) {
+		run.Abort(texts.Join([]str{"tape record ", i32.str(position + 1), " (", recording.kindNames[kind].AgentHostCallKindNameStr, ") differs from what cx-agent did at byte ", i32.str(texts.FirstDifferenceFind(line.AgentHostCallRecordingEscapedTextStr, expected.AgentHostCallRecordingEscapedTextStr)), " of the line"}))
+	}
+	rest.AgentHostCallRecordingEscapedTextStr = string.SubstringByByteRange(line.AgentHostCallRecordingEscapedTextStr, string.ByteLength(expected.AgentHostCallRecordingEscapedTextStr), string.ByteLength(line.AgentHostCallRecordingEscapedTextStr))
+	recording.replayPosition = position + 1
+}
+
+// Append adds a line to the recording: expected, as Take
+// takes it, followed by rest.
+func (recording *AgentRecording) Append(lines *AgentHostCallRecordingLineMgn, kind i32, expected AgentHostCallRecordingEscapedText, rest AgentHostCallRecordingEscapedText) {
+	if lines.Full() {
+		run.Abort(string.Concatenation("the recording holds more records than ", i32.str(RecordingLineCapacity)))
+	}
+	var appended *AgentHostCallRecordingLineDef = lines.Get(lines.Alloc())
+	appended.kindCode = kind
+	appended.lineEscapedText.AgentHostCallRecordingEscapedTextStr = string.Concatenation(expected.AgentHostCallRecordingEscapedTextStr, rest.AgentHostCallRecordingEscapedTextStr)
+}
+
+// PrefixFormat starts the expected text of a line: the kind name and its
+// tab.
+func (recording *AgentRecording) PrefixFormat(kind i32) (prefix AgentHostCallRecordingEscapedText) {
+	prefix.AgentHostCallRecordingEscapedTextStr = string.Concatenation(recording.kindNames[kind].AgentHostCallKindNameStr, "\t")
+}
+
+
+// KindSkip passes over the lines of kind at the replay position. The
+// net-image lines are skipped so: the client wrote them, and the host
+// checks them against the images before a replay starts.
+func (recording *AgentRecording) KindSkip(lines *AgentHostCallRecordingLineMgn, kind i32) {
+	for recording.KindPeek(lines) == kind {
+		recording.replayPosition = recording.replayPosition + 1
+	}
+}
+
+// FinishCheck stops a replay that did not read every line.
+func (recording *AgentRecording) FinishCheck(lines *AgentHostCallRecordingLineMgn) {
+	if recording.replayPosition != lines.Len() {
+		run.Abort(texts.Join([]str{"replay read ", i32.str(recording.replayPosition), " of ", i32.str(lines.Len()), " tape records"}))
+	}
+}

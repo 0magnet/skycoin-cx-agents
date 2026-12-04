@@ -1,0 +1,15 @@
+The files of the texts module of cx-agent-cx in import order, each with what it holds.
+
+The module is tier 0: it imports no other module of cx-agent-cx. It holds
+the helpers that work on plain str.
+
+n0001-text-replace-all.cx  This file holds the function ReplaceAll, which replaces every occurrence of a str.
+n0002-text-starts-with.cx  This file holds the function StartsWith, which tests a str prefix.
+n0003-text-join.cx  This file holds the function Join, which concatenates a []str.
+n0004-text-line-read.cx  This file holds the function LineRead, which returns the line that starts at a position and the start of the next.
+n0005-text-first-difference-find.cx  This file holds the function FirstDifferenceFind, which returns the first byte at which two strs differ.
+n0006-text-two-digits-format.cx  This file holds the function TwoDigitsFormat, which prints 0 to 99 as two digits.
+n0007-text-byte-table-build.cx  This file holds the function ByteTableBuild, which returns the 256 one byte strs, as vm has no byte to str conversion.
+n0008-text-comma-list-contains.cx  This file holds the function CommaListContains, which reports whether an item is one whole item of a comma separated list.
+n0009-text-recording-field-escape.cx  This file holds the function RecordingFieldEscape, which makes a text fit one tab separated field of a recording line.
+n0010-text-recording-field-unescape.cx  This file holds the function RecordingFieldUnescape, which undoes RecordingFieldEscape.

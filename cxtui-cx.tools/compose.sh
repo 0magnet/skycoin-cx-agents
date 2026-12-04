@@ -12,5 +12,13 @@ dir=${2:?usage: compose.sh femtoclaw|mimiclaw|zclaw|cx-agent DIR}
 mkdir -p "$dir"
 rm -f "$dir"/*.cx
 cp "$root/$agent-cx/"*.cx "$root/cxtui-cx/"*.cx "$dir/"
+# A module folder of the port, such as cx-agent-cx/t0-texts, is copied whole:
+# cx loads it as its own package.
+rm -rf "$dir"/t[0-9]*-*
+for module in "$root/$agent-cx"/t[0-9]*-*/; do
+	if [ -d "$module" ]; then
+		cp -R "$module" "$dir/"
+	fi
+done
 cp "$root/cxtui-cx.$agent/"*.cx "$dir/"
 cp "$root/cxtui-cx/tui-inbound-none.txt" "$root/cxtui-cx.programs/"*.cx.txt "$dir/"

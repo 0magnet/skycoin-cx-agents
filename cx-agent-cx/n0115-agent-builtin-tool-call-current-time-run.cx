@@ -1,8 +1,0 @@
-package main
-
-// agentBuiltinToolCallCurrentTimeRun runs get_current_time through the clock
-// host call and returns its output.
-func agentBuiltinToolCallCurrentTimeRun(overrides *AgentClockOverrideMgn, cursor *AgentClockOverrideCursor, recording *AgentRecording, lines *AgentHostCallRecordingLineMgn, mode i32) (output AgentBuiltinToolCallOutputText) {
-	var seconds i64 = agentClockSecondsRead(overrides, cursor, recording, lines, mode)
-	output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{clockTimestampFormat(seconds).AgentClockTimestampTextStr, " | epoch=", i64.str(seconds)})
-}

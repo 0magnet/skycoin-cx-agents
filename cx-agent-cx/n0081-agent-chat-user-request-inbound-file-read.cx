@@ -1,0 +1,38 @@
+package main
+
+import "run"
+import "texts"
+import "sys/string"
+
+// agentChatUserRequestInboundFileRead appends the user requests of the
+// ++inbound-file file at path to order, one per line, in live and record
+// mode.
+func agentChatUserRequestInboundFileRead(fileSystem *AgentFileSystem, order *AgentChatUserRequestOrder, requests *AgentChatUserRequestMgn, path AgentFileSystemPathHostText) {
+	text, found := fileSystem.TextRead(path)
+	if !found {
+		run.Abort(string.Concatenation("cannot read inbound messages ", path.AgentFileSystemPathHostTextStr))
+	}
+	var length i32 = string.ByteLength(text.AgentFileSystemFileContentTextStr)
+	var start i32 = 0
+	for start < length {
+		var line str
+		var next i32
+		line, next = texts.LineRead(text.AgentFileSystemFileContentTextStr, start)
+		start = next
+		if string.ByteLength(line) > 0 {
+			var firstTab i32 = string.ByteIndexOfFirstSubstring(line, "\t")
+			var rest AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
+			if firstTab >= 0 {
+				rest.AgentHostCallRecordingEscapedTextStr = string.SubstringByByteRange(line, firstTab + 1, string.ByteLength(line))
+			}
+			var secondTab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallRecordingEscapedTextStr, "\t")
+			if firstTab < 0 || secondTab < 0 {
+				run.Abort("an inbound line needs channel, chat id and content")
+			}
+			var channel AgentChatChannelName = AgentChatChannelName{AgentChatChannelNameStr: texts.RecordingFieldUnescape(string.SubstringByByteRange(line, 0, firstTab))}
+			var conversationIdentifier AgentChatConversationIdentifier = AgentChatConversationIdentifier{AgentChatConversationIdentifierStr: texts.RecordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, secondTab))}
+			var content AgentChatUserRequestText = AgentChatUserRequestText{AgentChatUserRequestTextStr: texts.RecordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, secondTab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr)))}
+			agentChatUserRequestOrderAppend(order, requests, channel, conversationIdentifier, content)
+		}
+	}
+}

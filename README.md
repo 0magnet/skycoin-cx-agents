@@ -152,7 +152,7 @@ carries meaning is held in a one-field struct named for what it holds, such as
 `AgentChatUserRequestText` or `AgentFileSystemPathSandboxText`, as CX takes no
 `type X str`. Only the text helpers work on plain str.
 
-`main` in `n0166-agent-main.cx` runs one single threaded tick loop like a
+`main` in `n0147-agent-main.cx` runs one single threaded tick loop like a
 game loop until the requests run out. Each tick calls seven systems in order,
 free update functions that hold no data: take a user request, build the LLM
 request, make the HTTP call, parse the reply, run the tool calls, end the

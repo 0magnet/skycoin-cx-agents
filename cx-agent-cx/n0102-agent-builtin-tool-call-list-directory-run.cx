@@ -1,0 +1,35 @@
+package main
+
+import "texts"
+import "sys/string"
+
+// agentBuiltinToolCallListDirectoryRun runs list_dir, filtered by the
+// prefix argument when the call has one, and returns its output.
+func agentBuiltinToolCallListDirectoryRun(call *AgentBuiltinToolCallDef, accessLog *AgentWorkspaceFileAccessLogEntryMgn, recording *AgentRecording, lines *AgentHostCallRecordingLineMgn, fileSystem *AgentFileSystem, settings *AgentSettings) (output AgentBuiltinToolCallOutputText) {
+	listing, listed := agentWorkspaceDirectoryList(accessLog, recording, lines, fileSystem, settings.hostCallMode, settings.hostClientCommand)
+	if !listed {
+		output.AgentBuiltinToolCallOutputTextStr = "Error: cannot open /spiffs directory"
+		return
+	}
+	var filtered bool = call.listPrefixPresent
+	var length i32 = string.ByteLength(listing.AgentFileSystemDirectoryListingTextStr)
+	var start i32 = 0
+	var found i32 = 0
+	output.AgentBuiltinToolCallOutputTextStr = ""
+	for start < length {
+		var line str
+		var next i32
+		line, next = texts.LineRead(listing.AgentFileSystemDirectoryListingTextStr, start)
+		start = next
+		if string.ByteLength(line) > 0 {
+			var path AgentFileSystemPathSandboxText = AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: string.Concatenation("/spiffs/", line)}
+			if !filtered || texts.StartsWith(path.AgentFileSystemPathSandboxTextStr, call.listPrefix.AgentFileSystemPathSandboxTextStr) {
+				output.AgentBuiltinToolCallOutputTextStr = texts.Join([]str{output.AgentBuiltinToolCallOutputTextStr, path.AgentFileSystemPathSandboxTextStr, "\n"})
+				found++
+			}
+		}
+	}
+	if found == 0 {
+		output.AgentBuiltinToolCallOutputTextStr = "(no files found)"
+	}
+}

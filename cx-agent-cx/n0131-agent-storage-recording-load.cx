@@ -1,0 +1,14 @@
+package main
+
+import "run"
+import "sys/string"
+
+// agentStorageRecordingLoad loads the recording file at path into lines,
+// for a replay.
+func agentStorageRecordingLoad(fileSystem *AgentFileSystem, recording *AgentRecording, lines *AgentHostCallRecordingLineMgn, path AgentFileSystemPathHostText) {
+	text, found := fileSystem.TextRead(path)
+	if !found {
+		run.Abort(string.Concatenation("cannot read tape ", path.AgentFileSystemPathHostTextStr))
+	}
+	recording.LinesParse(lines, text)
+}
