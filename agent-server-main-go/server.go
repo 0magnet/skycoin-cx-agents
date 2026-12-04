@@ -106,10 +106,6 @@ func serverOpen(options serverOptions) (*server, error) {
 	if s.turnRunner, err = turnRunnerMake(options.turnRunnerKind, s.cxPath); err != nil {
 		return nil, err
 	}
-	if options.turnRunnerKind == turnRunnerKindEmbedded {
-		// skycoin-cx runs one program per process, see turnRunnerEmbedded.
-		s.options.maxRuns = 1
-	}
 	s.version = serverVersion()
 	if err := s.backendsLoad(); err != nil {
 		return nil, err
