@@ -45,11 +45,6 @@ func (s *server) toolRun(r *run, name string, input []byte) (string, error) {
 		return "", api.ErrorMake(api.CodePolicyRefused, "run %s has no code tool %q", info.ID, name)
 	}
 	result := s.toolRunCx(info, input)
-	s.mu.Lock()
-	if r.turn != nil {
-		r.turn.totals.ToolRuns++
-	}
-	s.mu.Unlock()
 	s.toolEvent(r, result)
 	return result.output(), nil
 }

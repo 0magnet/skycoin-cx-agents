@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -219,8 +220,30 @@ func TestSandboxFiles(t *testing.T) {
 		t.Fatalf("show deleted: %v", err)
 	}
 	agents, err := client.AgentList()
-	if err != nil || len(agents) != 3 || agents[0].Name != "femtoclaw" || len(agents[0].CodeTools) != 2 {
+	if err != nil || len(agents) != 4 || agents[1].Name != "femtoclaw" || len(agents[1].CodeTools) != 2 {
 		t.Fatalf("agents %+v, %v", agents, err)
+	}
+}
+
+// TestAgentsLoadCxAgent wants cx-agent listed first, from its tiered
+// folder, with its tools and the ++ arguments its settings reader takes.
+func TestAgentsLoadCxAgent(t *testing.T) {
+	s, h := serverTest(t, cxFake(t))
+	agents, err := api.ClientMake(h.URL, s.token).AgentList()
+	if err != nil || len(agents) == 0 || agents[0].Name != "cx-agent" {
+		t.Fatalf("agents %+v, %v", agents, err)
+	}
+	agent := agents[0]
+	if !slices.Equal(agent.CodeTools, []string{"check", "run_cx"}) || !slices.Contains(agent.Tools, "write_file") {
+		t.Fatalf("cx-agent tools %v, code tools %v", agent.Tools, agent.CodeTools)
+	}
+	for _, argument := range []string{"task", "host-calls", "recording-file", "replay-file-writes", "code-tools-enabled"} {
+		if !slices.Contains(agent.Arguments, argument) {
+			t.Errorf("cx-agent arguments %v lack %s", agent.Arguments, argument)
+		}
+	}
+	if folder := s.agentFolder("cx-agent"); filepath.Base(folder) != "t0-cx-agent-cx" {
+		t.Fatalf("cx-agent folder %s", folder)
 	}
 }
 

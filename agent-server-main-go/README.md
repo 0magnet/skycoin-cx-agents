@@ -1,6 +1,6 @@
 # agent-server
 
-`agent-server` runs the CX micro agents (femtoclaw, mimiclaw, zclaw) in
+`agent-server` runs the CX agents (cx-agent, femtoclaw, mimiclaw, zclaw) in
 sandboxes. It is the only program that starts cx and tool processes and the
 only one that reads model keys. `agent-server-cli` and the web GUI are two
 clients of its HTTP API, and every GUI operation is a CLI command too.

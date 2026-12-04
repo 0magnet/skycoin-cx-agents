@@ -69,9 +69,6 @@ func TestTurnRunnerTapeIdentity(t *testing.T) {
 	if _, err := os.Stat(cx); err != nil {
 		t.Skip("no cx at ../build/microagents/cx, make cx builds it")
 	}
-	agentNamesSaved := agentNamesKnown
-	agentNamesKnown = append([]string{"cx-agent"}, agentNamesKnown...)
-	t.Cleanup(func() { agentNamesKnown = agentNamesSaved })
 	for _, c := range turnRunnerCases {
 		for _, executor := range []string{api.ExecutorOld, api.ExecutorAuto} {
 			for _, checkpoint := range []bool{false, true} {
@@ -272,9 +269,6 @@ func turnRunnerCxFind(t *testing.T) string {
 // process runner.
 func TestTurnRunnerEmbeddedConcurrent(t *testing.T) {
 	cx := turnRunnerCxFind(t)
-	agentNamesSaved := agentNamesKnown
-	agentNamesKnown = append([]string{"cx-agent"}, agentNamesKnown...)
-	t.Cleanup(func() { agentNamesKnown = agentNamesSaved })
 	cases := make([]turnRunnerCase, len(turnRunnerCases))
 	for i, c := range turnRunnerCases {
 		c.messages = c.messages[:1]

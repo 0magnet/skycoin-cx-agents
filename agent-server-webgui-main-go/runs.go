@@ -239,8 +239,37 @@ func turnsView(body js.Value, run api.Run) {
 		childrenAdd(body, h("div", attrs{"class": "card"},
 			h("div", attrs{"class": "meta"}, head),
 			h("div", attrs{"class": "msg user"}, t.Message),
-			h("div", attrs{"class": "msg bot", "data-test": "answer"}, t.Answer)))
+			h("div", attrs{"class": "msg bot", "data-test": "answer"}, turnAnswerText(t))))
 	}
+}
+
+// turnAnswerText is what the agent printed in a turn, or why it printed
+// nothing.
+func turnAnswerText(t api.Turn) string {
+	if t.Answer != "" {
+		return t.Answer
+	}
+	return fmt.Sprintf("(no answer, exit %d)", t.ExitCode)
+}
+
+// revertConfirmed asks the server what reverting the run to before would
+// change and asks the user to confirm it. It returns false on a no.
+func revertConfirmed(runID, before, what string, errorLine js.Value) bool {
+	planned, err := client.RunRevert(runID, api.RevertRequest{Before: before, DryRun: true})
+	if err != nil {
+		errorShow(errorLine, err)
+		return false
+	}
+	paths := []string{}
+	for _, c := range planned.Changes {
+		paths = append(paths, c.Path)
+	}
+	question := fmt.Sprintf("Revert the sandbox to before %s? %d files change", what, len(planned.Changes))
+	if len(paths) > 0 {
+		question += ": " + strings.Join(paths, ", ")
+	}
+	question += ". The revert prints a snapshot that undoes it."
+	return window.Call("confirm", question).Bool()
 }
 
 // logView follows the log of a run live.
@@ -349,7 +378,11 @@ func operationOpen(p *page, detail js.Value, run api.Run, op api.Operation, erro
 	if op.Kind == "file" && op.Revertible {
 		result := h("div", attrs{"class": "small", "data-test": "revert-result"})
 		revert := p.button(fmt.Sprintf("Revert the sandbox to before op %d", op.Sequence), "danger", "revert-op", func() {
-			answer, err := client.RunRevert(run.ID, api.RevertRequest{Before: fmt.Sprintf("op:%d", op.Sequence)})
+			before := fmt.Sprintf("op:%d", op.Sequence)
+			if !revertConfirmed(run.ID, before, fmt.Sprintf("op %d", op.Sequence), errorLine) {
+				return
+			}
+			answer, err := client.RunRevert(run.ID, api.RevertRequest{Before: before})
 			errorShow(errorLine, err)
 			if err == nil {
 				result.Set("textContent", fmt.Sprintf("reverted %d files · tree %s · undo: revert to snapshot %s", len(answer.Changes), answer.TreeHash[:12], answer.HistoryEntry[:12]))
@@ -379,6 +412,9 @@ func runDiffView(p *page, body js.Value, run api.Run) {
 	}
 	p.on(turn, "change", func(js.Value) { load() })
 	revert := p.button("Revert the sandbox to before this run", "danger", "revert-run", func() {
+		if !revertConfirmed(run.ID, "run", "this run", output) {
+			return
+		}
 		answer, err := client.RunRevert(run.ID, api.RevertRequest{Before: "run"})
 		if err != nil {
 			errorShow(output, err)

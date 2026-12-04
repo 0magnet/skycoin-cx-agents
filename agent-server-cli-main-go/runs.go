@@ -14,7 +14,7 @@ func runStart(c *cli, args []string) error {
 	flags := flag.NewFlagSet("run start", flag.ContinueOnError)
 	var request api.RunStart
 	flags.StringVar(&request.Sandbox, "sandbox", "", "sandbox to run in")
-	flags.StringVar(&request.Agent, "agent", "", "femtoclaw, mimiclaw or zclaw")
+	flags.StringVar(&request.Agent, "agent", "", "cx-agent, femtoclaw, mimiclaw or zclaw")
 	flags.StringVar(&request.Message, "message", "", "the first message")
 	images := flags.String("image", "", "comma separated /spiffs/ paths of sandbox images the message attaches")
 	flags.StringVar(&request.Mode, "mode", "", "record (default) or live")

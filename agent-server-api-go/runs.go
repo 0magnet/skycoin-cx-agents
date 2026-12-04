@@ -96,6 +96,7 @@ type Totals struct {
 	CacheHits    int     `json:"cache_hits"`
 	CacheMisses  int     `json:"cache_misses"`
 	Rounds       int     `json:"rounds"`
+	// ToolRuns counts the tool calls of the model replies, of every tool.
 	ToolRuns     int     `json:"tool_runs"`
 	ModelSeconds float64 `json:"model_seconds"`
 	WallSeconds  float64 `json:"wall_seconds"`

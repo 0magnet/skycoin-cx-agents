@@ -129,7 +129,7 @@ func TestRunTurnsAndKeys(t *testing.T) {
 	if r.State != api.RunStateIdle || len(r.Turns) != 1 || r.Turns[0].ExitCode != 0 {
 		t.Fatalf("turn 1: %+v", r)
 	}
-	if r.Turns[0].Totals.Rounds != 3 || r.Turns[0].Totals.ToolRuns != 1 || r.Totals.TokensIn == 0 {
+	if r.Turns[0].Totals.Rounds != 3 || r.Turns[0].Totals.ToolRuns != 3 || r.Totals.TokensIn == 0 {
 		t.Fatalf("turn 1 totals %+v", r.Turns[0].Totals)
 	}
 	if !strings.Contains(r.Turns[0].Answer, "exit code 0") || !strings.Contains(r.Turns[0].Answer, "20000000") {

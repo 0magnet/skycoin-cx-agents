@@ -26,39 +26,39 @@ import (
 // files the agent wrote are rebuilt and can be compared.
 
 // replayTurn replays turn n of a run on executor in a scratch folder and
-// returns the values the check compares.
-func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValues, error) {
+// returns the values the check compares and the answer it printed.
+func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValues, string, error) {
 	values := api.CheckValues{Executor: executor, Turn: n}
 	start := time.Now()
 	defer func() { values.Seconds = time.Since(start).Seconds() }()
 	t := info.Turns[n-1]
 	tape, err := os.ReadFile(filepath.Join(s.runDir(info.ID), fmt.Sprintf("turn-%d.tape", n)))
 	if err != nil {
-		return values, api.ErrorMake(api.CodeRunStateInvalid, "turn %d of run %s has no tape (mode %s)", n, info.ID, info.Mode)
+		return values, "", api.ErrorMake(api.CodeRunStateInvalid, "turn %d of run %s has no tape (mode %s)", n, info.ID, info.Mode)
 	}
 	scratch, err := os.MkdirTemp(filepath.Join(s.dataDir, "scratch"), "replay-")
 	if err != nil {
-		return values, err
+		return values, "", err
 	}
 	defer os.RemoveAll(scratch)
 	spiffs := filepath.Join(scratch, "spiffs")
 	if err := os.MkdirAll(spiffs, 0o700); err != nil {
-		return values, err
+		return values, "", err
 	}
 	if t.StartSnapshot != "" {
 		tree, err := s.snapshotRead(t.StartSnapshot)
 		if err != nil {
-			return values, err
+			return values, "", err
 		}
 		if err := s.treeWrite(spiffs, tree); err != nil {
-			return values, err
+			return values, "", err
 		}
 	}
 	for _, folder := range agentFoldersNeeded[info.Agent] {
 		os.MkdirAll(filepath.Join(spiffs, folder), 0o700)
 	}
 	if err := os.WriteFile(filepath.Join(scratch, "tape.txt"), tape, 0o600); err != nil {
-		return values, err
+		return values, "", err
 	}
 	agent := s.agents[info.Agent]
 	args := []string{"--enable=file,net,osproc", "--trace=trace.txt", s.agentFolder(info.Agent), "++task=" + t.Message, "++host-calls=replay", "++recording-file=tape.txt"}
@@ -67,7 +67,7 @@ func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValu
 	}
 	if len(t.Images) > 0 {
 		if err := modelbackend.ImageTapeCheck(tape, scratch); err != nil {
-			return values, api.ErrorMake(api.CodeRunStateInvalid, "turn %d: the images differ from the recording: %v", n, err)
+			return values, "", api.ErrorMake(api.CodeRunStateInvalid, "turn %d: the images differ from the recording: %v", n, err)
 		}
 		args = append(args, "++image-paths="+strings.Join(t.Images, ","))
 	}
@@ -79,7 +79,7 @@ func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValu
 	var cmd *exec.Cmd
 	if executor == api.ExecutorWasm {
 		if s.cxWasm == "" {
-			return values, api.ErrorMake(api.CodeRequestInvalid, "the server has no cx.wasm (give -cx-wasm or run make cx-wasm)")
+			return values, "", api.ErrorMake(api.CodeRequestInvalid, "the server has no cx.wasm (give -cx-wasm or run make cx-wasm)")
 		}
 		cmd = exec.CommandContext(ctx, "sh", append([]string{filepath.Join(s.agentsDir, "microagents-cx.tools", "cx-wasm.sh")}, args...)...)
 		cmd.Env = append(childEnvironment(), "CX_WASM="+s.cxWasm)
@@ -94,7 +94,7 @@ func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValu
 	cmd.Stderr = stderr
 	runErr := cmd.Run()
 	if runErr != nil && !isExitError(runErr) {
-		return values, fmt.Errorf("replay of turn %d on %s: %v", n, executor, runErr)
+		return values, "", fmt.Errorf("replay of turn %d on %s: %v", n, executor, runErr)
 	}
 	values.ExitCode = cmd.ProcessState.ExitCode()
 	values.StdoutHash = hashHex(stdout.text.Bytes())
@@ -108,7 +108,7 @@ func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValu
 	}
 	entries, err := treeRead(spiffs)
 	if err != nil {
-		return values, err
+		return values, "", err
 	}
 	values.TreeHash = hashHex(treeText(entries))
 	if trace, err := os.ReadFile(filepath.Join(scratch, "trace.txt")); err == nil {
@@ -116,7 +116,7 @@ func (s *server) replayTurn(info api.Run, n int, executor string) (api.CheckValu
 			values.ChainHash = chainHash(events, func(e agenttrace.Event) string { return hashHex([]byte(e.ContentAfter)) })
 		}
 	}
-	return values, nil
+	return values, strings.TrimSuffix(stdout.text.String(), "\n"), nil
 }
 
 // chainHash is the SHA-256 over the writes and deletes below spiffs/ of a
@@ -301,11 +301,15 @@ func (s *server) replayRun(replay *run, original api.Run) {
 		}
 		start := time.Now()
 		var values api.CheckValues
-		values, err = s.replayTurn(original, t.N, replay.record.Executor)
+		var answer string
+		values, answer, err = s.replayTurn(original, t.N, replay.record.Executor)
 		if err != nil {
 			break
 		}
-		turn := api.Turn{N: t.N, Message: t.Message, Start: start, End: time.Now(), ExitCode: values.ExitCode, EndSnapshot: values.TreeHash, TapeHash: t.TapeHash}
+		turn := api.Turn{N: t.N, Message: t.Message, Answer: answer, Start: start, End: time.Now(), ExitCode: values.ExitCode, EndSnapshot: values.TreeHash, TapeHash: t.TapeHash}
+		// The tape answers each model round, so the replay has the rounds
+		// and tool calls of the original and spends nothing.
+		turn.Totals.Rounds, turn.Totals.ToolRuns = t.Totals.Rounds, t.Totals.ToolRuns
 		turn.Totals.WallSeconds = turn.End.Sub(start).Seconds()
 		first := valuesCompare(originals[i], &values)
 		result.Turns = append(result.Turns, api.ReplayTurn{N: t.N, Same: values.Same, ExitCode: values.ExitCode, Message: values.Message})
@@ -315,6 +319,7 @@ func (s *server) replayRun(replay *run, original api.Run) {
 		}
 		s.mu.Lock()
 		replay.record.Turns = append(replay.record.Turns, turn)
+		totalsAdd(&replay.record.Totals, turn.Totals)
 		s.turnSave(replay.record.ID, turn)
 		replay.changeSignal()
 		s.mu.Unlock()
@@ -445,7 +450,7 @@ func (s *server) checkRun(check *api.Check, info api.Run) {
 	for _, executor := range check.Executors {
 		for repeat := 1; repeat <= check.Repeats && failure == nil; repeat++ {
 			for i, t := range info.Turns {
-				values, err := s.replayTurn(info, t.N, executor)
+				values, _, err := s.replayTurn(info, t.N, executor)
 				if err != nil {
 					failure = err
 					break

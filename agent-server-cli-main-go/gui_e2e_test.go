@@ -56,7 +56,7 @@ func screenshotsDir(t *testing.T) string {
 }
 
 // TestWebGUI is the T58i acceptance: a headless browser makes a sandbox
-// and runs femtoclaw on the stub from the chat page, pauses and resumes
+// and runs cx-agent on the stub from the chat page, pauses and resumes
 // it, opens a file diff of the run and reverts to before it. Screenshots
 // at phone and desktop width go to AGENT_SERVER_SCREENSHOTS.
 func TestWebGUI(t *testing.T) {
@@ -70,7 +70,7 @@ func TestWebGUI(t *testing.T) {
 	if string(b.eval("location.hash")) != `"#/chat"` || strings.Contains(string(b.eval("location.href")), e.token) {
 		t.Fatalf("the token stayed in the address: %s", b.eval("location.href"))
 	}
-	b.waitFor("the agents", "document.querySelector('[data-test=chat-agent]').options.length == 3")
+	b.waitFor("the agents, cx-agent first", "document.querySelector('[data-test=chat-agent]').options.length == 4 && document.querySelector('[data-test=chat-agent]').value == 'cx-agent'")
 
 	message := threeSteps()
 	b.fill("[data-test=chat-new-sandbox]", "gui")
@@ -85,6 +85,10 @@ func TestWebGUI(t *testing.T) {
 	b.waitFor("the pause", "[...document.querySelectorAll('[data-test=state]')].some(e => e.textContent == 'paused')")
 	paused := e.runWaitState(runID, api.RunStatePaused)
 	b.waitFor("the resume button", "document.querySelector('[data-test=resume]')")
+	b.fill("[data-test=message]", "more")
+	b.click("[data-test=send]")
+	b.waitFor("the message to resume first", "document.querySelector('[data-test=error]').textContent.includes('resume it first')")
+	b.fill("[data-test=message]", "")
 	b.screenshot(shots, "chat-paused", 390)
 	b.screenshot(shots, "chat-paused", 1280)
 	b.click("[data-test=resume]")
@@ -115,6 +119,14 @@ func TestWebGUI(t *testing.T) {
 	if got := e.fileOr("gui", "two.txt"); got != "two" {
 		t.Fatalf("two.txt before the revert: %q", got)
 	}
+	// The revert asks first. A no leaves the sandbox as it is.
+	b.eval("window.confirmAnswer = false; window.confirm = (q) => { window.confirmQuestion = q; return window.confirmAnswer }")
+	b.click("[data-test=revert-op]")
+	b.waitFor("the revert question", "(window.confirmQuestion || '').includes('two.txt')")
+	if got := e.fileOr("gui", "two.txt"); got != "two" {
+		t.Fatalf("two.txt after a revert answered no: %q", got)
+	}
+	b.eval("window.confirmAnswer = true")
 	b.click("[data-test=revert-op]")
 	b.waitFor("the revert", "document.querySelector('[data-test=revert-result]').textContent.startsWith('reverted')")
 	if got := e.fileOr("gui", "two.txt"); got != "absent" {
