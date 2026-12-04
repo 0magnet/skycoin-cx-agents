@@ -1,0 +1,8 @@
+package main
+
+// Port of tools_reset_persona_handler of tools_persona.c.
+func agentBuiltinToolResetPersonaRun(tree JsonTree, input i32) (succeeded bool, output AgentBuiltinToolCallOutputText) { global ZclawMemoryStoreKeyPersona
+	var stored bool = memoryStoreValueWrite(ZclawMemoryStoreKeyPersona, AgentMemoryStoreValueText{AgentMemoryStoreValueTextStr: agentPersonaWordFormat(AgentPersonaNeutral)})
+	output.AgentBuiltinToolCallOutputTextStr = "Persona reset to neutral."
+	succeeded = true
+}

@@ -1,0 +1,13 @@
+package main
+
+// The outputs of json_parse_response of json_util.c. tree is the parsed
+// reply and callInputNode the node of the tool_use input, which the tool
+// reads as C hands it the cJSON item, or -1.
+type AgentModelReply struct {
+	parsed bool
+	outputText AgentModelOutputText
+	call AgentBuiltinToolCall
+	// JSON outside the LLM path: the reply tree is handed to the tools as their argument store; decode typed arguments instead
+	tree JsonTree
+	callInputNode i32
+}

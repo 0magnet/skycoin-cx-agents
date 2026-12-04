@@ -1,0 +1,10 @@
+package main
+
+import "sys/string"
+import "sys/os"
+
+// agentStopFatal ends the run when a replay no longer matches its tape.
+func agentStopFatal(reason AgentExecutionFatalReasonText) {
+	string.PrintLine(string.Concatenation("FATAL ", reason.AgentExecutionFatalReasonTextStr))
+	os.Exit(3)
+}

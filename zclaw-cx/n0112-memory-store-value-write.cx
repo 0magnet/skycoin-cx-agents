@@ -1,0 +1,25 @@
+package main
+
+import "sys/string"
+
+// Port of memory_set of memory.h, as test/host/mock_memory.c implements it:
+// 16 entries with keys of up to 31 bytes and values of up to 511 bytes. A
+// full store drops the value and still reports success, like the mock.
+func memoryStoreValueWrite(key AgentMemoryStoreKeyName, value AgentMemoryStoreValueText) (stored bool) { global gAgentState, ZclawMemoryStoreValueMaximumBytes, ZclawMemoryStoreSlotCount, ZclawMemoryStoreKeyMaximumBytes
+	stored = false
+	if string.ByteLength(key.AgentMemoryStoreKeyNameStr) == 0 {
+		return
+	}
+	stored = true
+	var kept AgentMemoryStoreValueText = AgentMemoryStoreValueText{AgentMemoryStoreValueTextStr: textBytesTruncate(value.AgentMemoryStoreValueTextStr, ZclawMemoryStoreValueMaximumBytes)}
+	var index i32 = memoryStoreIndexFind(key)
+	if index >= 0 {
+		gAgentState.memoryStoreValues[index] = kept
+		return
+	}
+	if len(gAgentState.memoryStoreKeys) >= ZclawMemoryStoreSlotCount {
+		return
+	}
+	gAgentState.memoryStoreKeys = append(gAgentState.memoryStoreKeys, AgentMemoryStoreKeyName{AgentMemoryStoreKeyNameStr: textBytesTruncate(key.AgentMemoryStoreKeyNameStr, ZclawMemoryStoreKeyMaximumBytes)})
+	gAgentState.memoryStoreValues = append(gAgentState.memoryStoreValues, kept)
+}

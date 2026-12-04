@@ -1,0 +1,8 @@
+package main
+
+// AgentModelConversationEntryContentText is the content of one history
+// entry as conversation_msg_t holds it: a request, a reply, the input
+// JSON of a tool call or a tool output, cut to its buffer.
+type AgentModelConversationEntryContentText struct {
+	AgentModelConversationEntryContentTextStr str
+}

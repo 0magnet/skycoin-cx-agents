@@ -1,0 +1,8 @@
+package main
+
+import "sys/string"
+
+// Port of agent_is_cron_trigger_message of agent_commands.c.
+func agentChatCronTriggerPresent(userRequest AgentChatUserRequestText) (cronTriggered bool) {
+	cronTriggered = string.ByteIndexOfFirstSubstring(agentChatCommandWhitespaceSkip(userRequest).AgentChatUserRequestTextStr, "[CRON ") == 0
+}

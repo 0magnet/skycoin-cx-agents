@@ -1,0 +1,30 @@
+package main
+
+import "sys/string"
+
+// Port of agent_is_command of agent_commands.c: "/<name>", "/<name> payload"
+// and "/<name>@bot payload", for the name of an AgentChatCommandCode.
+func agentChatCommandMatch(userRequest AgentChatUserRequestText, command i32) (matched bool) {
+	matched = false
+	var rest str = agentChatCommandWhitespaceSkip(userRequest).AgentChatUserRequestTextStr
+	var commandWord str = agentChatCommandWordFormat(command)
+	var count i32 = string.ByteLength(rest)
+	var wordLength i32 = string.ByteLength(commandWord)
+	if wordLength == 0 || count == 0 || !string.EqualityByByteValue(string.SubstringByByteRange(rest, 0, 1), "/") {
+		return
+	}
+	if count < 1 + wordLength || !string.EqualityByByteValue(string.SubstringByByteRange(rest, 1, 1 + wordLength), commandWord) {
+		return
+	}
+	var cursor i32 = 1 + wordLength
+	if cursor == count {
+		matched = true
+		return
+	}
+	var next str = string.SubstringByByteRange(rest, cursor, cursor + 1)
+	if agentChatCommandByteWhitespace(next) {
+		matched = true
+		return
+	}
+	matched = string.EqualityByByteValue(next, "@") && cursor + 1 < count
+}
