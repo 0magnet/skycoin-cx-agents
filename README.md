@@ -46,7 +46,7 @@ folder carries its tier, `t0-cx-agent-cx`, and names its files by system,
 see [cx-agent](#cx-agent).
 
 ```
-femtoclaw-c/ femtoclaw-cx/ femtoclaw-cx.app/ femtoclaw-cx.test/ femtoclaw-cx.tools/
+femtoclaw-c/ femtoclaw-cx/ femtoclaw-cx.app/ femtoclaw-cx.test/ femtoclaw-cx.tools/ t0-cx-tools-femtoclaw/
 mimiclaw-c/  mimiclaw-cx/  mimiclaw-cx.app/  mimiclaw-cx.test/  mimiclaw-cx.tools/
 zclaw-c/     zclaw-cx/     zclaw-cx.app/     zclaw-cx.test/     zclaw-cx.tools/
 microagents-cx.test/     provider and memoizing tests

@@ -1,0 +1,20 @@
+package main
+
+import "sys/string"
+
+// agentChatUserRequestFit cuts the channel and chat id of the request
+// userRequestGid names to the char arrays of femto_msg_t, as strncpy in
+// message_bus_pop_inbound does. C cuts without a word; the port reports it.
+func agentChatUserRequestFit(userRequestGid AgentChatUserRequestGid) { global gAgentState, FemtoChatChannelCapacityBytes, FemtoChatConversationIdentifierCapacityBytes
+	var userRequest *AgentChatUserRequestDef = gAgentState.chatUserRequestMgn.Get(userRequestGid)
+	var channel str = userRequest.channel.AgentChatChannelNameStr
+	if string.ByteLength(channel) > FemtoChatChannelCapacityBytes - 1 {
+		portReportLineAppend(PortReportLineText{PortReportLineTextStr: textJoin([]str{"message_bus: a channel of ", i32.str(string.ByteLength(channel)), " bytes cut to ", i32.str(FemtoChatChannelCapacityBytes - 1), ", as femto_msg_t holds it"})})
+		userRequest.channel.AgentChatChannelNameStr = string.SubstringByByteRange(channel, 0, FemtoChatChannelCapacityBytes - 1)
+	}
+	var conversationIdentifier str = userRequest.conversationIdentifier.AgentChatConversationIdentifierStr
+	if string.ByteLength(conversationIdentifier) > FemtoChatConversationIdentifierCapacityBytes - 1 {
+		portReportLineAppend(PortReportLineText{PortReportLineTextStr: textJoin([]str{"message_bus: a chat id of ", i32.str(string.ByteLength(conversationIdentifier)), " bytes cut to ", i32.str(FemtoChatConversationIdentifierCapacityBytes - 1), ", as femto_msg_t holds it"})})
+		userRequest.conversationIdentifier.AgentChatConversationIdentifierStr = string.SubstringByByteRange(conversationIdentifier, 0, FemtoChatConversationIdentifierCapacityBytes - 1)
+	}
+}

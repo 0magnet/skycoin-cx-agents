@@ -6,5 +6,5 @@ func tuiAgentUserRequestQueueEnd() { global gHostCallState
 	var none []AgentHostCallRecordingEscapedText
 	gHostCallState.userRequestLines = none
 	gHostCallState.userRequestLineIndex = 0
-	userRequest, found := agentChatUserRequestTake()
+	userRequestGid, found := agentChatUserRequestTake()
 }

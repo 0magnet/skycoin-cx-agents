@@ -9,7 +9,6 @@ type HostCallState struct {
 	mode i32
 	textByteTable []str
 	recordingFilePath AgentFileSystemPathHostText
-	recordingLines []AgentHostCallRecordingEscapedText
 	recordingLineIndex i32
 	recordingText AgentHostCallRecordingEscapedText
 	recordingStream bool
@@ -20,7 +19,6 @@ type HostCallState struct {
 	hostClientCommand AgentHostCallCommandLineText
 	modelEndpointUrl AgentModelEndpointUrl
 	replayFileWrites bool
-	clockOverrideSeconds []i64
 	clockOverrideIndex i32
 	roundTimingsFilePath AgentFileSystemPathHostText
 	roundTimingsText AgentModelRoundTimingsText
