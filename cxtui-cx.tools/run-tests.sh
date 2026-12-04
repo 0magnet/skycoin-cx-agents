@@ -42,7 +42,7 @@ for agent in femtoclaw mimiclaw zclaw cx-agent; do
 	run=$work/$agent
 	rm -rf "$run"
 	sh "$root/cxtui-cx.tools/compose.sh" "$agent" "$run" || exit 1
-	cp "$root/$agent-cx.test/replay-determinism.tape.txt" "$run/tape.txt"
+	cp "$(sh "$root/cxtui-cx.tools/port-folder.sh" "$agent").test/replay-determinism.tape.txt" "$run/tape.txt"
 	awk -F'\t' '$1 == "inbound" { print $NF }' "$run/tape.txt" > "$run/typed.txt"
 	echo "/run squares.cx.txt" >> "$run/typed.txt"
 	expected=$root/cxtui-cx.test/$agent-replay.expected-output.txt

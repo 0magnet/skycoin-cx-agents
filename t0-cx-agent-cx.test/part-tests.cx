@@ -1,0 +1,582 @@
+package main
+
+import "json"
+import "texts"
+
+// part-tests.cx tests each part of cx-agent on its own, and the tick
+// systems on the one AgentState. run-tests.cx compiles it with every file
+// of t0-cx-agent-cx but its -agent-main.cx and runs it in a folder that holds
+// only an empty spiffs folder, with
+//
+//	++host-calls=record ++model-name=test-model ++code-tools-enabled=check ++replay-file-writes=1
+//
+// It prints one PASS or FAIL line per part and exits 1 when one fails.
+
+import "sys/string"
+import "sys/os"
+
+var gTestFailed bool = false
+var gTestDetail str = ""
+
+// testExpect notes a failed expectation of the current group.
+func testExpect(holds bool, what str) { global gTestFailed, gTestDetail
+	if !holds {
+		gTestFailed = true
+		gTestDetail = texts.Join([]str{gTestDetail, " [", what, "]"})
+	}
+}
+
+func testExpectText(got str, want str, what str) {
+	testExpect(string.EqualityByByteValue(got, want), texts.Join([]str{what, ": got '", got, "', want '", want, "'"}))
+}
+
+func testExpectNumber(got i32, want i32, what str) {
+	testExpect(got == want, texts.Join([]str{what, ": got ", i32.str(got), ", want ", i32.str(want)}))
+}
+
+// testReport prints the line of a group and returns whether it failed.
+func testReport(group str, summary str) (failed bool) { global gTestFailed, gTestDetail
+	failed = gTestFailed
+	if failed {
+		string.PrintLine(texts.Join([]str{"FAIL cx-agent/parts/", group, ":", gTestDetail}))
+	} else {
+		string.PrintLine(texts.Join([]str{"PASS cx-agent/parts/", group, ": ", summary}))
+	}
+	gTestFailed = false
+	gTestDetail = ""
+}
+
+func testManagers() (failed bool) {
+	var requests AgentChatUserRequestMgn
+	requests.Init()
+	testExpectNumber(requests.Cap(), 64, "capacity")
+	var first AgentChatUserRequestGid = requests.Alloc()
+	var second AgentChatUserRequestGid = requests.Alloc()
+	testExpectNumber(agentGidIndexRead(first.AgentChatUserRequestGidI64), 0, "first slot")
+	testExpectNumber(agentGidIndexRead(second.AgentChatUserRequestGidI64), 1, "second slot")
+	testExpect(agentGidTypeTagRead(first.AgentChatUserRequestGidI64) == AgentChatUserRequestGidTypeTag, "type tag")
+	testExpectNumber(agentGidGenerationRead(first.AgentChatUserRequestGidI64), AgentGidGenerationFirst, "first generation")
+	var request *AgentChatUserRequestDef = requests.Get(second)
+	request.content.AgentChatUserRequestTextStr = "kept"
+	requests.Release(first)
+	testExpectNumber(requests.Len(), 1, "live after release")
+	var reused AgentChatUserRequestGid = requests.Alloc()
+	testExpectNumber(agentGidIndexRead(reused.AgentChatUserRequestGidI64), 0, "released slot reused")
+	testExpectNumber(agentGidGenerationRead(reused.AgentChatUserRequestGidI64), AgentGidGenerationFirst + 1, "generation moved on")
+	var kept *AgentChatUserRequestDef = requests.Get(second)
+	testExpectText(kept.content.AgentChatUserRequestTextStr, "kept", "object kept")
+	var turns AgentChatTurnMgn
+	turns.Init()
+	var turn AgentChatTurnGid = turns.Alloc()
+	testExpect(turns.Full(), "a capacity of 1 is full after one")
+	turns.Release(turn)
+	testExpect(!turns.Full(), "and free after its release")
+	var overrides AgentClockOverrideMgn
+	overrides.Init()
+	var override *AgentClockOverrideDef = overrides.Get(overrides.Alloc())
+	override.unixSeconds = 5L
+	var again *AgentClockOverrideDef = overrides.Get(overrides.GidOfSlot(0))
+	testExpect(again.unixSeconds == 5L, "append-only slot order")
+	testExpectNumber(overrides.Len(), 1, "append-only count")
+	failed = testReport("managers", "Gid layout, alloc in slot order, release moves the generation on, capacity 1, append-only slots")
+}
+
+func testSettings() (failed bool) {
+	var settings AgentSettings
+	agentSettingsRead(&settings)
+	testExpectNumber(settings.hostCallMode, AgentHostCallModeRecord, "mode")
+	testExpectText(settings.modelName.AgentModelIdentifierNameStr, "test-model", "model")
+	testExpect(settings.codeToolCheck && !settings.codeToolRunCx, "code tools")
+	testExpect(!texts.CommaListContains("precheck", "check"), "precheck is not check")
+	testExpect(!texts.CommaListContains("run_cx_extra", "run_cx"), "run_cx_extra is not run_cx")
+	testExpect(!texts.CommaListContains("", "check"), "an empty list holds nothing")
+	testExpect(texts.CommaListContains("run_cx,check", "run_cx") && texts.CommaListContains("run_cx,check", "check"), "run_cx,check holds both")
+	testExpect(settings.replayFileWrites, "apply")
+	testExpectText(settings.modelUrl.AgentModelEndpointUrlStr, "http://127.0.0.1:18080/v1/messages", "model url")
+	testExpectText(settings.recordingFilePath.AgentFileSystemPathHostTextStr, "tape.txt", "tape default")
+	failed = testReport("settings", "++ arguments read once, defaults, code tool names matched whole and the model URL")
+}
+
+func testText() (failed bool) {
+	testExpectText(texts.ReplaceAll("a.b.c", ".", "--"), "a--b--c", "replace all")
+	testExpectText(texts.ReplaceAll("abc", "x", "y"), "abc", "replace none")
+	var raw str = "a\\b\tc\nd\re"
+	testExpectText(texts.RecordingFieldEscape(raw), "a\\\\b\\tc\\nd\\re", "recording field escape")
+	testExpectText(texts.RecordingFieldUnescape(texts.RecordingFieldEscape(raw)), raw, "recording field round trip")
+	var line str
+	var next i32
+	line, next = texts.LineRead("one\ntwo", 0)
+	testExpectText(line, "one", "first line")
+	testExpectNumber(next, 4, "next line")
+	testExpect(texts.StartsWith("abc", "ab") && !texts.StartsWith("a", "ab"), "starts with")
+	failed = testReport("text", "replace, recording field escape round trip, lines")
+}
+
+// testStateStart empties the one AgentState and sets it up as main does,
+// with the ++ arguments of the runner, then sets the host call mode.
+func testStateStart(mode i32) (state *AgentState) { global gAgentState
+	state = &gAgentState
+	agentRunStageInit(state)
+	state.chatUserRequestOrder.userRequestCount = 0
+	state.chatUserRequestOrder.nextIndex = 0
+	state.llmConversationEntryOrder.entryCount = 0
+	state.chatReplyOrder.replyCount = 0
+	state.hostCallRecording.replayPosition = 0
+	var settings AgentSettings
+	state.settings = settings
+	agentRunStageSetup(state)
+	state.settings.hostCallMode = mode
+}
+
+// testUserRequestAppend appends a user request of chat 7 to the order.
+func testUserRequestAppend(state *AgentState, content str) {
+	var gid AgentChatUserRequestGid = state.chatUserRequestMgn.Alloc()
+	var request *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(gid)
+	request.channel.AgentChatChannelNameStr = "cli"
+	request.conversationIdentifier.AgentChatConversationIdentifierStr = "7"
+	request.content.AgentChatUserRequestTextStr = content
+	state.chatUserRequestOrder.userRequestGids[state.chatUserRequestOrder.userRequestCount] = gid
+	state.chatUserRequestOrder.userRequestCount = state.chatUserRequestOrder.userRequestCount + 1
+}
+
+// testToolTurnStart allocates a turn in phase BuiltinToolCallRun and its
+// reply, which holds no call yet.
+func testToolTurnStart(state *AgentState) (reply *AgentLlmReplyDef) {
+	state.chatTurnGid = state.chatTurnMgn.Alloc()
+	var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
+	turn.phaseCode = AgentChatTurnPhaseBuiltinToolCallRun
+	turn.llmReplyGid = state.llmReplyMgn.Alloc()
+	reply = state.llmReplyMgn.Get(turn.llmReplyGid)
+}
+
+// testToolCallAdd adds a call of kind and name to reply.
+func testToolCallAdd(state *AgentState, reply *AgentLlmReplyDef, kind i32, name str) (call *AgentBuiltinToolCallDef) {
+	var gid AgentBuiltinToolCallGid = state.builtinToolCallMgn.Alloc()
+	reply.builtinToolCallGids[reply.builtinToolCallCount] = gid
+	reply.builtinToolCallCount = reply.builtinToolCallCount + 1
+	call = state.builtinToolCallMgn.Get(gid)
+	call.kindCode = kind
+	call.name.AgentBuiltinToolIdentifierNameStr = name
+}
+
+// testToolTurnFinish releases the turn the tool run system handed back.
+func testToolTurnFinish(state *AgentState) {
+	state.chatTurnMgn.Release(state.chatTurnGid)
+	state.chatTurnGid.AgentChatTurnGidI64 = 0L
+}
+
+func testRecording() (failed bool) {
+	var recording AgentHostCallRecording
+	var lines AgentHostCallRecordingLineMgn
+	lines.Init()
+	recording.KindNamesSet()
+	testExpectNumber(recording.KindResolve(AgentHostCallKindName{AgentHostCallKindNameStr: "net-reply"}), AgentHostCallKindNetReply, "kind of name")
+	testExpectNumber(recording.KindResolve(AgentHostCallKindName{AgentHostCallKindNameStr: "nothing"}), AgentHostCallKindUnknown, "unknown kind")
+	recording.AppendFullCheck(lines.Full())
+	recording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindClock, recording.PrefixFormat(AgentHostCallKindClock), AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "1796227200"})
+	recording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindFileRead, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "file-read\t/spiffs/a\t"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "found\tline\\none"})
+	recording.LineWrite(lines.Get(lines.Alloc()), AgentHostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""})
+	recording.TakeEndCheck(lines.Len(), AgentHostCallKindClock)
+	testExpectText(recording.Take(lines.Get(lines.GidOfSlot(recording.replayPosition)), AgentHostCallKindClock, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "clock\t"}).AgentHostCallRecordingEscapedTextStr, "1796227200", "take clock")
+	testExpectText(recording.Take(lines.Get(lines.GidOfSlot(recording.replayPosition)), AgentHostCallKindFileRead, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "file-read\t/spiffs/a\t"}).AgentHostCallRecordingEscapedTextStr, "found\tline\\none", "take file read")
+	testExpectText(recording.Take(lines.Get(lines.GidOfSlot(recording.replayPosition)), AgentHostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"}).AgentHostCallRecordingEscapedTextStr, "", "take end")
+	recording.ReplayEndCheck(lines.Len())
+	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	state.settings.recordingFilePath.AgentFileSystemPathHostTextStr = "test-tape.txt"
+	state.hostCallRecording.LineWrite(state.hostCallRecordingLineMgn.Get(state.hostCallRecordingLineMgn.Alloc()), AgentHostCallKindClock, state.hostCallRecording.PrefixFormat(AgentHostCallKindClock), AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "1796227200"})
+	state.hostCallRecording.LineWrite(state.hostCallRecordingLineMgn.Get(state.hostCallRecordingLineMgn.Alloc()), AgentHostCallKindInboundEnd, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "inbound-end"}, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""})
+	agentRunStageFinish(state)
+	state = testStateStart(AgentHostCallModeReplay)
+	state.settings.recordingFilePath.AgentFileSystemPathHostTextStr = "test-tape.txt"
+	agentRunStageLoad(state)
+	testExpectNumber(state.hostCallRecordingLineMgn.Len(), 2, "the finish stage saved the tape and the load stage read it")
+	var loaded *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.Get(state.hostCallRecordingLineMgn.GidOfSlot(1))
+	testExpectNumber(loaded.kindCode, AgentHostCallKindInboundEnd, "kind parsed once")
+	failed = testReport("recording", "kinds, line write, take in order, end check, the tape saved by the finish stage and read by the load stage")
+}
+
+func testClockAndLoad() (failed bool) {
+	testExpectText(agentClockTimestampFormat(1796227200L).AgentClockTimestampTextStr, "261202 160000", "format")
+	testExpectText(agentClockTimestampFormat(0L).AgentClockTimestampTextStr, "700101 000000", "epoch")
+	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	testExpect(state.fileSystem.TextWrite(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "test-clock.txt"}, AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: "10\n20\n"}), "clock file")
+	testExpect(state.fileSystem.TextWrite(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "test-inbound.txt"}, AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: "cli\t7\tfirst\\tline\ncli\t8\tsecond\n"}), "inbound file")
+	state.settings.clockOverrideFilePath.AgentFileSystemPathHostTextStr = "test-clock.txt"
+	state.settings.inboundFilePath.AgentFileSystemPathHostTextStr = "test-inbound.txt"
+	agentRunStageLoad(state)
+	testExpectNumber(state.clockOverrideMgn.Len(), 2, "clock values")
+	testExpectNumber(state.chatUserRequestOrder.userRequestCount, 2, "inbound requests")
+	var first *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(state.chatUserRequestOrder.userRequestGids[0])
+	testExpectText(first.content.AgentChatUserRequestTextStr, "first\tline", "inbound unescaped")
+	var reply *AgentLlmReplyDef = testToolTurnStart(state)
+	var call1 *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindGetCurrentTime, "get_current_time")
+	var call2 *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindGetCurrentTime, "get_current_time")
+	var call3 *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindGetCurrentTime, "get_current_time")
+	agentBuiltinToolCallRunSystemUpdate(state)
+	testExpectText(call1.outputText.AgentBuiltinToolCallOutputTextStr, "700101 000010 | epoch=10", "first value")
+	testExpectText(call2.outputText.AgentBuiltinToolCallOutputTextStr, "700101 000020 | epoch=20", "second value")
+	testExpectText(call3.outputText.AgentBuiltinToolCallOutputTextStr, "700101 000020 | epoch=20", "the last value again")
+	testExpectNumber(state.hostCallRecordingLineMgn.Len(), 3, "clock records")
+	testToolTurnFinish(state)
+	state.settings.hostCallMode = AgentHostCallModeReplay
+	reply = testToolTurnStart(state)
+	var replayed *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindGetCurrentTime, "get_current_time")
+	agentBuiltinToolCallRunSystemUpdate(state)
+	testExpectText(replayed.outputText.AgentBuiltinToolCallOutputTextStr, "700101 000010 | epoch=10", "replay")
+	failed = testReport("clock-and-load", "yymmdd hhmmss, the load stage reads clock values and inbound requests, values in turn, record and replay")
+}
+
+func testWorkspace() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	var reply *AgentLlmReplyDef = testToolTurnStart(state)
+	var write *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
+	write.path.AgentFileSystemPathSandboxTextStr = "/spiffs/f.txt"
+	write.pathPresent = true
+	write.fileContent.AgentFileSystemFileContentTextStr = "a\tb\n"
+	write.fileContentPresent = true
+	var read *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindReadFile, "read_file")
+	read.path.AgentFileSystemPathSandboxTextStr = "/spiffs/f.txt"
+	read.pathPresent = true
+	var missing *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindReadFile, "read_file")
+	missing.path.AgentFileSystemPathSandboxTextStr = "/spiffs/none.txt"
+	missing.pathPresent = true
+	agentBuiltinToolCallRunSystemUpdate(state)
+	testExpectText(write.outputText.AgentBuiltinToolCallOutputTextStr, "OK: wrote 4 bytes to /spiffs/f.txt", "write")
+	testExpectText(read.outputText.AgentBuiltinToolCallOutputTextStr, "a\tb\n", "read")
+	testExpectText(missing.outputText.AgentBuiltinToolCallOutputTextStr, "Error: file not found: /spiffs/none.txt", "missing")
+	testExpectNumber(state.workspaceFileAccessLogEntryMgn.Len(), 3, "operations")
+	var third *AgentWorkspaceFileAccessLogEntryDef = state.workspaceFileAccessLogEntryMgn.Get(state.workspaceFileAccessLogEntryMgn.GidOfSlot(2))
+	testExpect(third.kindCode == AgentWorkspaceFileAccessKindRead && !third.succeeded, "operation log")
+	var writeLine *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.Get(state.hostCallRecordingLineMgn.GidOfSlot(0))
+	var foundLine *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.Get(state.hostCallRecordingLineMgn.GidOfSlot(1))
+	var missingLine *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.Get(state.hostCallRecordingLineMgn.GidOfSlot(2))
+	testExpectText(writeLine.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "file-write\t/spiffs/f.txt\ta\\tb\\n\tok", "write record")
+	testExpectText(foundLine.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "file-read\t/spiffs/f.txt\tfound\ta\\tb\\n", "found record")
+	testExpectText(missingLine.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "file-read\t/spiffs/none.txt\tmissing\t", "missing record")
+	testToolTurnFinish(state)
+	state.settings.hostCallMode = AgentHostCallModeReplay
+	reply = testToolTurnStart(state)
+	var replayWrite *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
+	replayWrite.path = write.path
+	replayWrite.pathPresent = true
+	replayWrite.fileContent = write.fileContent
+	replayWrite.fileContentPresent = true
+	var replayRead *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindReadFile, "read_file")
+	replayRead.path = read.path
+	replayRead.pathPresent = true
+	var replayMissing *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindReadFile, "read_file")
+	replayMissing.path = missing.path
+	replayMissing.pathPresent = true
+	agentBuiltinToolCallRunSystemUpdate(state)
+	testExpectText(replayWrite.outputText.AgentBuiltinToolCallOutputTextStr, "OK: wrote 4 bytes to /spiffs/f.txt", "replay write")
+	testExpectText(replayRead.outputText.AgentBuiltinToolCallOutputTextStr, "a\tb\n", "replay read")
+	testExpectText(replayMissing.outputText.AgentBuiltinToolCallOutputTextStr, "Error: file not found: /spiffs/none.txt", "replay missing")
+	testExpectText(agentFileSystemPathLocalize(AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/x/y.cx"}).AgentFileSystemPathHostTextStr, "spiffs/x/y.cx", "local path")
+	failed = testReport("workspace", "file host calls of the tool run system, the access log, record and replay")
+}
+
+func testBuiltinTools() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeLive)
+	var definition *AgentBuiltinToolDefinitionDef = state.builtinToolDefinitionMgn.Get(state.builtinToolDefinitionMgn.GidOfSlot(AgentBuiltinToolKindRunCx))
+	testExpect(!definition.enabled, "run_cx is off without ++code-tools-enabled=run_cx")
+	definition = state.builtinToolDefinitionMgn.Get(state.builtinToolDefinitionMgn.GidOfSlot(AgentBuiltinToolKindTaskCheck))
+	testExpect(definition.enabled && string.EqualityByByteValue(definition.name.AgentBuiltinToolIdentifierNameStr, "check"), "check is on")
+	var reply *AgentLlmReplyDef = testToolTurnStart(state)
+	var write *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
+	write.path.AgentFileSystemPathSandboxTextStr = "/spiffs/t.txt"
+	write.pathPresent = true
+	write.fileContent.AgentFileSystemFileContentTextStr = "old text"
+	write.fileContentPresent = true
+	var edit *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindEditFile, "edit_file")
+	edit.path.AgentFileSystemPathSandboxTextStr = "/spiffs/t.txt"
+	edit.pathPresent = true
+	edit.oldText.AgentFileSystemEditSearchTextStr = "old"
+	edit.oldTextPresent = true
+	edit.newText.AgentFileSystemEditReplacementTextStr = "new"
+	edit.newTextPresent = true
+	var read *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindReadFile, "read_file")
+	read.path.AgentFileSystemPathSandboxTextStr = "/spiffs/t.txt"
+	read.pathPresent = true
+	var outside *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindReadFile, "read_file")
+	outside.path.AgentFileSystemPathSandboxTextStr = "/spiffs/../x"
+	outside.pathPresent = true
+	var noContent *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
+	noContent.path.AgentFileSystemPathSandboxTextStr = "/spiffs/t.txt"
+	noContent.pathPresent = true
+	var noOld *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindEditFile, "edit_file")
+	noOld.path.AgentFileSystemPathSandboxTextStr = "/spiffs/t.txt"
+	noOld.pathPresent = true
+	var unknown *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindUnknown, "fly")
+	agentBuiltinToolCallRunSystemUpdate(state)
+	testExpectText(write.outputText.AgentBuiltinToolCallOutputTextStr, "OK: wrote 8 bytes to /spiffs/t.txt", "write")
+	testExpectText(edit.outputText.AgentBuiltinToolCallOutputTextStr, "OK: edited /spiffs/t.txt (replaced 3 bytes with 3 bytes)", "edit")
+	testExpectText(read.outputText.AgentBuiltinToolCallOutputTextStr, "new text", "read")
+	testExpectText(outside.outputText.AgentBuiltinToolCallOutputTextStr, "Error: path must start with /spiffs/ and must not contain '..'", "path check")
+	testExpectText(noContent.outputText.AgentBuiltinToolCallOutputTextStr, "Error: missing 'content' field", "missing content")
+	testExpectText(noOld.outputText.AgentBuiltinToolCallOutputTextStr, "Error: missing 'old_string' or 'new_string' field", "missing old_string")
+	testExpectText(unknown.outputText.AgentBuiltinToolCallOutputTextStr, "Error: unknown tool 'fly'", "unknown")
+	testExpectNumber(state.llmReplyMgn.Len(), 0, "the run releases the reply")
+	var outputsEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(state.llmConversationEntryOrder.entryGids[0])
+	testExpect(outputsEntry.kindCode == AgentLlmConversationEntryKindBuiltinToolCallOutputs && outputsEntry.builtinToolCallCount == 7, "outputs entry")
+	failed = testReport("tools", "the tool table of the setup stage, dispatch by kind, file tools and errors")
+}
+
+func testConversation() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeLive)
+	for entryIndex := 0; entryIndex < 30; entryIndex++ {
+		var fillerGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.Alloc()
+		state.llmConversationEntryOrder.entryGids[entryIndex] = fillerGid
+		state.llmConversationEntryOrder.entryCount = entryIndex + 1
+	}
+	testUserRequestAppend(state, "x")
+	agentChatUserRequestTakeSystemUpdate(state)
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 1, "a full conversation starts over")
+	testExpectNumber(state.llmConversationEntryMgn.Len(), 1, "and releases its entries")
+	var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
+	testExpectNumber(turn.conversationEntryFirstIndex, 0, "first entry of the turn")
+	var callsGid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.Alloc()
+	var callsEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(callsGid)
+	callsEntry.kindCode = AgentLlmConversationEntryKindBuiltinToolCalls
+	callsEntry.builtinToolCallGids[0] = state.builtinToolCallMgn.Alloc()
+	callsEntry.builtinToolCallCount = 1
+	state.llmConversationEntryOrder.entryGids[1] = callsGid
+	state.llmConversationEntryOrder.entryCount = 2
+	turn.failed = true
+	turn.phaseCode = AgentChatTurnPhaseTurnEnd
+	agentChatTurnEndSystemUpdate(state)
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 0, "rollback")
+	testExpectNumber(state.llmConversationEntryMgn.Len(), 0, "rollback releases the entries")
+	testExpectNumber(state.builtinToolCallMgn.Len(), 0, "and the calls they own")
+	failed = testReport("conversation", "start over when full, turn rollback releasing entries and calls")
+}
+
+// testDecodeExpect decodes the JSON string body encoded and wants decoded.
+func testDecodeExpect(table []str, encoded str, decoded str, what str) {
+	var body AgentLlmHttpResponseBodyJsonText = AgentLlmHttpResponseBodyJsonText{AgentLlmHttpResponseBodyJsonTextStr: encoded}
+	var bytes []ui8 = string.BytesOfString(encoded)
+	testExpectText(json.StringDecode(table, body.AgentLlmHttpResponseBodyJsonTextStr, bytes, 0, len(bytes)), decoded, what)
+}
+
+// The decoded strings below are what JsonDecode of origin/main returned for
+// each case, on the old loop and on vm.
+func testLlmReplyJsonStringDecode() (failed bool) {
+	var table []str = texts.ByteTableBuild()
+	testDecodeExpect(table, "plain text", "plain text", "no backslash")
+	testDecodeExpect(table, "a\134nb\134tc\134rd\134be\134ff", "a\012b\011c\015d\010e\014f", "control escapes")
+	testDecodeExpect(table, "q\134\042b\134\134s\134/x\134a", "q\042b\134s/xa", "other escapes as the byte")
+	testDecodeExpect(table, "caf\134u00e9", "caf\303\251", "two bytes")
+	testDecodeExpect(table, "\134u20ac!", "\342\202\254!", "three bytes")
+	testDecodeExpect(table, "\134ud83d\134ude00.", "\360\237\230\200.", "surrogate pair, four bytes")
+	testDecodeExpect(table, "\134ud83dx", "\355\240\275x", "lone high surrogate as three bytes")
+	testDecodeExpect(table, "\134ud83d\134u0041", "\355\240\275A", "high surrogate without a low one")
+	testDecodeExpect(table, "\134ude00", "\355\270\200", "lone low surrogate")
+	testDecodeExpect(table, "\134u12G4z", "\357\277\275z", "bad hex as U+FFFD")
+	testDecodeExpect(table, "\134u0000end", "\000end", "NUL")
+	failed = testReport("llm-reply-json-string-decode", "the bytes of origin/main's decode: escapes, UTF-8 of 1 to 4 bytes, surrogates, bad hex")
+}
+
+// testEntryAppend appends an entry of role and kind to the conversation.
+func testEntryAppend(state *AgentState, role i32, kind i32) (entry *AgentLlmConversationEntryDef) {
+	var gid AgentLlmConversationEntryGid = state.llmConversationEntryMgn.Alloc()
+	entry = state.llmConversationEntryMgn.Get(gid)
+	entry.roleCode = role
+	entry.kindCode = kind
+	state.llmConversationEntryOrder.entryGids[state.llmConversationEntryOrder.entryCount] = gid
+	state.llmConversationEntryOrder.entryCount = state.llmConversationEntryOrder.entryCount + 1
+}
+
+// testRequestBodyWrite runs the build and HTTP call systems of a turn in
+// live mode with a host client that cannot run, and returns the body the
+// HTTP call wrote to net-request.json.
+func testRequestBodyWrite(state *AgentState) (body str) {
+	state.chatTurnGid = state.chatTurnMgn.Alloc()
+	var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
+	turn.phaseCode = AgentChatTurnPhaseLlmRequestBuild
+	agentLlmRequestBuildSystemUpdate(state)
+	agentLlmHttpCallSystemUpdate(state)
+	var reply *AgentLlmReplyDef = state.llmReplyMgn.Get(turn.llmReplyGid)
+	testExpectNumber(reply.httpStatusCode, 0, "no host client, no status")
+	state.llmReplyMgn.Release(turn.llmReplyGid)
+	state.chatTurnMgn.Release(state.chatTurnGid)
+	state.chatTurnGid.AgentChatTurnGidI64 = 0L
+	var written AgentFileSystemFileContentText
+	var found bool
+	written, found = state.fileSystem.TextRead(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "net-request.json"})
+	testExpect(found, "net-request.json written")
+	body = written.AgentFileSystemFileContentTextStr
+}
+
+// The head and the messages below are what the encode of origin/main wrote
+// for the same request and entries, on the old loop and on vm. The HTTP
+// call system writes the body it encodes to net-request.json in live mode.
+func testLlmRequestJsonEncode() (failed bool) {
+	var escapeTable json.StringEscapeTable = json.StringEscapeTableBuild(texts.ByteTableBuild())
+	testExpectText(json.StringQuote(&escapeTable, "a\"b\\c\nd\te\001f"), "\"a\\\"b\\\\c\\nd\\te\\u0001f\"", "quote")
+	var state *AgentState = testStateStart(AgentHostCallModeLive)
+	state.settings.modelName.AgentModelIdentifierNameStr = "m\t\"x\""
+	state.settings.hostClientCommand.AgentHostCallCommandLineTextStr = "no-such-host-client"
+	var user *AgentLlmConversationEntryDef = testEntryAppend(state, AgentLlmConversationEntryRoleUser, AgentLlmConversationEntryKindText)
+	user.userRequestText.AgentChatUserRequestTextStr = "tab\there\nnew \001ctl \"q\" back\\slash caf\303\251\r\037"
+	var blocks *AgentLlmConversationEntryDef = testEntryAppend(state, AgentLlmConversationEntryRoleAssistant, AgentLlmConversationEntryKindBuiltinToolCalls)
+	blocks.contentBlocksEchoJsonText.AgentLlmContentBlocksEchoJsonTextStr = "{\"type\":\"text\",\"text\":\"hi \\u00e9\"},{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"read_file\",\"input\":{\"path\":\"/spiffs/a\"}}"
+	var firstGid AgentBuiltinToolCallGid = state.builtinToolCallMgn.Alloc()
+	var secondGid AgentBuiltinToolCallGid = state.builtinToolCallMgn.Alloc()
+	var first *AgentBuiltinToolCallDef = state.builtinToolCallMgn.Get(firstGid)
+	first.identifier.AgentBuiltinToolCallIdentifierStr = "toolu_1"
+	first.outputText.AgentBuiltinToolCallOutputTextStr = "line1\nline2\t\002 \\ \"q\""
+	var second *AgentBuiltinToolCallDef = state.builtinToolCallMgn.Get(secondGid)
+	second.identifier.AgentBuiltinToolCallIdentifierStr = "toolu_2"
+	second.outputText.AgentBuiltinToolCallOutputTextStr = "\303\251\342\202\254\360\237\230\200"
+	var outputs *AgentLlmConversationEntryDef = testEntryAppend(state, AgentLlmConversationEntryRoleUser, AgentLlmConversationEntryKindBuiltinToolCallOutputs)
+	outputs.builtinToolCallGids[0] = firstGid
+	outputs.builtinToolCallGids[1] = secondGid
+	outputs.builtinToolCallCount = 2
+	var text *AgentLlmConversationEntryDef = testEntryAppend(state, AgentLlmConversationEntryRoleAssistant, AgentLlmConversationEntryKindText)
+	text.assistantText.AgentLlmOutputTextStr = "done \037 \"x\" \177"
+	var body str = testRequestBodyWrite(state)
+	var messagesAt i32 = string.ByteIndexOfFirstSubstring(body, ",\"messages\":[")
+	testExpectText(string.SubstringByByteRange(body, 0, 80), "{\042model\042:\042m\134t\134\042x\134\042\042,\042max_tokens\042:4096,\042system\042:\042You are cx-agent, a coding assis", "head")
+	testExpectNumber(string.ByteIndexOfFirstSubstring(body, ",\"tools\":["), 720, "tools at")
+	testExpectNumber(messagesAt, 2437, "messages at")
+	testExpectNumber(string.ByteLength(body), 2926, "body bytes")
+	testExpectText(string.SubstringByByteRange(body, messagesAt, string.ByteLength(body)), ",\042messages\042:[{\042role\042:\042user\042,\042content\042:\042tab\134there\134nnew \134u0001ctl \134\042q\134\042 back\134\134slash caf\303\251\134r\134u001f\042},{\042role\042:\042assistant\042,\042content\042:[{\042type\042:\042text\042,\042text\042:\042hi \134u00e9\042},{\042type\042:\042tool_use\042,\042id\042:\042toolu_1\042,\042name\042:\042read_file\042,\042input\042:{\042path\042:\042/spiffs/a\042}}]},{\042role\042:\042user\042,\042content\042:[{\042type\042:\042tool_result\042,\042tool_use_id\042:\042toolu_1\042,\042content\042:\042line1\134nline2\134t\134u0002 \134\134 \134\042q\134\042\042},{\042type\042:\042tool_result\042,\042tool_use_id\042:\042toolu_2\042,\042content\042:\042\303\251\342\202\254\360\237\230\200\042}]},{\042role\042:\042assistant\042,\042content\042:\042done \134u001f \134\042x\134\042 \177\042}]}", "messages of every entry kind")
+	state.settings.imagePaths = append(state.settings.imagePaths, AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/a.png"})
+	state.settings.imagePaths = append(state.settings.imagePaths, AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs/b \"c\".png"})
+	user.userRequestText.AgentChatUserRequestTextStr = "look"
+	state.llmConversationEntryOrder.entryCount = 1
+	var imagesBody str = testRequestBodyWrite(state)
+	var imagesAt i32 = string.ByteIndexOfFirstSubstring(imagesBody, ",\"messages\":[")
+	testExpectText(string.SubstringByByteRange(imagesBody, imagesAt, string.ByteLength(imagesBody)), ",\042messages\042:[{\042role\042:\042user\042,\042content\042:[{\042type\042:\042image\042,\042source\042:{\042type\042:\042spiffs\042,\042path\042:\042/spiffs/a.png\042}},{\042type\042:\042image\042,\042source\042:{\042type\042:\042spiffs\042,\042path\042:\042/spiffs/b \134\042c\134\042.png\042}},{\042type\042:\042text\042,\042text\042:\042look\042}]}]}", "user request with images")
+	failed = testReport("llm-request-json-encode", "the bytes of origin/main's encode for every entry kind, images, control bytes and non-ASCII")
+}
+
+// testTurnStart appends a user request, takes it and builds the first LLM
+// request, then stands in for the HTTP call with status and body, so the
+// turn is in phase LlmReplyParse.
+func testTurnStart(state *AgentState, status i32, body str) {
+	testUserRequestAppend(state, "first\tline")
+	agentChatUserRequestTakeSystemUpdate(state)
+	agentLlmRequestBuildSystemUpdate(state)
+	testLlmHttpCallStandIn(state, status, body)
+}
+
+// testLlmHttpCallStandIn does what the HTTP call system does with a reply of
+// status and body, without a host client.
+func testLlmHttpCallStandIn(state *AgentState, status i32, body str) {
+	var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
+	state.llmRequestMgn.Release(turn.llmRequestGid)
+	turn.llmRequestGid.AgentLlmRequestGidI64 = 0L
+	turn.llmReplyGid = state.llmReplyMgn.Alloc()
+	var reply *AgentLlmReplyDef = state.llmReplyMgn.Get(turn.llmReplyGid)
+	reply.httpStatusCode = status
+	reply.responseBodyJsonText.AgentLlmHttpResponseBodyJsonTextStr = body
+	turn.phaseCode = AgentChatTurnPhaseLlmReplyParse
+}
+
+// testTurnParseFails wants the reply parse to fail the turn on status and
+// body, and ends the turn.
+func testTurnParseFails(state *AgentState, status i32, body str, what str) {
+	var callCountBefore i32 = state.builtinToolCallMgn.Len()
+	testTurnStart(state, status, body)
+	agentLlmReplyParseSystemUpdate(state)
+	var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
+	testExpect(turn.failed && turn.phaseCode == AgentChatTurnPhaseTurnEnd, what)
+	testExpectNumber(state.builtinToolCallMgn.Len(), callCountBefore, string.Concatenation(what, ": no call kept"))
+	agentChatTurnEndSystemUpdate(state)
+}
+func testTickSystems() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	testUserRequestAppend(state, "first\tline")
+	agentChatUserRequestTakeSystemUpdate(state)
+	testExpect(state.chatTurnGid.AgentChatTurnGidI64 != 0L, "take starts a turn")
+	var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
+	testExpectNumber(turn.phaseCode, AgentChatTurnPhaseLlmRequestBuild, "take hands over to the build")
+	var userEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(state.llmConversationEntryOrder.entryGids[0])
+	testExpectText(userEntry.userRequestText.AgentChatUserRequestTextStr, "first\tline", "user request entry")
+	testExpectNumber(state.hostCallRecordingLineMgn.Len(), 1, "inbound record")
+	agentLlmRequestBuildSystemUpdate(state)
+	testExpectNumber(turn.phaseCode, AgentChatTurnPhaseLlmHttpCall, "build hands over to the HTTP call")
+	var request *AgentLlmRequestDef = state.llmRequestMgn.Get(turn.llmRequestGid)
+	testExpectText(request.llmIdentifierName.AgentModelIdentifierNameStr, "test-model", "request names the LLM")
+	testExpectNumber(request.conversationEntryCount, 1, "request entry count")
+	testExpectNumber(turn.llmHttpCallCount, 1, "call count")
+	testLlmHttpCallStandIn(state, 200, "{\"id\":\"msg\",\"content\":[{\"type\":\"text\",\"text\":\"Doing \\\"it\\\" \\u00e9\\ud83d\\ude00\"},{\"type\":\"tool_use\",\"id\":\"toolu_1\",\"name\":\"write_file\",\"input\":{\"path\":\"/spiffs/a.cx\",\"content\":\"x \\u003c y\\n\",\"extra\":[1,{\"k\":\"v\"}]}},{\"type\":\"tool_use\",\"id\":\"toolu_\\u0032\",\"name\":\"fly\",\"input\":{}}],\"stop_reason\":\"tool_use\",\"usage\":{\"input_tokens\":12}}")
+	agentLlmReplyParseSystemUpdate(state)
+	var reply *AgentLlmReplyDef = state.llmReplyMgn.Get(turn.llmReplyGid)
+	testExpectNumber(turn.phaseCode, AgentChatTurnPhaseBuiltinToolCallRun, "tool calls go to the run")
+	testExpectText(reply.responseBodyJsonText.AgentLlmHttpResponseBodyJsonTextStr, "", "the raw body is cleared")
+	testExpectNumber(state.llmHttpCallTimingMgn.Len(), 1, "timing kept")
+	testExpectNumber(reply.stopReasonCode, AgentLlmReplyStopReasonToolUse, "stop reason")
+	testExpectText(reply.outputText.AgentLlmOutputTextStr, "Doing \"it\" \303\251\360\237\230\200", "text with escapes")
+	testExpectNumber(reply.builtinToolCallCount, 2, "calls")
+	var first *AgentBuiltinToolCallDef = state.builtinToolCallMgn.Get(reply.builtinToolCallGids[0])
+	testExpectNumber(first.kindCode, AgentBuiltinToolKindWriteFile, "first kind")
+	testExpectText(first.path.AgentFileSystemPathSandboxTextStr, "/spiffs/a.cx", "path")
+	testExpectText(first.fileContent.AgentFileSystemFileContentTextStr, "x < y\n", "content")
+	testExpect(!first.listPrefixPresent, "no prefix")
+	testExpectText(first.inputEchoJsonText.AgentBuiltinToolCallInputEchoJsonTextStr, "{\"path\":\"/spiffs/a.cx\",\"content\":\"x \\u003c y\\n\",\"extra\":[1,{\"k\":\"v\"}]}", "input echo")
+	testExpectText(first.identifier.AgentBuiltinToolCallIdentifierStr, "toolu_1", "decoded id")
+	var second *AgentBuiltinToolCallDef = state.builtinToolCallMgn.Get(reply.builtinToolCallGids[1])
+	testExpectNumber(second.kindCode, AgentBuiltinToolKindUnknown, "unknown kind")
+	testExpectText(second.identifier.AgentBuiltinToolCallIdentifierStr, "toolu_2", "id with an escape decoded")
+	testExpectText(second.inputEchoJsonText.AgentBuiltinToolCallInputEchoJsonTextStr, "{}", "empty input echo")
+	var blocksEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(state.llmConversationEntryOrder.entryGids[1])
+	testExpectNumber(blocksEntry.kindCode, AgentLlmConversationEntryKindBuiltinToolCalls, "tool calls entry")
+	testExpect(texts.StartsWith(blocksEntry.contentBlocksEchoJsonText.AgentLlmContentBlocksEchoJsonTextStr, "{\"type\":\"text\",\"text\":\"Doing \\\"it\\\""), "blocks echoed as sent")
+	agentBuiltinToolCallRunSystemUpdate(state)
+	testExpectText(first.outputText.AgentBuiltinToolCallOutputTextStr, "OK: wrote 6 bytes to /spiffs/a.cx", "write_file run")
+	testExpectText(second.outputText.AgentBuiltinToolCallOutputTextStr, "Error: unknown tool 'fly'", "unknown tool")
+	testExpectNumber(turn.phaseCode, AgentChatTurnPhaseLlmRequestBuild, "the run hands back to the build")
+	testExpectNumber(state.llmReplyMgn.Len(), 0, "the run releases the reply")
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 3, "outputs entry")
+	agentLlmRequestBuildSystemUpdate(state)
+	testLlmHttpCallStandIn(state, 200, "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}")
+	agentLlmReplyParseSystemUpdate(state)
+	testExpect(!turn.failed && turn.phaseCode == AgentChatTurnPhaseTurnEnd, "final text ends the turn")
+	var textEntry *AgentLlmConversationEntryDef = state.llmConversationEntryMgn.Get(state.llmConversationEntryOrder.entryGids[3])
+	testExpectText(textEntry.assistantText.AgentLlmOutputTextStr, "done", "assistant text entry")
+	agentChatTurnEndSystemUpdate(state)
+	testExpect(state.chatTurnGid.AgentChatTurnGidI64 == 0L && state.chatTurnMgn.Len() == 0 && state.chatUserRequestMgn.Len() == 0 && state.llmReplyMgn.Len() == 0, "turn end releases the turn, request and reply")
+	testExpectNumber(state.chatReplyOrder.replyCount, 1, "reply queued")
+	testUserRequestAppend(state, "again")
+	agentChatUserRequestTakeSystemUpdate(state)
+	turn = state.chatTurnMgn.Get(state.chatTurnGid)
+	turn.llmHttpCallCount = AgentChatTurnLlmHttpCallLimit
+	agentLlmRequestBuildSystemUpdate(state)
+	testExpect(turn.failed && turn.phaseCode == AgentChatTurnPhaseTurnEnd, "the call limit fails the turn")
+	agentChatTurnEndSystemUpdate(state)
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 4, "a failed turn rolls back its entries")
+	testTurnParseFails(state, 200, "{\"content\":[{\"type\":\"text\",\"text\":\"cut", "unterminated string")
+	testTurnParseFails(state, 200, "{\"content\":[}", "mismatched bracket")
+	testTurnParseFails(state, 200, "{\"content\":[{\"type\":\"tool_use\",\"id\":\"a\",\"name\":\"read_file\",\"input\":{}},{\"type\":", "a call, then the body is cut")
+	testTurnParseFails(state, 502, "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"x\"}]}", "status 502")
+	testExpectNumber(state.llmConversationEntryOrder.entryCount, 4, "failed parses leave no entry")
+	testExpectNumber(state.chatReplyOrder.replyCount, 6, "six replies")
+	var failure *AgentChatReplyDef = state.chatReplyMgn.Get(state.chatReplyOrder.replyGids[1])
+	testExpect(failure.failed && string.EqualityByByteValue(failure.content.AgentChatReplyTextStr, "Sorry, I encountered an error."), "error reply")
+	state.settings.oneShot = true
+	agentChatReplyPrintSystemUpdate(state)
+	testExpectNumber(state.chatReplyOrder.replyCount, 6, "one-shot keeps the replies")
+	state.settings.oneShot = false
+	agentChatReplyPrintSystemUpdate(state)
+	testExpect(state.chatReplyOrder.replyCount == 0 && state.chatReplyMgn.Len() == 0, "print releases the replies")
+	agentChatUserRequestTakeSystemUpdate(state)
+	testExpect(state.chatUserRequestsExhausted && state.chatTurnGid.AgentChatTurnGidI64 == 0L, "no request left ends the loop")
+	var last *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.Get(state.hostCallRecordingLineMgn.GidOfSlot(state.hostCallRecordingLineMgn.Len() - 1))
+	testExpectText(last.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "inbound-end", "inbound-end record")
+	failed = testReport("tick-systems", "take, build, reply parse into typed calls, run, turn end, print, rollback, the call limit and failed parses")
+}
+
+
+func main() {
+	var failures i32 = 0
+	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testBuiltinTools(), testConversation(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems()}
+	for groupIndex := 0; groupIndex < len(groups); groupIndex++ {
+		if groups[groupIndex] {
+			failures++
+		}
+	}
+	if failures > 0 {
+		os.Exit(1)
+	}
+}

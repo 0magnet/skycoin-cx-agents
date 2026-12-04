@@ -1,8 +1,0 @@
-package main
-
-// FileAccessKind is the kind of an AgentWorkspaceFileAccessLogEntryDef.
-const (
-	FileAccessKindRead = iota
-	FileAccessKindWrite
-	FileAccessKindList
-)

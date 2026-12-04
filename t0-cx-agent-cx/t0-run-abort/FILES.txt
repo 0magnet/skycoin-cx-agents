@@ -1,0 +1,7 @@
+The files of the run module of t0-cx-agent-cx in import order, each with
+what it holds, named N<system><file>-<system>-<object>.cx. Its one system
+is run, and its one object abort.
+
+The module is tier 0: it imports no other module of t0-cx-agent-cx.
+
+N00101-run-abort.cx  This file holds the function Abort, which prints FATAL and the reason and ends the run with exit code 3.

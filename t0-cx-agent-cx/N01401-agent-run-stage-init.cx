@@ -1,0 +1,27 @@
+package main
+
+import "json"
+import "texts"
+
+// agentRunStageInit is the init stage, the first thing main does: it
+// empties every manager of state and builds its constant tables. It reads
+// no argument and no file.
+func agentRunStageInit(state *AgentState) {
+	state.chatUserRequestMgn.Init()
+	state.chatTurnMgn.Init()
+	state.llmConversationEntryMgn.Init()
+	state.builtinToolDefinitionMgn.Init()
+	state.builtinToolCallMgn.Init()
+	state.llmRequestMgn.Init()
+	state.llmReplyMgn.Init()
+	state.llmHttpCallTimingMgn.Init()
+	state.hostCallRecordingLineMgn.Init()
+	state.clockOverrideMgn.Init()
+	state.workspaceFileAccessLogEntryMgn.Init()
+	state.chatReplyMgn.Init()
+	state.textByteStringTable = texts.ByteTableBuild()
+	state.llmRequestJsonEscapeTable = json.StringEscapeTableBuild(state.textByteStringTable)
+	state.chatUserRequestsExhausted = false
+	state.chatTurnGid.AgentChatTurnGidI64 = 0L
+	state.clockOverrideCursor.nextIndex = 0
+}
