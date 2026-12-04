@@ -9,7 +9,6 @@ const (
 	FileAccessLogCapacity = 512
 	AgentChatUserRequestCapacity = 64
 	AgentModelConversationEntryCapacity = 64
-	AgentBuiltinToolDefinitionCapacity = 8
 	AgentBuiltinToolCallCapacity = 256
 	AgentBuiltinToolCallsPerReplyLimit = 16
 	AgentModelRequestEntryCapacity = 64

@@ -109,7 +109,7 @@ uptime in milliseconds and text.
 
 ## File mapping
 
-Text that carries meaning is held in one-field types, n0001 to n0031, such
+Text that carries meaning is held in one-field types, n0001 to n0032, such
 as AgentChatUserRequestText or AgentMemoryStoreKeyName, with the names
 femtoclaw and mimiclaw use for the same things. Fixed word sets, such as
 the slash commands, the personas and the tools, are integer codes, n0032 to
@@ -117,70 +117,70 @@ n0039, each with a function that gives its word.
 
 | Reference file : function | Port file |
 |---|---|
-| (new) one-field types of the text the port holds | n0001 to n0031 |
-| (new) code sets: tools, commands, memory operations, roles, personas, arguments, tape kinds, host call modes | n0032 to n0039 |
-| config.h, nvs_keys.h, memory_keys.h, mock_memory.c limits | n0040-configuration-values.cx |
-| (new) text building without sprintf | n0041-join-strings.cx |
-| (new) host calls: state, byte table, tape, arguments, setup and finish | n0042 to n0066 |
-| (new) port-report.txt, the reports of what C passes over | n0054-port-report-values.cx, n0055-port-report.cx |
-| (new) clock host call, the port of `time()` | n0067-clock-seconds-read.cx |
-| (new) network host call | n0064-model-backend-endpoint-url-build.cx, n0068-model-request-live-post.cx, n0069-model-request-post.cx |
-| messages.h : channel_msg_t, with the uptime | n0070-agent-chat-user-request.cx |
-| agent.c : agent_task, xQueueReceive (host call) | n0071-agent-chat-user-request-take.cx |
-| cJSON : parse into a tree, print unformatted, GetObjectItem, print_number, valueint, the shared JSON layer | n0072 to n0096 |
-| date_format.h : the shared date layer, date_civil on int32 time | n0097 to n0103 |
-| (new) strncpy and snprintf into a fixed buffer | n0104-text-bytes-truncate.cx |
-| json_util.h : conversation_msg_t | n0105-agent-model-conversation-entry.cx |
-| mock_user_tools.c : a user tool | n0106-agent-user-tool-definition.cx |
-| agent.c, ratelimit.c static state, agent_test_reset, mock_memory.c and mock_user_tools.c slots | n0107 to n0109 |
-| test/host/mock_memory.c : find_slot_index, memory_get, memory_set, memory_delete | n0110 to n0113 |
-| agent_commands.c : is_whitespace_char | n0114-agent-chat-command-byte-whitespace.cx, n0115-agent-chat-command-whitespace-skip.cx |
-| agent_commands.c : agent_is_command | n0116-agent-chat-command-word-format.cx, n0117-agent-chat-command-match.cx |
-| agent_commands.c : agent_is_slash_command | n0118-agent-chat-command-slash-present.cx |
-| agent_commands.c : agent_is_cron_trigger_message | n0119-agent-chat-cron-trigger-present.cx |
-| agent.c : is_local_admin_command, local_admin.c : local_admin_is_command | n0120-agent-chat-local-admin-command-match.cx |
-| agent_prompt.c : agent_persona_name, agent_parse_persona_name | n0121-agent-persona-word-format.cx, n0122-agent-persona-word-resolve.cx |
-| agent_prompt.c : persona_instruction | n0123-agent-persona-instruction-format.cx |
-| agent_prompt.c : agent_build_system_prompt, build_gpio_policy_summary | n0124-system-prompt-build.cx |
-| ratelimit.c : update_time_window | n0125-rate-limit-window-update.cx |
-| ratelimit.c : ratelimit_check | n0126-rate-limit-check.cx |
-| ratelimit.c : ratelimit_record_request | n0127-rate-limit-request-record.cx |
-| agent.c : history_add | n0128-agent-model-conversation-entry-role-word-format.cx, n0129-agent-history-entry-append.cx |
-| agent.c : history_rollback_to | n0130-agent-history-rollback.cx |
-| json_util.c : history_has_prior_tool_use | n0131-agent-history-builtin-tool-call-present.cx |
-| tools.h : tool_def_t | n0132-agent-builtin-tool-definition.cx |
-| builtin_tools.def | n0133-agent-builtin-tool-definitions-build.cx |
-| json_util.c : json_parse_response outputs | n0134-agent-builtin-tool-call.cx, n0136-agent-model-reply.cx |
-| json_util.c : build_anthropic_request | n0135-model-request-body-build.cx |
-| json_util.c : json_parse_response, parse_anthropic_response | n0137-model-reply-parse.cx |
-| llm.c : llm_request, after the HTTP exchange | n0138-model-reply-fetch.cx |
-| tools_common.c : tools_validate_string_input | n0139-agent-builtin-tool-input-text-validate.cx |
-| tools_common.c : tools_validate_nvs_key, tools_validate_user_memory_key | n0140-agent-builtin-tool-memory-key-validate.cx |
-| memory_keys.c : memory_keys_is_sensitive | n0141-memory-store-key-sensitive.cx |
-| tools_memory.c : the key checks of each handler | n0142-agent-memory-store-operation-word-format.cx, n0143-agent-builtin-tool-memory-key-check.cx |
-| tools_memory.c : tools_memory_set_handler | n0144-agent-builtin-tool-memory-set-run.cx |
-| tools_memory.c : tools_memory_get_handler | n0145-agent-builtin-tool-memory-get-run.cx |
-| tools_memory.c : tools_memory_delete_handler | n0146-agent-builtin-tool-memory-delete-run.cx |
-| tools_persona.c : canonicalize_persona_name | n0147-agent-persona-canonical-resolve.cx |
-| tools_persona.c : tools_set_persona_handler | n0148-agent-builtin-tool-set-persona-run.cx |
-| tools_persona.c : tools_get_persona_handler, load_current_persona | n0149-agent-builtin-tool-get-persona-run.cx |
-| tools_persona.c : tools_reset_persona_handler | n0150-agent-builtin-tool-reset-persona-run.cx |
-| tools_gpio.c : tools_delay_handler | n0151-agent-builtin-tool-delay-run.cx |
-| tools_system.c : tools_get_version_handler | n0152-agent-builtin-tool-get-version-run.cx |
-| tools_system.c : tools_get_health_handler | n0153-agent-builtin-tool-get-health-run.cx |
-| tools_system.c : tools_create_tool_handler, mock_user_tools.c : user_tools_create | n0154-agent-builtin-tool-create-tool-run.cx |
-| tools_system.c : tools_list_user_tools_handler, mock_user_tools.c : user_tools_list | n0155-agent-builtin-tool-list-user-tools-run.cx |
-| tools_system.c : tools_delete_user_tool_handler, mock_user_tools.c : user_tools_delete | n0156-agent-builtin-tool-delete-user-tool-run.cx |
-| harness.c : tool stubs | n0157-agent-builtin-tool-unavailable-output-format.cx |
-| tools.c : tools_execute | n0158-agent-builtin-tool-kind-resolve.cx, n0159-agent-builtin-tool-call-run.cx |
-| agent.c : send_response, with the harness queues | n0160-agent-chat-reply-push.cx |
-| agent.c : handle_start_command | n0161-agent-chat-help-reply-push.cx |
-| agent.c : handle_settings_command | n0162-agent-chat-settings-reply-push.cx |
-| agent.c : process_message, the tool step | n0163-agent-model-reply-builtin-tool-call-run.cx |
-| agent.c : process_message, the round loop | n0164-agent-model-turn-run.cx |
-| agent.c : process_message, commands and cooldowns | n0165-agent-chat-user-request-answer.cx |
-| agent.c : agent_task | n0166-agent-loop-run.cx |
-| main.c : app_main, reduced to start and stop | n0167-main.cx |
+| (new) one-field types of the text the port holds | n0001 to n0032 |
+| (new) code sets: tools, commands, memory operations, roles, personas, arguments, tape kinds, host call modes | n0033 to n0040 |
+| config.h, nvs_keys.h, memory_keys.h, mock_memory.c limits | n0041-configuration-values.cx |
+| (new) text building without sprintf | n0042-text-join.cx |
+| (new) host calls: state, byte table, tape, arguments, setup and finish | n0043 to n0067 |
+| (new) port-report.txt, the reports of what C passes over | n0055-port-report-values.cx, n0056-port-report-line-append.cx |
+| (new) clock host call, the port of `time()` | n0068-clock-seconds-read.cx |
+| (new) network host call | n0065-model-backend-endpoint-url-build.cx, n0069-model-request-live-post.cx, n0070-model-request-post.cx |
+| messages.h : channel_msg_t, with the uptime | n0071-agent-chat-user-request.cx |
+| agent.c : agent_task, xQueueReceive (host call) | n0072-agent-chat-user-request-take.cx |
+| cJSON : parse into a tree, print unformatted, GetObjectItem, print_number, valueint, the shared JSON layer | n0073 to n0097 |
+| date_format.h : the shared date layer, date_civil on int32 time | n0098 to n0104 |
+| (new) strncpy and snprintf into a fixed buffer | n0105-text-bytes-truncate.cx |
+| json_util.h : conversation_msg_t | n0106-agent-model-conversation-entry.cx |
+| mock_user_tools.c : a user tool | n0107-agent-user-tool-definition.cx |
+| agent.c, ratelimit.c static state, agent_test_reset, mock_memory.c and mock_user_tools.c slots | n0108 to n0110 |
+| test/host/mock_memory.c : find_slot_index, memory_get, memory_set, memory_delete | n0111 to n0114 |
+| agent_commands.c : is_whitespace_char | n0115-agent-chat-command-byte-whitespace.cx, n0116-agent-chat-command-whitespace-skip.cx |
+| agent_commands.c : agent_is_command | n0117-agent-chat-command-word-format.cx, n0118-agent-chat-command-match.cx |
+| agent_commands.c : agent_is_slash_command | n0119-agent-chat-command-slash-present.cx |
+| agent_commands.c : agent_is_cron_trigger_message | n0120-agent-chat-cron-trigger-present.cx |
+| agent.c : is_local_admin_command, local_admin.c : local_admin_is_command | n0121-agent-chat-local-admin-command-match.cx |
+| agent_prompt.c : agent_persona_name, agent_parse_persona_name | n0122-agent-persona-word-format.cx, n0123-agent-persona-word-resolve.cx |
+| agent_prompt.c : persona_instruction | n0124-agent-persona-instruction-format.cx |
+| agent_prompt.c : agent_build_system_prompt, build_gpio_policy_summary | n0125-system-prompt-build.cx |
+| ratelimit.c : update_time_window | n0126-rate-limit-window-update.cx |
+| ratelimit.c : ratelimit_check | n0127-rate-limit-check.cx |
+| ratelimit.c : ratelimit_record_request | n0128-rate-limit-request-record.cx |
+| agent.c : history_add | n0129-agent-model-conversation-entry-role-word-format.cx, n0130-agent-history-entry-append.cx |
+| agent.c : history_rollback_to | n0131-agent-history-rollback.cx |
+| json_util.c : history_has_prior_tool_use | n0132-agent-history-builtin-tool-call-present.cx |
+| tools.h : tool_def_t | n0133-agent-builtin-tool-definition.cx |
+| builtin_tools.def | n0134-agent-builtin-tool-definitions-build.cx |
+| json_util.c : json_parse_response outputs | n0135-agent-builtin-tool-call.cx, n0137-agent-model-reply.cx |
+| json_util.c : build_anthropic_request | n0136-model-request-body-build.cx |
+| json_util.c : json_parse_response, parse_anthropic_response | n0138-model-reply-parse.cx |
+| llm.c : llm_request, after the HTTP exchange | n0139-model-reply-fetch.cx |
+| tools_common.c : tools_validate_string_input | n0140-agent-builtin-tool-input-text-validate.cx |
+| tools_common.c : tools_validate_nvs_key, tools_validate_user_memory_key | n0141-agent-builtin-tool-memory-key-validate.cx |
+| memory_keys.c : memory_keys_is_sensitive | n0142-memory-store-key-sensitive.cx |
+| tools_memory.c : the key checks of each handler | n0143-agent-memory-store-operation-word-format.cx, n0144-agent-builtin-tool-memory-key-check.cx |
+| tools_memory.c : tools_memory_set_handler | n0145-agent-builtin-tool-memory-set-run.cx |
+| tools_memory.c : tools_memory_get_handler | n0146-agent-builtin-tool-memory-get-run.cx |
+| tools_memory.c : tools_memory_delete_handler | n0147-agent-builtin-tool-memory-delete-run.cx |
+| tools_persona.c : canonicalize_persona_name | n0148-agent-persona-canonical-resolve.cx |
+| tools_persona.c : tools_set_persona_handler | n0149-agent-builtin-tool-set-persona-run.cx |
+| tools_persona.c : tools_get_persona_handler, load_current_persona | n0150-agent-builtin-tool-get-persona-run.cx |
+| tools_persona.c : tools_reset_persona_handler | n0151-agent-builtin-tool-reset-persona-run.cx |
+| tools_gpio.c : tools_delay_handler | n0152-agent-builtin-tool-delay-run.cx |
+| tools_system.c : tools_get_version_handler | n0153-agent-builtin-tool-get-version-run.cx |
+| tools_system.c : tools_get_health_handler | n0154-agent-builtin-tool-get-health-run.cx |
+| tools_system.c : tools_create_tool_handler, mock_user_tools.c : user_tools_create | n0155-agent-builtin-tool-create-tool-run.cx |
+| tools_system.c : tools_list_user_tools_handler, mock_user_tools.c : user_tools_list | n0156-agent-builtin-tool-list-user-tools-run.cx |
+| tools_system.c : tools_delete_user_tool_handler, mock_user_tools.c : user_tools_delete | n0157-agent-builtin-tool-delete-user-tool-run.cx |
+| harness.c : tool stubs | n0158-agent-builtin-tool-unavailable-output-format.cx |
+| tools.c : tools_execute | n0159-agent-builtin-tool-kind-resolve.cx, n0160-agent-builtin-tool-call-run.cx |
+| agent.c : send_response, with the harness queues | n0161-agent-chat-reply-push.cx |
+| agent.c : handle_start_command | n0162-agent-chat-help-reply-push.cx |
+| agent.c : handle_settings_command | n0163-agent-chat-settings-reply-push.cx |
+| agent.c : process_message, the tool step | n0164-agent-model-reply-builtin-tool-call-run.cx |
+| agent.c : process_message, the round loop | n0165-agent-model-turn-run.cx |
+| agent.c : process_message, commands and cooldowns | n0166-agent-chat-user-request-answer.cx |
+| agent.c : agent_task | n0167-agent-loop-run.cx |
+| main.c : app_main, reduced to start and stop | n0168-main.cx |
 
 ## Running the port
 

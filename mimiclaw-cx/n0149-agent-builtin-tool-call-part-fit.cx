@@ -8,7 +8,7 @@ import "sys/string"
 func agentBuiltinToolCallPartFit(text str, capacityBytes i32, part str) (fitted str) {
 	fitted = text
 	if string.ByteLength(text) > capacityBytes - 1 {
-		portReport(joinStrings([]str{"llm_proxy: a tool call ", part, " of ", i32.str(string.ByteLength(text)), " bytes cut to ", i32.str(capacityBytes - 1), ", as llm_tool_call_t holds it"}))
+		portReportLineAppend(PortReportLineText{PortReportLineTextStr: textJoin([]str{"llm_proxy: a tool call ", part, " of ", i32.str(string.ByteLength(text)), " bytes cut to ", i32.str(capacityBytes - 1), ", as llm_tool_call_t holds it"})})
 		fitted = string.SubstringByByteRange(text, 0, capacityBytes - 1)
 	}
 }

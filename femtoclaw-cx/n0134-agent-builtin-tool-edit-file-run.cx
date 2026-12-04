@@ -27,25 +27,25 @@ func agentBuiltinToolEditFileRun(input AgentBuiltinToolCallInputJsonText) (outpu
 	}
 	content, found := fileRead(path)
 	if !found {
-		output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Error: file not found: ", path.AgentFileSystemPathSandboxTextStr})
+		output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: file not found: ", path.AgentFileSystemPathSandboxTextStr})
 		return
 	}
 	var text str = content.AgentFileSystemFileContentTextStr
 	var size i32 = string.ByteLength(text)
 	if size <= 0 || size > FemtoBuiltinToolFileSizeMaximumBytes {
-		output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Error: file too large or empty (", i32.str(size), " bytes)"})
+		output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: file too large or empty (", i32.str(size), " bytes)"})
 		return
 	}
 	var position i32 = string.ByteIndexOfFirstSubstring(text, search.AgentFileSystemEditSearchTextStr)
 	if position < 0 {
-		output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Error: old_string not found in ", path.AgentFileSystemPathSandboxTextStr})
+		output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: old_string not found in ", path.AgentFileSystemPathSandboxTextStr})
 		return
 	}
 	var searchLength i32 = string.ByteLength(search.AgentFileSystemEditSearchTextStr)
-	var edited AgentFileSystemFileContentText = AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: joinStrings([]str{string.SubstringByByteRange(text, 0, position), replacement.AgentFileSystemEditReplacementTextStr, string.SubstringByByteRange(text, position + searchLength, size)})}
+	var edited AgentFileSystemFileContentText = AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: textJoin([]str{string.SubstringByByteRange(text, 0, position), replacement.AgentFileSystemEditReplacementTextStr, string.SubstringByByteRange(text, position + searchLength, size)})}
 	if !fileWrite(path, edited) {
-		output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Error: cannot open file for writing: ", path.AgentFileSystemPathSandboxTextStr})
+		output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: cannot open file for writing: ", path.AgentFileSystemPathSandboxTextStr})
 		return
 	}
-	output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"OK: edited ", path.AgentFileSystemPathSandboxTextStr, " (replaced ", i32.str(searchLength), " bytes with ", i32.str(string.ByteLength(replacement.AgentFileSystemEditReplacementTextStr)), " bytes)"})
+	output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"OK: edited ", path.AgentFileSystemPathSandboxTextStr, " (replaced ", i32.str(searchLength), " bytes with ", i32.str(string.ByteLength(replacement.AgentFileSystemEditReplacementTextStr)), " bytes)"})
 }

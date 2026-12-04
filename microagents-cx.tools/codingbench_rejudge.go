@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
 )
 
 // rejudgeChange is a run whose verdict the current checks changed.
@@ -136,7 +138,7 @@ func tapeFileWritesApply(tape []byte, spiffs string) error {
 		if len(fields) != 4 || fields[0] != "file-write" || fields[3] != "ok" {
 			continue
 		}
-		rel, found := strings.CutPrefix(unescapeField(fields[1]), "/spiffs/")
+		rel, found := strings.CutPrefix(agenttrace.TapeUnescape(fields[1]), "/spiffs/")
 		if !found || strings.HasPrefix(rel, "sessions/") {
 			continue
 		}
@@ -147,7 +149,7 @@ func tapeFileWritesApply(tape []byte, spiffs string) error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(path, []byte(unescapeField(fields[2])), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(agenttrace.TapeUnescape(fields[2])), 0o644); err != nil {
 			return err
 		}
 	}

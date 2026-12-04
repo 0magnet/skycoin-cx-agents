@@ -79,11 +79,11 @@ func (files *AgentWorkspace) Write(recording *AgentRecording, fileSystem *AgentF
 func (files *AgentWorkspace) List(recording *AgentRecording, fileSystem *AgentFileSystem, mode i32, hostClientCommand AgentHostCallCommandLineText) (listing AgentFileSystemDirectoryListingText, listed bool) {
 	var expected AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
 	if mode != HostCallModeLive {
-		expected.AgentHostCallRecordingEscapedTextStr = string.Concatenation(recording.PrefixFormat(HostCallKindDirList).AgentHostCallRecordingEscapedTextStr, "/spiffs\t")
+		expected.AgentHostCallRecordingEscapedTextStr = string.Concatenation(recording.PrefixFormat(HostCallKindDirectoryList).AgentHostCallRecordingEscapedTextStr, "/spiffs\t")
 	}
 	listing.AgentFileSystemDirectoryListingTextStr = ""
 	if mode == HostCallModeReplay {
-		var rest AgentHostCallRecordingEscapedText = recording.Take(HostCallKindDirList, expected)
+		var rest AgentHostCallRecordingEscapedText = recording.Take(HostCallKindDirectoryList, expected)
 		var okPrefix AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeOk).AgentHostCallRecordingEscapedTextStr, "\t")}
 		listed = textStartsWith(rest.AgentHostCallRecordingEscapedTextStr, okPrefix.AgentHostCallRecordingEscapedTextStr)
 		if listed {
@@ -96,7 +96,7 @@ func (files *AgentWorkspace) List(recording *AgentRecording, fileSystem *AgentFi
 			if listed {
 				outcome = AgentHostCallRecordingOutcomeOk
 			}
-			recording.Append(HostCallKindDirList, expected, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: textJoin([]str{agentHostCallRecordingOutcomeWordFormat(outcome).AgentHostCallRecordingEscapedTextStr, "\t", recordingFieldEscape(listing.AgentFileSystemDirectoryListingTextStr)})})
+			recording.Append(HostCallKindDirectoryList, expected, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: textJoin([]str{agentHostCallRecordingOutcomeWordFormat(outcome).AgentHostCallRecordingEscapedTextStr, "\t", recordingFieldEscape(listing.AgentFileSystemDirectoryListingTextStr)})})
 		}
 	}
 	files.AccessLogAppend(FileAccessKindList, AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: "/spiffs"}, string.ByteLength(listing.AgentFileSystemDirectoryListingTextStr), listed)

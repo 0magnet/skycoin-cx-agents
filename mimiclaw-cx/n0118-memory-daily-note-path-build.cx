@@ -6,5 +6,5 @@ package main
 func memoryDailyNotePathBuild(daysAgo i32) (path AgentFileSystemPathSandboxText) { global MimiMemoryDirectoryPath
 	var now i32 = dateInt32(clockSecondsRead())
 	var date str = dateFormat(dateInt32(i32.i64(now) - i32.i64(daysAgo) * 86400L))
-	path.AgentFileSystemPathSandboxTextStr = joinStrings([]str{MimiMemoryDirectoryPath.AgentFileSystemPathSandboxTextStr, "/", date, ".md"})
+	path.AgentFileSystemPathSandboxTextStr = textJoin([]str{MimiMemoryDirectoryPath.AgentFileSystemPathSandboxTextStr, "/", date, ".md"})
 }

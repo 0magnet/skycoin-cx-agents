@@ -1,0 +1,76 @@
+package main
+
+import "sys/string"
+
+// Port of build_anthropic_request of json_util.c, printed as
+// cJSON_PrintUnformatted prints it. The request of the turn is already in
+// the history. The user tools of the host mock follow the built-in tools. A
+// tool_use input that cJSON_Parse rejects, because history_add cut it, is
+// sent as {}.
+// ++image-paths attaches its images, as references, to the last user entry
+// that is not a tool result: the request of the turn.
+func modelRequestBodyBuild(systemPrompt AgentModelSystemPromptText, entries []AgentModelConversationEntry, definitions []AgentBuiltinToolDefinition) (body AgentModelRequestJsonText) { global ZclawModelIdentifierName, ZclawModelReplyTokenMaximumCount, gAgentState, gHostCallState
+	var request str = textJoin([]str{"{\"model\":", jsonEscapeString(ZclawModelIdentifierName.AgentModelIdentifierNameStr), ",\"max_tokens\":", i32.str(ZclawModelReplyTokenMaximumCount), ",\"system\":", jsonEscapeString(systemPrompt.AgentModelSystemPromptTextStr), ",\"messages\":["})
+	var written i32 = 0
+	var imageIndex i32 = -1
+	var imageBlocks str = ""
+	if gHostCallState.imagePathsGiven {
+		for i := 0; i < len(entries); i++ {
+			var callEntry bool = entries[i].builtinToolCallEntry
+			var outputEntry bool = entries[i].builtinToolCallOutputEntry
+			var userEntry bool = entries[i].role == AgentModelConversationEntryRoleUser
+			if !callEntry && !outputEntry && userEntry {
+				imageIndex = i
+			}
+		}
+		for i := 0; i < len(gHostCallState.imagePaths); i++ {
+			imageBlocks = textJoin([]str{imageBlocks, "{\"type\":\"image\",\"source\":{\"type\":\"spiffs\",\"path\":", jsonEscapeString(gHostCallState.imagePaths[i].AgentFileSystemPathSandboxTextStr), "}},"})
+		}
+	}
+	for i := 0; i < len(entries); i++ {
+		var entry AgentModelConversationEntry = entries[i]
+		var role str = agentModelConversationEntryRoleWordFormat(entry.role)
+		var content str = entry.content.AgentModelConversationEntryContentTextStr
+		var text str = ""
+		if entry.builtinToolCallEntry {
+			var input str = "{}"
+			// JSON outside the LLM path: stored tool input parsed and printed again every round; store it typed, or printed once
+			var stored JsonTree = jsonParse(content, "history tool input")
+			if stored.parsed {
+				input = jsonPrint(stored, stored.root, false)
+			} else {
+				jsonReport(stored.context, "C sends {} for an input history_add cut")
+			}
+			text = textJoin([]str{"{\"role\":", jsonEscapeString(role), ",\"content\":[{\"type\":\"tool_use\",\"id\":", jsonEscapeString(entry.builtinToolCallIdentifier.AgentBuiltinToolCallIdentifierStr), ",\"name\":", jsonEscapeString(entry.builtinToolIdentifierName.AgentBuiltinToolIdentifierNameStr), ",\"input\":", input, "}]}"})
+		} else if entry.builtinToolCallOutputEntry {
+			if agentHistoryBuiltinToolCallPresent(entries, i, entry.builtinToolCallIdentifier) {
+				text = textJoin([]str{"{\"role\":", jsonEscapeString(role), ",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":", jsonEscapeString(entry.builtinToolCallIdentifier.AgentBuiltinToolCallIdentifierStr), ",\"content\":", jsonEscapeString(content), "}]}"})
+			}
+		} else if i == imageIndex {
+			text = textJoin([]str{"{\"role\":", jsonEscapeString(role), ",\"content\":[", imageBlocks, "{\"type\":\"text\",\"text\":", jsonEscapeString(content), "}]}"})
+		} else {
+			text = textJoin([]str{"{\"role\":", jsonEscapeString(role), ",\"content\":", jsonEscapeString(content), "}"})
+		}
+		if string.ByteLength(text) > 0 {
+			if written > 0 {
+				request = string.Concatenation(request, ",")
+			}
+			// string on hot path: the request grows by concatenation, copying it per entry; write into one preallocated buffer
+			request = string.Concatenation(request, text)
+			written++
+		}
+	}
+	request = string.Concatenation(request, "],\"tools\":[")
+	for i := 0; i < len(definitions); i++ {
+		if i > 0 {
+			request = string.Concatenation(request, ",")
+		}
+		// string on hot path: all 28 tool schemas are escaped and joined again every round; print the tools text once at start
+		request = string.Concatenation(request, textJoin([]str{"{\"name\":", jsonEscapeString(definitions[i].identifierName.AgentBuiltinToolIdentifierNameStr), ",\"description\":", jsonEscapeString(definitions[i].description.AgentBuiltinToolDescriptionTextStr), ",\"input_schema\":", definitions[i].inputSchemaJson.AgentBuiltinToolInputSchemaJsonTextStr, "}"}))
+	}
+	for i := 0; i < len(gAgentState.userToolDefinitions); i++ {
+		var userTool AgentUserToolDefinition = gAgentState.userToolDefinitions[i]
+		request = string.Concatenation(request, textJoin([]str{",{\"name\":", jsonEscapeString(userTool.identifierName.AgentUserToolIdentifierNameStr), ",\"description\":", jsonEscapeString(userTool.description.AgentUserToolDescriptionTextStr), ",\"input_schema\":{\"type\":\"object\",\"properties\":{}}}"}))
+	}
+	body.AgentModelRequestJsonTextStr = string.Concatenation(request, "]}")
+}

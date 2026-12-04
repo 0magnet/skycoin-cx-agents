@@ -79,7 +79,7 @@ func (s *settings) bytes() []byte {
 // settingsWrite writes the file whole through a rename, so a reader never
 // sees half of it.
 func settingsWrite(path string, s *settings) error {
-	return fileWriteAtomic(path, s.bytes(), 0o600)
+	return fileWriteAtomic(path, s.bytes())
 }
 
 func settingsRead(path string) (*settings, error) {
@@ -106,9 +106,11 @@ func settingsParse(content []byte) (*settings, error) {
 	return s, scanner.Err()
 }
 
-func fileWriteAtomic(path string, content []byte, mode os.FileMode) error {
+// fileWriteAtomic writes content to path through a temporary file, readable
+// only by the owner.
+func fileWriteAtomic(path string, content []byte) error {
 	temporary := path + ".new"
-	if err := os.WriteFile(temporary, content, mode); err != nil {
+	if err := os.WriteFile(temporary, content, 0o600); err != nil {
 		return err
 	}
 	return os.Rename(temporary, path)

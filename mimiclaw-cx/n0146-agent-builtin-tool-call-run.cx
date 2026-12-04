@@ -18,8 +18,8 @@ func agentBuiltinToolCallRun(identifierName AgentBuiltinToolIdentifierName, inpu
 				output = agentBuiltinToolWriteFileRun(input)
 			} else if kind == AgentBuiltinToolKindEditFile {
 				output = agentBuiltinToolEditFileRun(input)
-			} else if kind == AgentBuiltinToolKindListDir {
-				output = agentBuiltinToolListDirRun(input)
+			} else if kind == AgentBuiltinToolKindListDirectory {
+				output = agentBuiltinToolListDirectoryRun(input)
 			} else if kind == AgentBuiltinToolKindRunCx || kind == AgentBuiltinToolKindTaskCheck {
 				output = codeToolRun(identifierName, input)
 			} else {
@@ -28,5 +28,5 @@ func agentBuiltinToolCallRun(identifierName AgentBuiltinToolIdentifierName, inpu
 			return
 		}
 	}
-	output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Error: unknown tool '", identifierName.AgentBuiltinToolIdentifierNameStr, "'"})
+	output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: unknown tool '", identifierName.AgentBuiltinToolIdentifierNameStr, "'"})
 }

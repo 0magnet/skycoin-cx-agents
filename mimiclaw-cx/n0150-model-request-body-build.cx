@@ -6,7 +6,7 @@ import "sys/string"
 // with cJSON_PrintUnformatted for the anthropic provider.
 func modelRequestBodyBuild(systemPrompt AgentModelSystemPromptText, entries []AgentModelRequestJsonText, builtinToolsJsonText AgentModelRequestJsonText) (body AgentModelRequestJsonText) { global MimiModelIdentifierName, MimiModelReplyTokenMaximumCount
 	// string on hot path: the system prompt is escaped again every round; escape it once per request and keep it
-	var text str = joinStrings([]str{"{\"model\":", jsonEscapeString(MimiModelIdentifierName.AgentModelIdentifierNameStr), ",\"max_tokens\":", i32.str(MimiModelReplyTokenMaximumCount), ",\"system\":", jsonEscapeString(systemPrompt.AgentModelSystemPromptTextStr), ",\"messages\":["})
+	var text str = textJoin([]str{"{\"model\":", jsonEscapeString(MimiModelIdentifierName.AgentModelIdentifierNameStr), ",\"max_tokens\":", i32.str(MimiModelReplyTokenMaximumCount), ",\"system\":", jsonEscapeString(systemPrompt.AgentModelSystemPromptTextStr), ",\"messages\":["})
 	for i := 0; i < len(entries); i++ {
 		if i > 0 {
 			text = string.Concatenation(text, ",")

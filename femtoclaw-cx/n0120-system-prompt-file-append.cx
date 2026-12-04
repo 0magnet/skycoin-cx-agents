@@ -10,6 +10,6 @@ func systemPromptFileAppend(prompt AgentModelSystemPromptText, path AgentFileSys
 	if !found {
 		return
 	}
-	extended.AgentModelSystemPromptTextStr = string.Concatenation(extended.AgentModelSystemPromptTextStr, joinStrings([]str{"\n## ", header, "\n\n"}))
+	extended.AgentModelSystemPromptTextStr = string.Concatenation(extended.AgentModelSystemPromptTextStr, textJoin([]str{"\n## ", header, "\n\n"}))
 	extended.AgentModelSystemPromptTextStr = string.Concatenation(extended.AgentModelSystemPromptTextStr, content.AgentFileSystemFileContentTextStr)
 }

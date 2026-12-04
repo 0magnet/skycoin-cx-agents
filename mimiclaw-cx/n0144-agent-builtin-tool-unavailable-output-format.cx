@@ -3,5 +3,5 @@ package main
 // The output of a registered tool that the port does not implement. The host
 // harness of the reference links stubs that print the same text.
 func agentBuiltinToolUnavailableOutputFormat(identifierName AgentBuiltinToolIdentifierName) (output AgentBuiltinToolCallOutputText) {
-	output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Error: tool '", identifierName.AgentBuiltinToolIdentifierNameStr, "' is not available in the host build"})
+	output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: tool '", identifierName.AgentBuiltinToolIdentifierNameStr, "' is not available in the host build"})
 }

@@ -18,6 +18,6 @@ func modelRoundRun(systemPrompt AgentModelSystemPromptText, entries []AgentModel
 	}
 	gHostCallState.modelRoundCount = gHostCallState.modelRoundCount + 1
 	// string on hot path: a round timings line is formatted every round; keep i64 fields in a fixed record and format at exit
-	gHostCallState.roundTimingsText.AgentModelRoundTimingsTextStr = joinStrings([]str{gHostCallState.roundTimingsText.AgentModelRoundTimingsTextStr, "round\t", i32.str(gHostCallState.modelRoundCount), "\t", i64.str(networkStart - encodeStart), "\t", i64.str(decodeStart - networkStart), "\t", i64.str(decodeEnd - decodeStart), "\t", i64.str(encodeStart - gHostCallState.roundTimingsLastNanoseconds), "\n"})
+	gHostCallState.roundTimingsText.AgentModelRoundTimingsTextStr = textJoin([]str{gHostCallState.roundTimingsText.AgentModelRoundTimingsTextStr, "round\t", i32.str(gHostCallState.modelRoundCount), "\t", i64.str(networkStart - encodeStart), "\t", i64.str(decodeStart - networkStart), "\t", i64.str(decodeEnd - decodeStart), "\t", i64.str(encodeStart - gHostCallState.roundTimingsLastNanoseconds), "\n"})
 	gHostCallState.roundTimingsLastNanoseconds = decodeEnd
 }

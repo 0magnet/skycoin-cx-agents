@@ -1,0 +1,38 @@
+package main
+
+import "sys/string"
+
+// tuiModelRoundShow writes one line about the last model round from the
+// typed reply: its status, the reason the model stopped and each tool it
+// asked for. tuiAgentTurnRun calls it after every round, live or replayed.
+func tuiModelRoundShow(model *AgentModelExchange, tools *AgentBuiltinToolSet) { global gTuiState, TuiTerminalEscapeColorCyan
+	gTuiState.modelRoundCount = gTuiState.modelRoundCount + 1
+	gTuiState.turnModelRoundCount = gTuiState.turnModelRoundCount + 1
+	var roundLine str = textJoin([]str{"  . model round ", i32.str(gTuiState.turnModelRoundCount), ": status ", i32.str(model.replyHttpStatus)})
+	if model.replyHttpStatus != 200 {
+		tuiLinePrint(TuiTerminalEscapeColorCyan, roundLine)
+		return
+	}
+	var stopReason i32 = model.replyStopReason
+	var stopReasonWord str = "other"
+	if stopReason == ReplyStopReasonEndTurn {
+		stopReasonWord = "end_turn"
+	} else if stopReason == ReplyStopReasonToolUse {
+		stopReasonWord = "tool_use"
+	} else if stopReason == ReplyStopReasonMaxTokens {
+		stopReasonWord = "max_tokens"
+	}
+	tuiLinePrint(TuiTerminalEscapeColorCyan, textJoin([]str{roundLine, ", ", stopReasonWord}))
+	if stopReason != ReplyStopReasonToolUse {
+		return
+	}
+	var callCount i32 = tools.replyCallCount
+	for callOffset := 0; callOffset < callCount; callOffset++ {
+		var callIndex i32 = tools.replyCallStart + callOffset
+		var inputJsonText str = tools.calls[callIndex].inputJson.AgentBuiltinToolCallInputJsonTextStr
+		if string.ByteLength(inputJsonText) > 120 {
+			inputJsonText = textJoin([]str{string.SubstringByByteRange(inputJsonText, 0, 117), "..."})
+		}
+		tuiLinePrint(TuiTerminalEscapeColorCyan, textJoin([]str{"    tool ", tools.calls[callIndex].name.AgentBuiltinToolIdentifierNameStr, " ", inputJsonText}))
+	}
+}

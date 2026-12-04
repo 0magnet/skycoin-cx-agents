@@ -1,0 +1,24 @@
+package main
+
+import "sys/string"
+import "sys/os"
+
+// recordingLineAppend adds a record to the tape, and with
+// ++recording-stream=1 writes it to the tape file at once, so a process
+// that is ended leaves every record it made. The fields are plain text of
+// every kind, so they stay str.
+func recordingLineAppend(fields []str) { global gHostCallState
+	var line str = ""
+	for i := 0; i < len(fields); i++ {
+		if i > 0 {
+			line = string.Concatenation(line, "\t")
+		}
+		line = string.Concatenation(line, recordingFieldEscape(fields[i]))
+	}
+	gHostCallState.recordingText.AgentHostCallRecordingEscapedTextStr = string.Concatenation(gHostCallState.recordingText.AgentHostCallRecordingEscapedTextStr, string.Concatenation(line, "\n"))
+	if gHostCallState.recordingStream {
+		if !os.WriteUI8Slice(gHostCallState.recordingFileHandle, textBytesConvert(string.Concatenation(line, "\n"))) {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: textJoin([]str{"cannot write tape ", gHostCallState.recordingFilePath.AgentFileSystemPathHostTextStr})})
+		}
+	}
+}

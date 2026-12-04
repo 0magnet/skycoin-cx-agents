@@ -13,7 +13,7 @@ func dateParseHttp(text str) (unixTime i32, parsed bool) {
 	var numerals str = "0123456789"
 	var reason str = ""
 	if string.ByteLength(text) != 29 {
-		reason = joinStrings([]str{"it has ", i32.str(string.ByteLength(text)), " bytes, an IMF-fixdate has 29"})
+		reason = textJoin([]str{"it has ", i32.str(string.ByteLength(text)), " bytes, an IMF-fixdate has 29"})
 	}
 	for k := 0; string.ByteLength(reason) == 0 && k < 29; k++ {
 		var want str = string.SubstringByByteRange(shape, k, k + 1)
@@ -22,10 +22,10 @@ func dateParseHttp(text str) (unixTime i32, parsed bool) {
 		var letter bool = string.EqualityByByteValue(want, "w") || string.EqualityByByteValue(want, "m")
 		if digit {
 			if string.ByteIndexOfFirstSubstring(numerals, c) < 0 {
-				reason = joinStrings([]str{"byte ", i32.str(k), " is not a digit"})
+				reason = textJoin([]str{"byte ", i32.str(k), " is not a digit"})
 			}
 		} else if !letter && !string.EqualityByByteValue(c, want) {
-			reason = joinStrings([]str{"byte ", i32.str(k), " is not ", want})
+			reason = textJoin([]str{"byte ", i32.str(k), " is not ", want})
 		}
 	}
 	var weekday i32 = -1
@@ -69,7 +69,7 @@ func dateParseHttp(text str) (unixTime i32, parsed bool) {
 		}
 	}
 	if string.ByteLength(reason) > 0 {
-		portReport(joinStrings([]str{"date: the HTTP Date '", text, "' is not an IMF-fixdate: ", reason}))
+		portReportLineAppend(PortReportLineText{PortReportLineTextStr: textJoin([]str{"date: the HTTP Date '", text, "' is not an IMF-fixdate: ", reason})})
 		return
 	}
 	unixTime = dateInt32(dateDaysFromCivil(year, month, day) * 86400L + hour * 3600L + minute * 60L + second)

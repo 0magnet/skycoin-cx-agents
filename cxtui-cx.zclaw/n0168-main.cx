@@ -1,0 +1,12 @@
+package main
+
+// The main of the cx-tui build of zclaw. The TUI reads each request from
+// the terminal and hands it to the agent instead of the agent loop reading
+// the inbound file, see tui-agent-turn-run.cx. The state is the one
+// agentLoopRun starts from.
+func main() {
+	hostCallsSetup()
+	agentStateReset()
+	tuiSessionRun(TuiAgentName{TuiAgentNameStr: "zclaw"})
+	hostCallsFinish()
+}

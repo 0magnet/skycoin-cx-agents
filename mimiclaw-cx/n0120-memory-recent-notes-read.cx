@@ -18,7 +18,7 @@ func memoryRecentNotesRead(days i32) (notes AgentMemoryRecentNotesText) { global
 		if found {
 			if offset > 0 && offset < size - 4 {
 				if size - offset <= 5 {
-					portReport(joinStrings([]str{"memory ", path.AgentFileSystemPathSandboxTextStr, ": the separator does not fit, C writes past recent_buf here"}))
+					portReportLineAppend(PortReportLineText{PortReportLineTextStr: textJoin([]str{"memory ", path.AgentFileSystemPathSandboxTextStr, ": the separator does not fit, C writes past recent_buf here"})})
 					return
 				}
 				notes.AgentMemoryRecentNotesTextStr = string.Concatenation(notes.AgentMemoryRecentNotesTextStr, "\n---\n")
@@ -27,7 +27,7 @@ func memoryRecentNotesRead(days i32) (notes AgentMemoryRecentNotesText) { global
 			var note str = content.AgentFileSystemFileContentTextStr
 			var room i32 = size - offset - 1
 			if string.ByteLength(note) > room {
-				portReport(joinStrings([]str{"memory ", path.AgentFileSystemPathSandboxTextStr, ": ", i32.str(string.ByteLength(note)), " bytes cut to ", i32.str(room), ", as fread into recent_buf does"}))
+				portReportLineAppend(PortReportLineText{PortReportLineTextStr: textJoin([]str{"memory ", path.AgentFileSystemPathSandboxTextStr, ": ", i32.str(string.ByteLength(note)), " bytes cut to ", i32.str(room), ", as fread into recent_buf does"})})
 				note = string.SubstringByByteRange(note, 0, room)
 			}
 			notes.AgentMemoryRecentNotesTextStr = string.Concatenation(notes.AgentMemoryRecentNotesTextStr, note)

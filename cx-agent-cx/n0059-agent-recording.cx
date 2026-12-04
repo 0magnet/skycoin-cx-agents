@@ -22,7 +22,7 @@ func (recording *AgentRecording) KindNamesSet() {
 	recording.kindNames[HostCallKindFileRead].AgentHostCallKindNameStr = "file-read"
 	recording.kindNames[HostCallKindFileWrite].AgentHostCallKindNameStr = "file-write"
 	recording.kindNames[HostCallKindFileAppend].AgentHostCallKindNameStr = "file-append"
-	recording.kindNames[HostCallKindDirList].AgentHostCallKindNameStr = "dir-list"
+	recording.kindNames[HostCallKindDirectoryList].AgentHostCallKindNameStr = "dir-list"
 	recording.kindNames[HostCallKindClock].AgentHostCallKindNameStr = "clock"
 	recording.kindNames[HostCallKindNetRequest].AgentHostCallKindNameStr = "net-request"
 	recording.kindNames[HostCallKindNetReply].AgentHostCallKindNameStr = "net-reply"

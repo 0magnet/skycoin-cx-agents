@@ -20,7 +20,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 	"io"
 	"io/fs"
 	"net"
@@ -32,6 +31,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
+	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 
 	bolt "go.etcd.io/bbolt"
 
@@ -59,13 +61,13 @@ func backendstoreMain() {
 	case "post":
 		err = runPost(os.Args[2:])
 	case "head":
-		err = runHead(os.Args[2:])
+		runHead(os.Args[2:])
 	case "list":
 		err = runList(os.Args[2:])
 	case "stop":
 		err = runStop(os.Args[2:])
 	case "listdir":
-		err = runListDir(os.Args[2:])
+		err = runListDirectory(os.Args[2:])
 	case "import":
 		err = runImport(os.Args[2:])
 	case "tool":
@@ -549,30 +551,29 @@ func runStub(args []string) error {
 // the working folder it prints that file instead, which the stub writes
 // for a [[head ...]] directive. It is the live side of the
 // net-head wrapper, which a port uses for the HTTP Date clock fallback.
-func runHead(args []string) error {
+func runHead(args []string) {
 	flags := flag.NewFlagSet("head", flag.ExitOnError)
 	url := flags.String("url", "", "URL to send HEAD to")
 	flags.Parse(args)
 	if reply, err := os.ReadFile(headReplyFile); err == nil {
 		os.Stdout.Write(reply)
-		return nil
+		return
 	}
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Head(*url)
 	if err != nil {
 		fmt.Println("error")
-		return nil
+		return
 	}
 	resp.Body.Close()
 	fmt.Printf("ok\n%s", resp.Header.Get("Date"))
-	return nil
 }
 
-// runListDir prints the regular files under root, recursively, as paths
+// runListDirectory prints the regular files under root, recursively, as paths
 // relative to root, one per line in byte order. SPIFFS has no directories,
 // only names with slashes in them, so this is the listing a device shows.
 // The port's dir-list wrapper and the C harness's readdir shim use it.
-func runListDir(args []string) error {
+func runListDirectory(args []string) error {
 	flags := flag.NewFlagSet("listdir", flag.ExitOnError)
 	root := flags.String("root", "spiffs", "directory to list")
 	flags.Parse(args)
@@ -630,42 +631,19 @@ func runImport(args []string) error {
 		fields := strings.Split(line, "\t")
 		switch {
 		case fields[0] == "net-request" && len(fields) == 3:
-			request = []byte(TapeUnescape(fields[2]))
+			request = []byte(agenttrace.TapeUnescape(fields[2]))
 		case fields[0] == "net-reply" && len(fields) == 3 && request != nil:
 			status, err := strconv.Atoi(fields[1])
 			if err != nil {
 				return err
 			}
-			if err := s.store(s.keyOf(request), request, status, []byte(TapeUnescape(fields[2]))); err != nil {
+			if err := s.store(s.keyOf(request), request, status, []byte(agenttrace.TapeUnescape(fields[2]))); err != nil {
 				return err
 			}
 			request = nil
 		}
 	}
 	return nil
-}
-
-// TapeUnescape undoes the \n, \t, \r and \\ escapes of a tape field.
-func TapeUnescape(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' && i+1 < len(s) {
-			i++
-			switch s[i] {
-			case 'n':
-				b.WriteByte('\n')
-			case 't':
-				b.WriteByte('\t')
-			case 'r':
-				b.WriteByte('\r')
-			default:
-				b.WriteByte(s[i])
-			}
-			continue
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
 }
 
 // headReplyFile is the file in the working folder that backendstore head

@@ -1,0 +1,128 @@
+package main
+
+import "sys/string"
+import "sys/os"
+import "sys/time"
+
+// hostCallsSetup chooses how host calls are served, from the command line:
+//
+//	++host-calls=MODE           live, record, replay or resume (replay by default)
+//	++recording-file=FILE       the recording (tape.txt)
+//	++recording-stream=1        record mode writes each line to the file at once
+//	++inbound-file=FILE         messages of live and record mode (inbound.txt)
+//	++clock-override-file=FILE  clock values of live and record mode, one per line
+//	++host-client-command=CMD   backendstore, which posts and lists files
+//	++model-backend-url=URL     the model backend (http://127.0.0.1:18080)
+//	++task=TEXT                 one-shot: TEXT is the only message, live by default
+//	++transcript-file=FILE      every reply of a one-shot run
+//	++image-paths=PATH,...      images below /spiffs/ attached to each user message
+//	++code-tools-enabled=LIST   run_cx and check, the code tools offered
+//	++code-tool-command=CMD     runs a code tool with -name NAME -input FILE
+//	++round-timings-file=FILE   hostCallsFinish writes the time of each round
+//	++replay-file-writes=1      a replay also writes the recorded files
+//
+// The clock values are read in turn and the last one again when used up, so
+// a test can set the clock. In one-shot mode only the final reply is printed
+// (see hostCallsFinish). Resume replays the recording while it has lines,
+// writing its files, then goes on in record mode after them.
+func hostCallsSetup() { global gHostCallState, HostCallModeReplay, HostCallModeRecord, HostCallModeLive, HostCallModeResume, FemtoChatChannelTelegram
+	gHostCallState.roundTimingsStartNanoseconds = time.UnixNano()
+	gHostCallState.roundTimingsLastNanoseconds = gHostCallState.roundTimingsStartNanoseconds
+	gHostCallState.roundTimingsFilePath.AgentFileSystemPathHostTextStr = programArgumentValueRead(AgentSettingsArgumentRoundTimingsFile, "")
+	gHostCallState.roundTimingsText.AgentModelRoundTimingsTextStr = ""
+	gHostCallState.textByteTable = textByteTableBuild()
+	gHostCallState.oneShotUserRequest.AgentChatUserRequestTextStr = programArgumentValueRead(AgentSettingsArgumentTask, "")
+	var imagePathList str = programArgumentValueRead(AgentSettingsArgumentImagePaths, "")
+	gHostCallState.imagePathsGiven = string.ByteLength(imagePathList) > 0
+	if gHostCallState.imagePathsGiven {
+		var rest str = string.Concatenation(imagePathList, ",")
+		var comma i32 = string.ByteIndexOfFirstSubstring(rest, ",")
+		for comma >= 0 {
+			if comma > 0 {
+				gHostCallState.imagePaths = append(gHostCallState.imagePaths, AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: string.SubstringByByteRange(rest, 0, comma)})
+			}
+			rest = string.SubstringByByteRange(rest, comma + 1, string.ByteLength(rest))
+			comma = string.ByteIndexOfFirstSubstring(rest, ",")
+		}
+	}
+	gHostCallState.oneShot = string.ByteLength(gHostCallState.oneShotUserRequest.AgentChatUserRequestTextStr) > 0
+	gHostCallState.oneShotReply.AgentChatReplyTextStr = ""
+	gHostCallState.oneShotFailed = false
+	gHostCallState.transcriptFilePath.AgentFileSystemPathHostTextStr = programArgumentValueRead(AgentSettingsArgumentTranscriptFile, "")
+	gHostCallState.transcript.AgentChatTranscriptTextStr = ""
+	var codeToolList str = programArgumentValueRead(AgentSettingsArgumentCodeToolsEnabled, "")
+	gHostCallState.codeToolRunCx = textCommaListContains(codeToolList, "run_cx")
+	gHostCallState.codeToolCheck = textCommaListContains(codeToolList, "check")
+	gHostCallState.codeToolCommand.AgentHostCallCommandLineTextStr = programArgumentValueRead(AgentSettingsArgumentCodeToolCommand, "")
+	var defaultModeWord str = "replay"
+	if gHostCallState.oneShot {
+		defaultModeWord = "live"
+	}
+	var modeWord str = programArgumentValueRead(AgentSettingsArgumentHostCalls, defaultModeWord)
+	var mode i32 = hostCallModeResolve(modeWord)
+	gHostCallState.recordingFilePath.AgentFileSystemPathHostTextStr = programArgumentValueRead(AgentSettingsArgumentRecordingFile, "tape.txt")
+	gHostCallState.hostClientCommand.AgentHostCallCommandLineTextStr = programArgumentValueRead(AgentSettingsArgumentHostClientCommand, "backendstore")
+	gHostCallState.modelEndpointUrl = modelEndpointUrlBuild(programArgumentValueRead(AgentSettingsArgumentModelBackendUrl, "http://127.0.0.1:18080"))
+	gHostCallState.recordingText.AgentHostCallRecordingEscapedTextStr = ""
+	gHostCallState.replayFileWrites = string.EqualityByByteValue(programArgumentValueRead(AgentSettingsArgumentReplayFileWrites, "0"), "1")
+	gHostCallState.recordingStream = string.EqualityByByteValue(programArgumentValueRead(AgentSettingsArgumentRecordingStream, "0"), "1")
+	gHostCallState.resuming = mode == HostCallModeResume
+	if gHostCallState.resuming {
+		tapeText, tapeFound := os.ReadAllText(gHostCallState.recordingFilePath.AgentFileSystemPathHostTextStr)
+		if !tapeFound {
+			tapeText = ""
+		}
+		gHostCallState.recordingLines = recordingLinesSplit(tapeText)
+		gHostCallState.recordingText.AgentHostCallRecordingEscapedTextStr = tapeText
+		gHostCallState.replayFileWrites = true
+		mode = HostCallModeRecord
+	}
+	if gHostCallState.recordingStream && mode == HostCallModeRecord {
+		gHostCallState.recordingFileHandle = os.Create(gHostCallState.recordingFilePath.AgentFileSystemPathHostTextStr)
+		if gHostCallState.recordingFileHandle < 0 {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: textJoin([]str{"cannot write tape ", gHostCallState.recordingFilePath.AgentFileSystemPathHostTextStr})})
+		}
+		if string.ByteLength(gHostCallState.recordingText.AgentHostCallRecordingEscapedTextStr) > 0 && !os.WriteUI8Slice(gHostCallState.recordingFileHandle, textBytesConvert(gHostCallState.recordingText.AgentHostCallRecordingEscapedTextStr)) {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: textJoin([]str{"cannot write tape ", gHostCallState.recordingFilePath.AgentFileSystemPathHostTextStr})})
+		}
+	}
+	if mode == HostCallModeReplay {
+		gHostCallState.mode = HostCallModeReplay
+		replayText, replayFound := os.ReadAllText(gHostCallState.recordingFilePath.AgentFileSystemPathHostTextStr)
+		if !replayFound {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: textJoin([]str{"cannot read tape ", gHostCallState.recordingFilePath.AgentFileSystemPathHostTextStr})})
+		}
+		gHostCallState.recordingLines = recordingLinesSplit(replayText)
+		return
+	}
+	if mode == HostCallModeRecord {
+		gHostCallState.mode = HostCallModeRecord
+	} else if mode == HostCallModeLive {
+		gHostCallState.mode = HostCallModeLive
+	} else {
+		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: textJoin([]str{"unknown mode ", modeWord})})
+	}
+	var clockPath str = programArgumentValueRead(AgentSettingsArgumentClockOverrideFile, "")
+	if string.ByteLength(clockPath) > 0 {
+		clockText, clockFound := os.ReadAllText(clockPath)
+		if !clockFound {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: textJoin([]str{"cannot read clock values ", clockPath})})
+		}
+		var clockLines []str = textLinesSplit(clockText)
+		for i := 0; i < len(clockLines); i++ {
+			gHostCallState.clockOverrideSeconds = append(gHostCallState.clockOverrideSeconds, string.ParseDecimalI64(clockLines[i]))
+		}
+	}
+	if gHostCallState.oneShot {
+		var oneShotLines []AgentHostCallRecordingEscapedText
+		oneShotLines = append(oneShotLines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: textJoin([]str{FemtoChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", recordingFieldEscape(gHostCallState.oneShotUserRequest.AgentChatUserRequestTextStr)})})
+		gHostCallState.userRequestLines = oneShotLines
+		return
+	}
+	var inboundPath str = programArgumentValueRead(AgentSettingsArgumentInboundFile, "inbound.txt")
+	inboundText, inboundFound := os.ReadAllText(inboundPath)
+	if !inboundFound {
+		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: textJoin([]str{"cannot read inbound messages ", inboundPath})})
+	}
+	gHostCallState.userRequestLines = recordingLinesSplit(inboundText)
+}

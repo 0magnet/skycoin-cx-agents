@@ -10,7 +10,7 @@ func agentBuiltinToolsJsonBuild(definitions []AgentBuiltinToolDefinition) (built
 		if i > 0 {
 			text = string.Concatenation(text, ",")
 		}
-		text = string.Concatenation(text, joinStrings([]str{"{\"name\":", jsonEscapeString(definitions[i].identifierName.AgentBuiltinToolIdentifierNameStr), ",\"description\":", jsonEscapeString(definitions[i].description.AgentBuiltinToolDescriptionTextStr), ",\"input_schema\":", definitions[i].inputSchemaJson.AgentBuiltinToolInputSchemaJsonTextStr, "}"}))
+		text = string.Concatenation(text, textJoin([]str{"{\"name\":", jsonEscapeString(definitions[i].identifierName.AgentBuiltinToolIdentifierNameStr), ",\"description\":", jsonEscapeString(definitions[i].description.AgentBuiltinToolDescriptionTextStr), ",\"input_schema\":", definitions[i].inputSchemaJson.AgentBuiltinToolInputSchemaJsonTextStr, "}"}))
 	}
 	builtinToolsJsonText.AgentModelRequestJsonTextStr = string.Concatenation(text, "]")
 }

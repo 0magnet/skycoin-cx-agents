@@ -27,7 +27,7 @@ type AgentModelExchange struct {
 	entriesWire [64]AgentModelRequestJsonText
 	entriesRecording [64]AgentHostCallRecordingEscapedText
 	callIdsWire [256]AgentBuiltinToolCallIdentifier
-	byteStrings []str
+	textByteTable []str
 	jsonControlBytes []str
 	jsonControlEscape []str
 	replyParseState ReplyParseState
@@ -44,13 +44,13 @@ type AgentModelExchange struct {
 // Utf8Encode encodes one code point as UTF-8.
 func (model *AgentModelExchange) Utf8Encode(point i32) (text str) {
 	if point < 128 {
-		text = model.byteStrings[point]
+		text = model.textByteTable[point]
 	} else if point < 2048 {
-		text = string.Concatenation(model.byteStrings[192 + point / 64], model.byteStrings[128 + point % 64])
+		text = string.Concatenation(model.textByteTable[192 + point / 64], model.textByteTable[128 + point % 64])
 	} else if point < 65536 {
-		text = textJoin([]str{model.byteStrings[224 + point / 4096], model.byteStrings[128 + (point / 64) % 64], model.byteStrings[128 + point % 64]})
+		text = textJoin([]str{model.textByteTable[224 + point / 4096], model.textByteTable[128 + (point / 64) % 64], model.textByteTable[128 + point % 64]})
 	} else {
-		text = textJoin([]str{model.byteStrings[240 + point / 262144], model.byteStrings[128 + (point / 4096) % 64], model.byteStrings[128 + (point / 64) % 64], model.byteStrings[128 + point % 64]})
+		text = textJoin([]str{model.textByteTable[240 + point / 262144], model.textByteTable[128 + (point / 4096) % 64], model.textByteTable[128 + (point / 64) % 64], model.textByteTable[128 + point % 64]})
 	}
 }
 
@@ -94,7 +94,7 @@ func (model *AgentModelExchange) JsonDecode(reply *AgentModelResponseJsonText, b
 			}
 			text = string.Concatenation(text, model.Utf8Encode(point))
 		} else {
-			text = string.Concatenation(text, model.byteStrings[ui8.i32(code)])
+			text = string.Concatenation(text, model.textByteTable[ui8.i32(code)])
 		}
 		rest = string.SubstringByByteRange(rest, at + used, string.ByteLength(rest))
 		restStart = restStart + at + used
@@ -322,11 +322,11 @@ func (model *AgentModelExchange) ReplyParse(reply *AgentModelResponseJsonText, t
 
 // TablesBuild builds the byte table and the JSON control escapes once.
 func (model *AgentModelExchange) TablesBuild() {
-	model.byteStrings = textByteTableBuild()
+	model.textByteTable = textByteTableBuild()
 	var hexDigits str = "0123456789abcdef"
 	for controlCode := 0; controlCode < 32; controlCode++ {
 		if controlCode != 9 && controlCode != 10 && controlCode != 13 {
-			model.jsonControlBytes = append(model.jsonControlBytes, model.byteStrings[controlCode])
+			model.jsonControlBytes = append(model.jsonControlBytes, model.textByteTable[controlCode])
 			var high str = string.SubstringByByteRange(hexDigits, controlCode / 16, controlCode / 16 + 1)
 			var low str = string.SubstringByByteRange(hexDigits, controlCode % 16, controlCode % 16 + 1)
 			model.jsonControlEscape = append(model.jsonControlEscape, textJoin([]str{"\\u00", high, low}))

@@ -7,7 +7,7 @@ const (
 	AgentBuiltinToolKindReadFile
 	AgentBuiltinToolKindWriteFile
 	AgentBuiltinToolKindEditFile
-	AgentBuiltinToolKindListDir
+	AgentBuiltinToolKindListDirectory
 	AgentBuiltinToolKindRunCx
 	AgentBuiltinToolKindTaskCheck
 	AgentBuiltinToolKindUnknown

@@ -12,5 +12,5 @@ func systemPromptTurnContextAppend(prompt AgentModelSystemPromptText, userReques
 	if string.ByteLength(conversationIdentifier) == 0 {
 		conversationIdentifier = "(empty)"
 	}
-	extended.AgentModelSystemPromptTextStr = string.Concatenation(prompt.AgentModelSystemPromptTextStr, joinStrings([]str{"\n## Current Turn Context\n- source_channel: ", channel, "\n- source_chat_id: ", conversationIdentifier, "\n- If using cron_add for Telegram in this turn, set channel='telegram' and chat_id to source_chat_id.\n- Never use chat_id 'cron' for Telegram messages.\n"}))
+	extended.AgentModelSystemPromptTextStr = string.Concatenation(prompt.AgentModelSystemPromptTextStr, textJoin([]str{"\n## Current Turn Context\n- source_channel: ", channel, "\n- source_chat_id: ", conversationIdentifier, "\n- If using cron_add for Telegram in this turn, set channel='telegram' and chat_id to source_chat_id.\n- Never use chat_id 'cron' for Telegram messages.\n"}))
 }

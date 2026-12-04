@@ -23,8 +23,8 @@ func agentBuiltinToolWriteFileRun(input AgentBuiltinToolCallInputJsonText) (outp
 		return
 	}
 	if !fileWrite(path, content) {
-		output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Error: cannot open file for writing: ", path.AgentFileSystemPathSandboxTextStr})
+		output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: cannot open file for writing: ", path.AgentFileSystemPathSandboxTextStr})
 		return
 	}
-	output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"OK: wrote ", i32.str(string.ByteLength(content.AgentFileSystemFileContentTextStr)), " bytes to ", path.AgentFileSystemPathSandboxTextStr})
+	output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"OK: wrote ", i32.str(string.ByteLength(content.AgentFileSystemFileContentTextStr)), " bytes to ", path.AgentFileSystemPathSandboxTextStr})
 }

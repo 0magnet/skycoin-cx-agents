@@ -15,7 +15,7 @@ import (
 var agentNamesKnown = []string{"femtoclaw", "mimiclaw", "zclaw"}
 
 var (
-	agentToolPattern     = regexp.MustCompile(`AgentBuiltinToolIdentifierNameStr: "([a-z_]+)"`)
+	agentToolPattern     = regexp.MustCompile(`AgentBuiltinToolIdentifierNameStr: "([a-z0-9_]+)"`)
 	agentArgumentPattern = regexp.MustCompile(`argumentWord = "([a-z-]+)"`)
 	agentCXPattern       = regexp.MustCompile(`(?m)^\s*github\.com/skycoin/skycoin-cx (\S+)`)
 )

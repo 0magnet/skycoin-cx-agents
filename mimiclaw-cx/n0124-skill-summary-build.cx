@@ -26,7 +26,7 @@ func skillSummaryBuild(size i32) (summary AgentSkillSummaryText) {
 			if opened && lineFound {
 				var title AgentSkillTitleText = skillTitleExtract(firstLine, 64)
 				var description AgentSkillDescriptionText = skillDescriptionExtract(content.AgentFileSystemFileContentTextStr, afterFirst, 256)
-				text = string.Concatenation(text, joinStrings([]str{"- **", title.AgentSkillTitleTextStr, "**: ", description.AgentSkillDescriptionTextStr, " (read with: read_file ", path, ")\n"}))
+				text = string.Concatenation(text, textJoin([]str{"- **", title.AgentSkillTitleTextStr, "**: ", description.AgentSkillDescriptionTextStr, " (read with: read_file ", path, ")\n"}))
 				if string.ByteLength(text) > size - 1 {
 					text = string.SubstringByByteRange(text, 0, size - 1)
 				}
