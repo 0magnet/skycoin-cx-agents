@@ -1,0 +1,20 @@
+package main
+
+// tuiAgentTurnRun hands one typed request to mimiclaw through its inbound
+// host call, so record and replay keep working: live and record take the
+// request, and replay takes the recorded one instead.
+func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, gHostCallState, TuiTerminalEscapeDim, MimiChatChannelTelegram
+	gTuiState.turnCount = gTuiState.turnCount + 1
+	gTuiState.turnModelRoundCount = 0
+	var lines []AgentHostCallRecordingEscapedText
+	lines = append(lines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: textJoin([]str{MimiChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", recordingFieldEscape(userRequest.AgentChatUserRequestTextStr)})})
+	gHostCallState.userRequestLines = lines
+	gHostCallState.userRequestLineIndex = 0
+	takenUserRequest, found := agentChatUserRequestTake()
+	if !found {
+		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")
+		return
+	}
+	agentChatUserRequestAnswer(agentChatUserRequestFit(takenUserRequest), agentBuiltinToolsJsonBuild(agentBuiltinToolDefinitionsBuild()))
+	tuiLinePrint(TuiTerminalEscapeDim, textJoin([]str{"turn ", i32.str(gTuiState.turnCount), " done after ", i32.str(gTuiState.turnModelRoundCount), " model rounds"}))
+}

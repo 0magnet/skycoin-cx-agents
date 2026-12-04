@@ -1,0 +1,33 @@
+package main
+
+// tuiAgentTurnRun runs one turn of cx-agent for a typed message: the message
+// goes into the inbound queue, so record and replay keep working, and the
+// steps of the root loop run until the turn ends.
+func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, gAgentState, TuiTerminalEscapeDim
+	var state *AgentState = &gAgentState
+	if state.execution.phase == AgentExecutionPhaseDone {
+		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")
+		return
+	}
+	gTuiState.turnCount = gTuiState.turnCount + 1
+	gTuiState.turnModelRoundCount = 0
+	state.inbound.userRequestCount = 0
+	state.inbound.nextIndex = 0
+	state.inbound.UserRequestAdd(AgentChatChannelName{AgentChatChannelNameStr: "cli"}, AgentChatConversationIdentifier{AgentChatConversationIdentifierStr: "1"}, userRequest)
+	agentExecutionInputPoll(state)
+	if state.execution.phase == AgentExecutionPhaseDone {
+		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")
+		return
+	}
+	for state.execution.phase != AgentExecutionPhaseInputPoll {
+		var timingCountBefore i32 = state.model.timingCount
+		agentExecutionModelRoundRun(state)
+		if state.model.timingCount > timingCountBefore {
+			tuiModelRoundShow(&state.model, &state.tools)
+		}
+		agentExecutionBuiltinToolRun(state)
+		agentExecutionReplyPush(state)
+		state.outbound.Render(false)
+	}
+	tuiLinePrint(TuiTerminalEscapeDim, textJoin([]str{"turn ", i32.str(gTuiState.turnCount), " done after ", i32.str(gTuiState.turnModelRoundCount), " model rounds"}))
+}

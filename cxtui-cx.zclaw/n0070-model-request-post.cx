@@ -4,7 +4,7 @@ import "sys/string"
 
 // modelRequestPost is the network host call for one HTTP POST to the model
 // backend. A replay checks that the request is byte for byte the recorded one.
-// The cx-tui build also shows each round with tuiActivityShow.
+// The cx-tui build also shows each round with tuiModelRoundShow.
 func modelRequestPost(url AgentModelEndpointUrl, body AgentModelRequestJsonText) (status i32, reply AgentModelResponseJsonText) { global gHostCallState, HostCallModeReplay, HostCallModeRecord
 	if gHostCallState.mode == HostCallModeReplay {
 		var request []str = recordingLineTake(HostCallKindNetRequest, 3)
@@ -17,7 +17,7 @@ func modelRequestPost(url AgentModelEndpointUrl, body AgentModelRequestJsonText)
 		var response []str = recordingLineTake(HostCallKindNetReply, 3)
 		status = string.ParseDecimalI32(response[1])
 		reply.AgentModelResponseJsonTextStr = response[2]
-		tuiActivityShow(status, reply.AgentModelResponseJsonTextStr)
+		tuiModelRoundShow(status, reply)
 		return
 	}
 	status, reply = modelRequestLivePost(body)
@@ -25,5 +25,5 @@ func modelRequestPost(url AgentModelEndpointUrl, body AgentModelRequestJsonText)
 		recordingLineAppend([]str{hostCallKindNameFormat(HostCallKindNetRequest).AgentHostCallKindNameStr, url.AgentModelEndpointUrlStr, body.AgentModelRequestJsonTextStr})
 		recordingLineAppend([]str{hostCallKindNameFormat(HostCallKindNetReply).AgentHostCallKindNameStr, i32.str(status), reply.AgentModelResponseJsonTextStr})
 	}
-	tuiActivityShow(status, reply.AgentModelResponseJsonTextStr)
+	tuiModelRoundShow(status, reply)
 }
