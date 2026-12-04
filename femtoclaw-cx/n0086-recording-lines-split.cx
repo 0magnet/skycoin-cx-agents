@@ -1,0 +1,12 @@
+package main
+
+import "texts"
+
+// recordingLinesSplit splits tape text, or the text of the inbound file,
+// into its lines and drops empty lines.
+func recordingLinesSplit(text str) (lines []AgentHostCallRecordingEscapedText) {
+	var parts []str = texts.LinesSplit(text)
+	for i := 0; i < len(parts); i++ {
+		lines = append(lines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: parts[i]})
+	}
+}

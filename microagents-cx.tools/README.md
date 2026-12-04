@@ -81,9 +81,9 @@ inbound-end
 
 ## JSON layer
 
-The three ports hold one JSON layer, the same files in each
-`AGENT-cx/` folder (`hex-digit`, `utf8-encode`, every `json-` file and the
-`f64-` files). The go test `TestJSONLayerIsShared` fails when the copies
+The three ports hold one JSON layer, in the `t0-text` module folder that
+each `AGENT-cx/` folder holds as an identical copy, beside the `t0-date`
+module. The go test `TestModulesAreShared` fails when the copies
 differ. As in C, a port parses each JSON text once into a tree of nodes,
 the kind, member name, string, number and the first child and next sibling
 of a cJSON item, and reads its fields from the tree.
@@ -1147,7 +1147,7 @@ At skycoin-cx main c673902f these are fixed, and the ports keep their
 workaround until they are moved off it:
 
 - `printf` and `sprintf` expanded backslash escapes inside `%s`
-  arguments. The port builds text with `textJoin` and prints with
+  arguments. The ports build text with `texts.Join` and print with
   `string.PrintLine`.
 - String literals with `\x41`, `\u0041` or `\U00000041` did not compile, so
   the byte table uses octal escapes such as `"\101"`.

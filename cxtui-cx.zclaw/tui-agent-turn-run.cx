@@ -1,5 +1,7 @@
 package main
 
+import "texts"
+
 import "sys/time"
 
 // tuiAgentTurnRun hands one typed request to zclaw through its inbound host
@@ -11,7 +13,7 @@ func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, g
 	gTuiState.turnModelRoundCount = 0
 	var uptimeMilliseconds i64 = (time.UnixNano() - gTuiState.startNanoseconds) / 1000000L
 	var lines []AgentHostCallRecordingEscapedText
-	lines = append(lines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: textJoin([]str{ZclawChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", i64.str(uptimeMilliseconds), "\t", recordingFieldEscape(userRequest.AgentChatUserRequestTextStr)})})
+	lines = append(lines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{ZclawChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", i64.str(uptimeMilliseconds), "\t", recordingFieldEscape(userRequest.AgentChatUserRequestTextStr)})})
 	gHostCallState.userRequestLines = lines
 	gHostCallState.userRequestLineIndex = 0
 	takenUserRequest, found := agentChatUserRequestTake()
@@ -20,5 +22,5 @@ func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, g
 		return
 	}
 	agentChatUserRequestAnswer(takenUserRequest)
-	tuiLinePrint(TuiTerminalEscapeDim, textJoin([]str{"turn ", i32.str(gTuiState.turnCount), " done after ", i32.str(gTuiState.turnModelRoundCount), " model rounds"}))
+	tuiLinePrint(TuiTerminalEscapeDim, texts.Join([]str{"turn ", i32.str(gTuiState.turnCount), " done after ", i32.str(gTuiState.turnModelRoundCount), " model rounds"}))
 }

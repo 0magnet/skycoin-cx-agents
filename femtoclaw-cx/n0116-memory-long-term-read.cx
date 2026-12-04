@@ -1,0 +1,17 @@
+package main
+
+import "texts"
+
+import "sys/string"
+
+// Port of memory_read_long_term of memory/memory_store.c, which reads into
+// the 4096 byte mem_buf of context_build_system_prompt. C cuts the rest
+// without a word; the port reports it.
+func memoryLongTermRead() (content AgentFileSystemFileContentText, found bool) { global FemtoMemoryLongTermFilePath, FemtoMemoryBufferBytes
+	content, found = fileRead(FemtoMemoryLongTermFilePath)
+	var size i32 = string.ByteLength(content.AgentFileSystemFileContentTextStr)
+	if size > FemtoMemoryBufferBytes - 1 {
+		portReportLineAppend(PortReportLineText{PortReportLineTextStr: texts.Join([]str{"memory ", FemtoMemoryLongTermFilePath.AgentFileSystemPathSandboxTextStr, ": ", i32.str(size), " bytes cut to ", i32.str(FemtoMemoryBufferBytes - 1), ", as fread into mem_buf does"})})
+		content.AgentFileSystemFileContentTextStr = string.SubstringByByteRange(content.AgentFileSystemFileContentTextStr, 0, FemtoMemoryBufferBytes - 1)
+	}
+}

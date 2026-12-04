@@ -1,0 +1,19 @@
+package main
+
+import "texts"
+
+// Port of tools_delete_user_tool_handler of tools_system.c with
+// user_tools_delete of the host mock, which finds no tool to delete.
+func agentBuiltinToolDeleteUserToolRun(tree texts.JsonTree, input i32) (succeeded bool, output AgentBuiltinToolCallOutputText) { global gHostCallState
+	succeeded = false
+	// JSON outside the LLM path: tool argument decoding from the JSON tree; replace with a typed record (name)
+	var identifierNameText str
+	var identifierNameFound bool
+	identifierNameText, identifierNameFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, input, "name", true)
+	if !identifierNameFound {
+		output.AgentBuiltinToolCallOutputTextStr = "Error: 'name' required"
+		return
+	}
+	output.AgentBuiltinToolCallOutputTextStr = texts.Join([]str{"Tool '", identifierNameText, "' not found"})
+	succeeded = true
+}

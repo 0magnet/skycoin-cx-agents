@@ -1,0 +1,34 @@
+package main
+
+import "texts"
+
+import "sys/string"
+
+// Port of tool_list_dir_execute of tools/tool_files.c. The C buffer limit on
+// the listing is not ported.
+func agentBuiltinToolListDirectoryRun(input AgentBuiltinToolCallInputJsonText) (output AgentBuiltinToolCallOutputText) { global gHostCallState
+	// JSON outside the LLM path: tool argument decoding; replace with a typed record (prefix, present flag)
+	var tree texts.JsonTree = texts.JsonParse(&gHostCallState.textState, input.AgentBuiltinToolCallInputJsonTextStr, "list_dir input")
+	var prefixText str
+	var prefixFound bool
+	prefixText, prefixFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, tree.root, "prefix", false)
+	var listPrefix AgentFileSystemPathSandboxText = AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: prefixText}
+	paths, found := directoryList()
+	if !found {
+		output.AgentBuiltinToolCallOutputTextStr = "Error: cannot open /spiffs directory"
+		return
+	}
+	var text str = ""
+	var count i32 = 0
+	for i := 0; i < len(paths); i++ {
+		var path str = paths[i].AgentFileSystemPathSandboxTextStr
+		if !prefixFound || string.ByteIndexOfFirstSubstring(path, listPrefix.AgentFileSystemPathSandboxTextStr) == 0 {
+			text = texts.Join([]str{text, path, "\n"})
+			count++
+		}
+	}
+	if count == 0 {
+		text = "(no files found)"
+	}
+	output.AgentBuiltinToolCallOutputTextStr = text
+}

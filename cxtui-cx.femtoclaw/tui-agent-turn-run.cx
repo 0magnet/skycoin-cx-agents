@@ -1,5 +1,7 @@
 package main
 
+import "texts"
+
 // tuiAgentTurnRun hands one typed request to femtoclaw through its inbound
 // host call, so record and replay keep working: live and record take the
 // request, and replay takes the recorded one instead.
@@ -7,7 +9,7 @@ func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, g
 	gTuiState.turnCount = gTuiState.turnCount + 1
 	gTuiState.turnModelRoundCount = 0
 	var lines []AgentHostCallRecordingEscapedText
-	lines = append(lines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: textJoin([]str{FemtoChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", recordingFieldEscape(userRequest.AgentChatUserRequestTextStr)})})
+	lines = append(lines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: texts.Join([]str{FemtoChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", recordingFieldEscape(userRequest.AgentChatUserRequestTextStr)})})
 	gHostCallState.userRequestLines = lines
 	gHostCallState.userRequestLineIndex = 0
 	userRequestGid, found := agentChatUserRequestTake()
@@ -17,5 +19,5 @@ func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, g
 	}
 	agentChatUserRequestFit(userRequestGid)
 	agentChatUserRequestAnswer(userRequestGid, agentBuiltinToolsJsonBuild())
-	tuiLinePrint(TuiTerminalEscapeDim, textJoin([]str{"turn ", i32.str(gTuiState.turnCount), " done after ", i32.str(gTuiState.turnModelRoundCount), " model rounds"}))
+	tuiLinePrint(TuiTerminalEscapeDim, texts.Join([]str{"turn ", i32.str(gTuiState.turnCount), " done after ", i32.str(gTuiState.turnModelRoundCount), " model rounds"}))
 }

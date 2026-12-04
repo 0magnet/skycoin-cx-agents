@@ -1,0 +1,30 @@
+package main
+
+import "texts"
+
+import "sys/string"
+
+// Port of build_assistant_content of agent/agent_loop.c, printed.
+func agentModelReplyContentEncode(replyGid AgentLlmReplyGid) (content AgentModelRequestJsonText) { global gAgentState, gHostCallState
+	var reply *AgentLlmReplyDef = gAgentState.llmReplyMgn.Get(replyGid)
+	var text str = "["
+	var blockCount i32 = 0
+	if string.ByteLength(reply.outputText.AgentModelOutputTextStr) > 0 {
+		text = string.Concatenation(text, texts.Join([]str{"{\"type\":\"text\",\"text\":", texts.JsonStringQuote(&gHostCallState.textState, reply.outputText.AgentModelOutputTextStr), "}"}))
+		blockCount++
+	}
+	for i := 0; i < reply.builtinToolCallCount; i++ {
+		var call *AgentBuiltinToolCallDef = gAgentState.builtinToolCallMgn.Get(reply.builtinToolCallGids[i])
+		var input str = call.inputJson.AgentBuiltinToolCallInputJsonTextStr
+		if string.ByteLength(input) == 0 {
+			input = "{}"
+		}
+		if blockCount > 0 {
+			text = string.Concatenation(text, ",")
+		}
+		// string on hot path: tool_use blocks joined by concatenation per call; keep typed blocks, print once in the request
+		text = string.Concatenation(text, texts.Join([]str{"{\"type\":\"tool_use\",\"id\":", texts.JsonStringQuote(&gHostCallState.textState, call.identifier.AgentBuiltinToolCallIdentifierStr), ",\"name\":", texts.JsonStringQuote(&gHostCallState.textState, call.identifierName.AgentBuiltinToolIdentifierNameStr), ",\"input\":", input, "}"}))
+		blockCount++
+	}
+	content.AgentModelRequestJsonTextStr = string.Concatenation(text, "]")
+}

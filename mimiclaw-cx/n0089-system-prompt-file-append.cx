@@ -1,0 +1,17 @@
+package main
+
+import "texts"
+
+import "sys/string"
+
+// Port of append_file of agent/context_builder.c. header is the literal
+// heading of the section, so it stays str.
+func systemPromptFileAppend(prompt AgentModelSystemPromptText, path AgentFileSystemPathSandboxText, header str) (extended AgentModelSystemPromptText) {
+	extended = prompt
+	content, found := fileRead(path)
+	if !found {
+		return
+	}
+	extended.AgentModelSystemPromptTextStr = string.Concatenation(extended.AgentModelSystemPromptTextStr, texts.Join([]str{"\n## ", header, "\n\n"}))
+	extended.AgentModelSystemPromptTextStr = string.Concatenation(extended.AgentModelSystemPromptTextStr, content.AgentFileSystemFileContentTextStr)
+}

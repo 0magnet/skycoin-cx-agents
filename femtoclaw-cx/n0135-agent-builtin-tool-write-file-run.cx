@@ -1,0 +1,36 @@
+package main
+
+import "texts"
+
+import "sys/string"
+
+// Port of tool_write_file_execute of tools/tool_files.c.
+func agentBuiltinToolWriteFileRun(input AgentBuiltinToolCallInputJsonText) (output AgentBuiltinToolCallOutputText) { global gHostCallState
+	// JSON outside the LLM path: tool argument decoding; replace with a typed record (path, content)
+	var tree texts.JsonTree = texts.JsonParse(&gHostCallState.textState, input.AgentBuiltinToolCallInputJsonTextStr, "write_file input")
+	if !tree.parsed {
+		output.AgentBuiltinToolCallOutputTextStr = "Error: invalid JSON input"
+		return
+	}
+	var pathText str
+	var pathFound bool
+	pathText, pathFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, tree.root, "path", true)
+	var contentText str
+	var contentFound bool
+	contentText, contentFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, tree.root, "content", true)
+	var path AgentFileSystemPathSandboxText = AgentFileSystemPathSandboxText{AgentFileSystemPathSandboxTextStr: pathText}
+	var content AgentFileSystemFileContentText = AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: contentText}
+	if !pathFound || !agentBuiltinToolPathValid(path) {
+		output.AgentBuiltinToolCallOutputTextStr = "Error: path must start with /spiffs/ and must not contain '..'"
+		return
+	}
+	if !contentFound {
+		output.AgentBuiltinToolCallOutputTextStr = "Error: missing 'content' field"
+		return
+	}
+	if !fileWrite(path, content) {
+		output.AgentBuiltinToolCallOutputTextStr = texts.Join([]str{"Error: cannot open file for writing: ", path.AgentFileSystemPathSandboxTextStr})
+		return
+	}
+	output.AgentBuiltinToolCallOutputTextStr = texts.Join([]str{"OK: wrote ", i32.str(string.ByteLength(content.AgentFileSystemFileContentTextStr)), " bytes to ", path.AgentFileSystemPathSandboxTextStr})
+}

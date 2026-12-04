@@ -1,11 +1,14 @@
 package main
 
+import "texts"
+
 import "sys/string"
 import "sys/time"
 import "sys/os"
 
-// json-bench-claw.cx measures the JSON layer of femtoclaw and mimiclaw. It
-// is compiled with every file of the agent but NNN-main.cx, see json-bench.sh.
+// json-bench-claw.cx measures the JSON layer of mimiclaw. femtoclaw encodes
+// and decodes in its tick systems since skycoin-cx-agents #17. It
+// is run with every file of the agent but NNN-main.cx and its module folders, see json-bench.sh.
 // It replays one test tape (++recording-file), then rebuilds the inputs of every model
 // round from the recorded request and reply and runs one part
 // ++bench-iterations times:
@@ -23,7 +26,7 @@ import "sys/os"
 // The bench arguments are no AgentSettingsArgumentCode of the agent.
 func benchArgumentValueRead(name str, fallback str) (argumentValue str) { global os.Args
 	argumentValue = fallback
-	var prefix str = textJoin([]str{"++", name, "="})
+	var prefix str = texts.Join([]str{"++", name, "="})
 	for a := 0; a < len(os.Args); a++ {
 		if string.ByteIndexOfFirstSubstring(os.Args[a], prefix) == 0 {
 			argumentValue = string.SubstringByByteRange(os.Args[a], string.ByteLength(prefix), string.ByteLength(os.Args[a]))
@@ -78,7 +81,7 @@ func benchLine(part str, iterations i32, elapsed i64, detail str) {
 	if iterations > 0 {
 		perIteration = elapsed / i32.i64(iterations)
 	}
-	string.PrintLine(textJoin([]str{"bench\t", part, "\titerations=", i32.str(iterations), "\tns_per_iteration=", i64.str(perIteration), "\t", detail}))
+	string.PrintLine(texts.Join([]str{"bench\t", part, "\titerations=", i32.str(iterations), "\tns_per_iteration=", i64.str(perIteration), "\t", detail}))
 }
 
 func main() { global gHostCallState
@@ -112,21 +115,23 @@ func main() { global gHostCallState
 	var requestBytes i32 = 0
 	for i := 0; i < len(bodies); i++ {
 		requestBytes = requestBytes + string.ByteLength(bodies[i])
-		var tree JsonTree = jsonParse(bodies[i], "bench request")
-		system, systemFound := jsonMemberString(tree, tree.root, "system", true)
+		var tree texts.JsonTree = texts.JsonParse(&gHostCallState.textState, bodies[i], "bench request")
+		var system str
+		var systemFound bool
+		system, systemFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, tree.root, "system", true)
 		var entries []AgentModelRequestJsonText
-		var list i32 = jsonItem(tree, tree.root, "messages")
+		var list i32 = texts.JsonMemberFind(tree, tree.root, "messages")
 		if list >= 0 {
 			var child i32 = tree.nodes[list].child
 			for child >= 0 {
-				entries = append(entries, AgentModelRequestJsonText{AgentModelRequestJsonTextStr: jsonPrint(tree, child, false)})
+				entries = append(entries, AgentModelRequestJsonText{AgentModelRequestJsonTextStr: texts.JsonPrint(&gHostCallState.textState, tree, child, false)})
 				child = tree.nodes[child].next
 			}
 		}
 		var toolsText AgentModelRequestJsonText = AgentModelRequestJsonText{AgentModelRequestJsonTextStr: ""}
-		var tools i32 = jsonItem(tree, tree.root, "tools")
+		var tools i32 = texts.JsonMemberFind(tree, tree.root, "tools")
 		if tools >= 0 {
-			toolsText.AgentModelRequestJsonTextStr = jsonPrint(tree, tools, false)
+			toolsText.AgentModelRequestJsonTextStr = texts.JsonPrint(&gHostCallState.textState, tree, tools, false)
 		}
 		systems = append(systems, AgentModelSystemPromptText{AgentModelSystemPromptTextStr: system})
 		entryLists = append(entryLists, entries)
@@ -151,7 +156,7 @@ func main() { global gHostCallState
 	for i := 0; i < len(names); i++ {
 		ids = append(ids, benchToolId(definitions, names[i]))
 	}
-	string.PrintLine(textJoin([]str{"bench\tshape\trequests=", i32.str(len(bodies)), "\trebuilt_identical=", i32.str(matched), "\trequest_bytes=", i32.str(requestBytes), "\treplies=", i32.str(len(replies)), "\treply_bytes=", i32.str(replyBytes), "\ttool_calls=", i32.str(len(inputs))}))
+	string.PrintLine(texts.Join([]str{"bench\tshape\trequests=", i32.str(len(bodies)), "\trebuilt_identical=", i32.str(matched), "\trequest_bytes=", i32.str(requestBytes), "\treplies=", i32.str(len(replies)), "\treply_bytes=", i32.str(replyBytes), "\ttool_calls=", i32.str(len(inputs))}))
 
 	var parts []str = []str{"none", "build", "parse", "system", "toolinput", "tooldefs", "dispatch", "dispatchid"}
 	var partId i32 = 0
@@ -174,11 +179,11 @@ func main() { global gHostCallState
 			}
 		} else if partId == 3 {
 			for i := 0; i < len(systems); i++ {
-				sink = sink + string.ByteLength(jsonEscapeString(systems[i].AgentModelSystemPromptTextStr))
+				sink = sink + string.ByteLength(texts.JsonStringQuote(&gHostCallState.textState, systems[i].AgentModelSystemPromptTextStr))
 			}
 		} else if partId == 4 {
 			for i := 0; i < len(inputs); i++ {
-				var input JsonTree = jsonParse(inputs[i], "bench tool input")
+				var input texts.JsonTree = texts.JsonParse(&gHostCallState.textState, inputs[i], "bench tool input")
 				sink = sink + len(input.nodes)
 			}
 		} else if partId == 5 {
@@ -197,5 +202,5 @@ func main() { global gHostCallState
 		}
 	}
 	var end i64 = time.UnixNano()
-	benchLine(part, iterations, end - start, textJoin([]str{"sink=", i32.str(sink)}))
+	benchLine(part, iterations, end - start, texts.Join([]str{"sink=", i32.str(sink)}))
 }

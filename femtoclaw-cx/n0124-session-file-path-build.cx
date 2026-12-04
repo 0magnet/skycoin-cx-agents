@@ -1,0 +1,8 @@
+package main
+
+import "texts"
+
+// Port of session_path of memory/session_mgr.c.
+func sessionFilePathBuild(conversationIdentifier AgentChatConversationIdentifier) (path AgentFileSystemPathSandboxText) { global FemtoSessionDirectoryPath
+	path.AgentFileSystemPathSandboxTextStr = texts.Join([]str{FemtoSessionDirectoryPath.AgentFileSystemPathSandboxTextStr, "/tg_", conversationIdentifier.AgentChatConversationIdentifierStr, ".jsonl"})
+}

@@ -568,6 +568,10 @@ func agentTestsRun(agent str) {
 				var layoutName str = string.Concatenation(agent, "/file-layout")
 				if selected(layoutName) {
 					report(layoutName, testFileLayout(agent))
+					var modules []str = moduleFolderNames(agentFolder(agent))
+					for m := 0; m < len(modules); m++ {
+						report(joinStrings([]str{layoutName, "/", modules[m]}), testFolderLayout(joinStrings([]str{agentFolder(agent), "/", modules[m]})))
+					}
 				}
 			}
 		}

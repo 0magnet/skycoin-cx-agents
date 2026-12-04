@@ -1,0 +1,17 @@
+package main
+
+import "dates"
+
+import "texts"
+
+// Port of tool_get_time_execute of tools/tool_get_time.c, the branch for a
+// clock that is already set, with the time as yymmdd hhmmss. The HTTP Date
+// header fallback is not ported. The tool takes no input.
+func agentBuiltinToolGetCurrentTimeRun() (output AgentBuiltinToolCallOutputText) {
+	var now i32 = dates.SecondsWrap(clockSecondsRead())
+	if now > 1700000000 {
+		output.AgentBuiltinToolCallOutputTextStr = texts.Join([]str{dates.FormatTimestamp(now), " | epoch=", i32.str(now)})
+		return
+	}
+	output.AgentBuiltinToolCallOutputTextStr = "Error: failed to fetch time (clock not set, HTTP fallback not ported)"
+}

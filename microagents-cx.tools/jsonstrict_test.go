@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -73,55 +72,38 @@ func TestTapeJSONIsStrict(t *testing.T) {
 	t.Logf("%d JSON texts checked", checked)
 }
 
-// jsonLayerFiles are the files of the JSON layer, which each port holds
-// the same. zclaw alone also holds json-member-number-int.cx.
-var jsonLayerFiles = []string{"hex-digit.cx", "utf8-encode.cx", "json-kind-values.cx", "json-node.cx",
-	"json-tree.cx", "json-report.cx", "json-key-equal-fold.cx", "json-utf8-length.cx", "json-escape-string.cx",
-	"json-whitespace-skip.cx", "f64-decimal-digits.cx", "f64-format-g.cx", "json-number-overflows.cx",
-	"json-strtod.cx", "json-number-print.cx", "json-strtod-length.cx", "json-number-rfc.cx",
-	"json-hex-four-or-zero.cx", "json-parse-string.cx", "json-parse-value.cx", "json-parse.cx",
-	"json-print.cx", "json-item.cx", "json-member-string.cx"}
+// sharedModules are the module folders each claw holds as identical copies:
+// t0-text, the text and JSON code, and t0-date.
+var sharedModules = []string{"t0-text", "t0-date"}
 
-// dateLayerFiles are the files of the date layer, which each port holds the
-// same. See docs/DateFormat.md.
-var dateLayerFiles = []string{"date-int32.cx", "date-days-from-civil.cx", "date-civil.cx", "date-two-digits.cx",
-	"date-format.cx", "date-format-timestamp.cx", "date-parse-http.cx"}
-
-func TestJSONLayerIsShared(t *testing.T) {
-	layerSharedCheck(t, "JSON", jsonLayerFiles)
-}
-
-func TestDateLayerIsShared(t *testing.T) {
-	layerSharedCheck(t, "date", dateLayerFiles)
-}
-
-// layerSharedCheck checks that the three ports hold the same files of a layer.
-func layerSharedCheck(t *testing.T, layer string, layerFiles []string) {
-	layers := map[string]map[string]string{}
+func TestModulesAreShared(t *testing.T) {
 	agents := []string{"femtoclaw", "mimiclaw", "zclaw"}
-	for _, agent := range agents {
-		paths, _ := filepath.Glob("../" + agent + "-cx/*.cx")
-		layers[agent] = map[string]string{}
-		for _, path := range paths {
-			name := filepath.Base(path)[len("n0001-"):]
-			if slices.Contains(layerFiles, name) {
+	for _, module := range sharedModules {
+		copies := map[string]map[string]string{}
+		for _, agent := range agents {
+			copies[agent] = map[string]string{}
+			paths, err := filepath.Glob(filepath.Join("..", agent+"-cx", module, "*"))
+			if err != nil || len(paths) == 0 {
+				t.Fatalf("%s-cx has no %s module folder", agent, module)
+			}
+			for _, path := range paths {
 				data, err := os.ReadFile(path)
 				if err != nil {
 					t.Fatal(err)
 				}
-				layers[agent][name] = string(data)
+				copies[agent][filepath.Base(path)] = string(data)
 			}
 		}
-	}
-	for _, agent := range agents {
-		if len(layers[agent]) != len(layerFiles) {
-			t.Errorf("%s-cx has %d of the %d %s layer files", agent, len(layers[agent]), len(layerFiles), layer)
-		}
-	}
-	for name, text := range layers["femtoclaw"] {
 		for _, agent := range agents[1:] {
-			if layers[agent][name] != text {
-				t.Errorf("%s-cx/%s differs from femtoclaw-cx/%s", agent, name, name)
+			for name, text := range copies["femtoclaw"] {
+				if copies[agent][name] != text {
+					t.Errorf("%s-cx/%s/%s differs from femtoclaw-cx/%s/%s", agent, module, name, module, name)
+				}
+			}
+			for name := range copies[agent] {
+				if _, found := copies["femtoclaw"][name]; !found {
+					t.Errorf("%s-cx/%s/%s is not in femtoclaw-cx/%s", agent, module, name, module)
+				}
 			}
 		}
 	}

@@ -1,0 +1,26 @@
+package main
+
+import "texts"
+
+import "sys/time"
+
+// Port of llm_chat_tools of llm/llm_proxy.c for the anthropic provider. It
+// allocates the reply and adds a round timings line per round: encode,
+// network, decode and the time before.
+func modelRoundRun(systemPrompt AgentModelSystemPromptText, builtinToolsJsonText AgentModelRequestJsonText) (replyGid AgentLlmReplyGid) { global gAgentState, gHostCallState
+	var encodeStart i64 = time.UnixNano()
+	var body AgentModelRequestJsonText = modelRequestBodyBuild(systemPrompt, builtinToolsJsonText)
+	var networkStart i64 = time.UnixNano()
+	status, response := modelRequestPost(gHostCallState.modelEndpointUrl, body)
+	var decodeStart i64 = time.UnixNano()
+	var decodeEnd i64 = decodeStart
+	replyGid = gAgentState.llmReplyMgn.Alloc()
+	if status == 200 {
+		modelReplyParse(response, replyGid)
+		decodeEnd = time.UnixNano()
+	}
+	gHostCallState.modelRoundCount = gHostCallState.modelRoundCount + 1
+	// string on hot path: a round timings line is formatted every round; keep i64 fields in a fixed record and format at exit
+	gHostCallState.roundTimingsText.AgentModelRoundTimingsTextStr = texts.Join([]str{gHostCallState.roundTimingsText.AgentModelRoundTimingsTextStr, "round\t", i32.str(gHostCallState.modelRoundCount), "\t", i64.str(networkStart - encodeStart), "\t", i64.str(decodeStart - networkStart), "\t", i64.str(decodeEnd - decodeStart), "\t", i64.str(encodeStart - gHostCallState.roundTimingsLastNanoseconds), "\n"})
+	gHostCallState.roundTimingsLastNanoseconds = decodeEnd
+}

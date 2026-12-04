@@ -1,0 +1,36 @@
+package main
+
+import "texts"
+
+import "sys/string"
+
+// The tool step of the round loop of process_message of agent.c: run the
+// tool the model asked for and keep the persona in step with it.
+// user_tools_find of the host mock finds no user tool, and cron_set is
+// refused during a cron triggered turn. The persona follows set_persona
+// only when its input is a persona word exactly, as agent.c parses it.
+func agentModelReplyBuiltinToolCallRun(reply AgentModelReply, cronTriggered bool) (output AgentBuiltinToolCallOutputText) { global gAgentState, gHostCallState
+	var identifierName AgentBuiltinToolIdentifierName = reply.call.identifierName
+	var kind i32 = agentBuiltinToolKindResolve(identifierName)
+	// string on hot path: tool name compared as text for cron_set; compare tool ids
+	if cronTriggered && string.EqualityByByteValue(identifierName.AgentBuiltinToolIdentifierNameStr, "cron_set") {
+		output.AgentBuiltinToolCallOutputTextStr = "Error: cron_set is not allowed during scheduled task execution. Execute the scheduled action now instead of creating a new schedule."
+		return
+	}
+	var input texts.JsonTree = reply.tree
+	input.context = string.Concatenation(identifierName.AgentBuiltinToolIdentifierNameStr, " input")
+	succeeded, toolOutput := agentBuiltinToolCallRun(identifierName, input, reply.callInputNode)
+	output = toolOutput
+	if succeeded && kind == AgentBuiltinToolKindSetPersona {
+		// JSON outside the LLM path: persona read again from the reply tree; use the typed argument the tool decoded
+		var personaText str
+		var found bool
+		personaText, found = texts.JsonMemberStringFind(&gHostCallState.textState, input, reply.callInputNode, "persona", true)
+		var persona i32 = agentPersonaWordResolve(personaText)
+		if found && persona != AgentPersonaUnknown {
+			gAgentState.persona = persona
+		}
+	} else if succeeded && kind == AgentBuiltinToolKindResetPersona {
+		gAgentState.persona = AgentPersonaNeutral
+	}
+}
