@@ -5,7 +5,7 @@ go 1.27.4
 tool github.com/skycoin/skycoin-cx
 
 require (
-	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261204034050-db4ccab4cf2c
+	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261204050113-74b97920f413
 	go.etcd.io/bbolt v1.5.0
 	golang.org/x/image v0.48.0
 )

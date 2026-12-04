@@ -2,11 +2,13 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -119,7 +121,7 @@ func turnRunnerCompare(t *testing.T, command, embedded []turnRunnerTurn) {
 // turnRunnerRecord records c on a new server with the runner of kind and
 // returns its turns. With checkpoint the last turn is paused at its first
 // model request, checkpointed by the hold limit and resumed.
-func turnRunnerRecord(t *testing.T, cx, kind string, c turnRunnerCase, executor string, checkpoint bool) []turnRunnerTurn {
+func turnRunnerRecord(t *testing.T, cx, kind string, c turnRunnerCase, executor string, checkpoint bool, serverChanges ...func(*server)) []turnRunnerTurn {
 	t.Helper()
 	s, h := serverTest(t, cx, func(o *serverOptions) {
 		o.turnRunnerKind = kind
@@ -130,6 +132,9 @@ func turnRunnerRecord(t *testing.T, cx, kind string, c turnRunnerCase, executor 
 	if kind == turnRunnerKindEmbedded {
 		// The in-process runner must answer the client in Go, never start it.
 		s.clientBinary = filepath.Join(t.TempDir(), "no-such-client")
+	}
+	for _, change := range serverChanges {
+		change(s)
 	}
 	client := api.ClientMake(h.URL, s.token)
 	if _, err := client.SandboxCreate(api.SandboxCreate{Name: "tape"}); err != nil {
@@ -225,6 +230,121 @@ func turnRunnerWait(t *testing.T, client *api.Client, id string) api.Run {
 	}
 	t.Fatalf("run %s did not end", id)
 	return api.Run{}
+}
+
+// turnRunnerOverlap is a runner that holds each turn at its start until all
+// the turns of the test are there, so they overlap, and counts how many ran
+// at once.
+type turnRunnerOverlap struct {
+	turnRunner
+	arrived chan struct{}
+	active  *atomic.Int32
+	peak    *atomic.Int32
+}
+
+func (runner turnRunnerOverlap) turnProgramRun(ctx context.Context, program turnProgram) turnProgramEnd {
+	runner.arrived <- struct{}{}
+	for len(runner.arrived) < cap(runner.arrived) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	now := runner.active.Add(1)
+	defer runner.active.Add(-1)
+	for peak := runner.peak.Load(); now > peak && !runner.peak.CompareAndSwap(peak, now); peak = runner.peak.Load() {
+	}
+	return runner.turnRunner.turnProgramRun(ctx, program)
+}
+
+// turnRunnerCxFind returns the cx the tests run, or skips the test.
+func turnRunnerCxFind(t *testing.T) string {
+	t.Helper()
+	cx, err := filepath.Abs("../build/microagents/cx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(cx); err != nil {
+		t.Skip("no cx at ../build/microagents/cx, make cx builds it")
+	}
+	return cx
+}
+
+// TestTurnRunnerEmbeddedConcurrent runs the first turn of two different runs
+// in the process at the same time and wants each tape to be the tape of the
+// process runner.
+func TestTurnRunnerEmbeddedConcurrent(t *testing.T) {
+	cx := turnRunnerCxFind(t)
+	agentNamesSaved := agentNamesKnown
+	agentNamesKnown = append([]string{"cx-agent"}, agentNamesKnown...)
+	t.Cleanup(func() { agentNamesKnown = agentNamesSaved })
+	cases := make([]turnRunnerCase, len(turnRunnerCases))
+	for i, c := range turnRunnerCases {
+		c.messages = c.messages[:1]
+		cases[i] = c
+	}
+	command := make([][]turnRunnerTurn, len(cases))
+	for i, c := range cases {
+		command[i] = turnRunnerRecord(t, cx, turnRunnerKindCommand, c, api.ExecutorAuto, false)
+	}
+	overlap := turnRunnerOverlap{arrived: make(chan struct{}, len(cases)), active: new(atomic.Int32), peak: new(atomic.Int32)}
+	embedded := make([][]turnRunnerTurn, len(cases))
+	t.Run("record", func(t *testing.T) {
+		for i, c := range cases {
+			t.Run(c.agent, func(t *testing.T) {
+				t.Parallel()
+				embedded[i] = turnRunnerRecord(t, cx, turnRunnerKindEmbedded, c, api.ExecutorAuto, false, func(s *server) {
+					runner := overlap
+					runner.turnRunner = s.turnRunner
+					s.turnRunner = runner
+				})
+			})
+		}
+	})
+	if t.Failed() {
+		return
+	}
+	if peak := overlap.peak.Load(); peak != int32(len(cases)) {
+		t.Fatalf("%d turns ran at once, want %d", peak, len(cases))
+	}
+	for i, c := range cases {
+		t.Run("compare/"+c.agent, func(t *testing.T) {
+			turnRunnerCompare(t, command[i], embedded[i])
+		})
+	}
+}
+
+// TestTurnRunnerEmbeddedStop stops a turn while it runs in the process and
+// wants a stopped run with the cancelled result and no panic.
+func TestTurnRunnerEmbeddedStop(t *testing.T) {
+	cx := turnRunnerCxFind(t)
+	s, h := serverTest(t, cx, func(o *serverOptions) { o.turnRunnerKind = turnRunnerKindEmbedded })
+	s.clientBinary = filepath.Join(t.TempDir(), "no-such-client")
+	client := api.ClientMake(h.URL, s.token)
+	if _, err := client.SandboxCreate(api.SandboxCreate{Name: "stop"}); err != nil {
+		t.Fatal(err)
+	}
+	maxCost := 0.0
+	for _, executor := range []string{api.ExecutorOld, api.ExecutorAuto} {
+		started, err := client.RunStart(api.RunStart{Sandbox: "stop", Agent: "femtoclaw", Message: "Hi, I am Sam", Mode: api.ModeRecord, Backend: api.BackendStub, Cache: api.CacheOff, Executor: executor, MaxCostUSD: &maxCost})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.RunStop(started.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		ended := turnRunnerWait(t, client, started.ID)
+		if ended.State != api.RunStateStopped || ended.Reason != api.ReasonUser {
+			t.Fatalf("%s: the stopped run is %s, %s", executor, ended.State, ended.Reason)
+		}
+		if len(ended.Turns) != 1 || ended.Turns[0].ExitCode != -1 {
+			t.Fatalf("%s: turns %+v, want one with exit code -1", executor, ended.Turns)
+		}
+		stderr, err := os.ReadFile(filepath.Join(s.runDir(started.ID), "turn-1.stderr.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(stderr), "panic") {
+			t.Errorf("%s: the stopped turn panicked: %s", executor, stderr)
+		}
+	}
 }
 
 func TestOsprocCommandWords(t *testing.T) {

@@ -2,12 +2,12 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
-	"sync"
+	"time"
 
+	valuetypes "github.com/skycoin/skycoin-cx/t0-cx-core-valuetypes"
 	cx "github.com/skycoin/skycoin-cx/t11-cx-command-cx"
 	fileopcodes "github.com/skycoin/skycoin-cx/t5-cx-library-fileopcodes"
 	core "github.com/skycoin/skycoin-cx/t5-cx-runtime-core"
@@ -18,17 +18,7 @@ import (
 // commands of the turn are answered in Go by runClientCommandAnswer, and no
 // other program is started, so the runner works where a process cannot be
 // started.
-//
-// skycoin-cx keeps the program, the opcode tables and the osproc library in
-// globals, so one program runs at a time (turnRunnerEmbeddedLock).
 type turnRunnerEmbedded struct{}
-
-// turnRunnerEmbeddedLock holds the one embedded run.
-var turnRunnerEmbeddedLock sync.Mutex
-
-// turnRunnerEmbeddedStop ends a run from inside osproc.Run once the turn is
-// cancelled; the run loops have no flag the server could set.
-type turnRunnerEmbeddedStop struct{}
 
 // turnEmbeddedOptions are the cx flags the embedded runner takes, the ones
 // turnArguments gives.
@@ -103,14 +93,9 @@ type turnEmbeddedRun struct {
 	program turnProgram
 	// clientWords are the words of the turn's ++host-client-command.
 	clientWords []string
-	stopped     bool
 }
 
 func (turnRunnerEmbedded) turnProgramRun(ctx context.Context, program turnProgram) turnProgramEnd {
-	if !turnRunnerEmbeddedLock.TryLock() {
-		return turnProgramEnd{exitCode: -1, err: errors.New("another in-process turn is running, skycoin-cx runs one program per process")}
-	}
-	defer turnRunnerEmbeddedLock.Unlock()
 	options, err := turnEmbeddedOptionsParse(program.arguments, program.folder)
 	if err != nil {
 		return turnProgramEnd{exitCode: -1, err: err}
@@ -128,20 +113,17 @@ func (turnRunnerEmbedded) turnProgramRun(ctx context.Context, program turnProgra
 func (state *turnEmbeddedRun) programRun(options turnEmbeddedOptions) (code int) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			if _, stop := recovered.(turnRunnerEmbeddedStop); !stop {
-				fmt.Fprintf(state.program.stderr, "cx panic: %v\n", recovered)
-				code = 2
-				return
-			}
-			code = -1
+			fmt.Fprintf(state.program.stderr, "cx panic: %v\n", recovered)
+			code = 2
 		}
 	}()
 	code = cx.ProgramRun(options.cxArguments(), cx.ProgramRunOptions{
 		ProgramRunOptionsStdoutWriter:     state.program.stdout,
 		ProgramRunOptionsStderrWriter:     state.program.stderr,
 		ProgramRunOptionsOsprocCommandRun: state.osprocAnswer,
+		ProgramRunOptionsStopContext:      state.ctx,
 	})
-	if state.stopped {
+	if code == int(valuetypes.CXRuntimeStopped) {
 		return -1
 	}
 	return code
@@ -149,13 +131,13 @@ func (state *turnEmbeddedRun) programRun(options turnEmbeddedOptions) (code int)
 
 // osprocAnswer answers osproc.Run: a run client command by the turn's
 // clientAnswer, any other command as a program that did not start. cx cuts
-// the answer to maxSize and traces it. A cancelled turn ends the run at the
-// call.
+// the answer to maxSize and traces it. A cancelled turn gets the start failed
+// result, and the stop context ends the run.
 func (state *turnEmbeddedRun) osprocAnswer(command []byte, maxSize int32, timeoutMs int32, directory []byte) (runError int32, exitCode int32, answer []byte) {
 	words, closed := osprocCommandWords(string(command))
 	switch {
 	case state.ctx.Err() != nil:
-		runError = fileopcodes.OsprocRunStartFailed
+		return state.osprocAnswerCancelled()
 	case !closed:
 		runError = fileopcodes.OsprocRunStartFailed
 	case len(words) == 0:
@@ -170,10 +152,22 @@ func (state *turnEmbeddedRun) osprocAnswer(command []byte, maxSize int32, timeou
 		answer, exitCode = state.program.clientAnswer(state.ctx, folder, words[len(state.clientWords):])
 	}
 	if state.ctx.Err() != nil {
-		state.stopped = true
-		panic(turnRunnerEmbeddedStop{})
+		return state.osprocAnswerCancelled()
 	}
 	return runError, exitCode, answer
+}
+
+// turnEmbeddedStopSettle is how long a cancelled call waits for cx to see the
+// stop, which context.AfterFunc sets on its own goroutine. Without it the
+// program can act on the start failed result first, and a program that then
+// ends by itself leaves a tape that a resume of the turn cannot read.
+const turnEmbeddedStopSettle = 50 * time.Millisecond
+
+// osprocAnswerCancelled is the answer to a call of a cancelled turn, the
+// result of a program that did not start.
+func (state *turnEmbeddedRun) osprocAnswerCancelled() (runError int32, exitCode int32, answer []byte) {
+	time.Sleep(turnEmbeddedStopSettle)
+	return fileopcodes.OsprocRunStartFailed, 0, nil
 }
 
 func stringsEqual(a, b []string) bool {
