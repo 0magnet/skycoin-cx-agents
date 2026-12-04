@@ -10,7 +10,7 @@ and a terminal UI.
 
 Each port is self-contained: its folder holds every file it runs, and no
 folder is shared between agents, even where two ports hold identical files
-(t0-femtoclaw-cx and mimiclaw-cx have 29 in common). Each port behaves byte for
+(t0-femtoclaw-cx and t0-mimiclaw-cx have 64 in common). Each port behaves byte for
 byte like its C original. The tests run the C and the CX side by side and
 compare every model request and every output.
 The agents never hold an API key. They send Anthropic format requests to
@@ -47,7 +47,7 @@ see [cx-agent](#cx-agent).
 
 ```
 femtoclaw-c/ t0-femtoclaw-cx/ t0-femtoclaw-cx.app/ t0-femtoclaw-cx.test/ t0-femtoclaw-cx.tools/ t0-cx-tools-femtoclaw/
-mimiclaw-c/  mimiclaw-cx/  mimiclaw-cx.app/  mimiclaw-cx.test/  mimiclaw-cx.tools/
+mimiclaw-c/  t0-mimiclaw-cx/  t0-mimiclaw-cx.app/  t0-mimiclaw-cx.test/  t0-mimiclaw-cx.tools/  t0-cx-tools-mimiclaw/
 zclaw-c/     zclaw-cx/     zclaw-cx.app/     zclaw-cx.test/     zclaw-cx.tools/
 microagents-cx.test/     provider and memoizing tests
 microagents-cx.tools/    run-tests.sh, the CX test runner, backendstore and codingbench (Go)

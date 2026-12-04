@@ -1,7 +1,0 @@
-package main
-
-// PortReportLineText is one line of port-report.txt, a thing the port
-// reports that C passes over without a word.
-type PortReportLineText struct {
-	PortReportLineTextStr str
-}

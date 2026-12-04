@@ -8,7 +8,7 @@ tests that compare the port with the reference.
 | Agent | C and header lines | C lines the harness compiles | Port files (CX lines) | Tests passing | License |
 |---|---|---|---|---|---|
 | [manjunathshiva/femtoclaw](../t0-femtoclaw-cx.tools/README.md) | 8765 | 2629 | 104 (3052) | 66 of 66 | MIT |
-| [memovai/mimiclaw](../mimiclaw-cx.tools/README.md) | 9466 | 2393 | 105 (3087) | 54 of 54 | MIT |
+| [memovai/mimiclaw](../t0-mimiclaw-cx.tools/README.md) | 9466 | 2393 | 105 (3087) | 54 of 54 | MIT |
 | [tnm/zclaw](../zclaw-cx.tools/README.md) | 10531 | 4240 | 116 (3172) | 173 of 173 | MIT |
 
 The first column counts the `.c` and `.h` files under upstream `main/`. The
@@ -137,15 +137,16 @@ C crashes on a content block whose `type` is not a string (femtoclaw and
 mimiclaw call `strcmp` on its NULL valuestring), so no test sends one.
 
 `json-bench.sh` measures the JSON layer and the hot path string sites of
-one agent on one recorded test, in old loop steps (cx built with
-`-tags cxopcount`) and wall time:
+zclaw on one recorded test, in old loop steps (cx built with
+`-tags cxopcount`) and wall time. femtoclaw and mimiclaw encode and decode
+once in their tick systems, so their bench is gone:
 
 ```
-CX=cx CX_OPCOUNT=cx-opcount sh microagents-cx.tools/json-bench.sh femtoclaw pair-read_file-then-write_file
+CX=cx CX_OPCOUNT=cx-opcount sh microagents-cx.tools/json-bench.sh zclaw pair-create_tool-then-get_health
 ```
 
 The results and the JSON and string audit of each agent are in
-`t0-femtoclaw-cx.tools/femtoclaw-report.txt`, `mimiclaw-cx.tools/mimiclaw-report.txt`
+`t0-femtoclaw-cx.tools/femtoclaw-report.txt`, `t0-mimiclaw-cx.tools/mimiclaw-report.txt`
 and `zclaw-cx.tools/zclaw-report.txt`.
 
 ## Memoizing backend (R15)
@@ -368,7 +369,7 @@ PASS femtoclaw/replay-detects-divergence: the replay stopped at the diverging re
 PASS femtoclaw/replay-determinism: two replays: 1006 identical bytes, equal to expected-output.txt
 PASS femtoclaw/store-detects-divergence: the store refused 7 diverging requests and the reference printed only errors
 PASS mimiclaw/before-after: before and after: 1704 identical bytes, every request of the reference found in the store
-PASS mimiclaw/file-layout: 158 files, one declaration each, every name declared before use, all in FILES.txt
+PASS mimiclaw/file-layout: 128 files in 26 systems, one declaration each, every name declared before use, all in FILES.txt
 PASS mimiclaw/replay-detects-divergence: the replay stopped at the diverging request: FATAL net-request body of 7273 bytes differs from the 7273 recorded bytes
 PASS mimiclaw/replay-determinism: two replays: 782 identical bytes, equal to expected-output.txt
 PASS mimiclaw/store-detects-divergence: the store refused 9 diverging requests and the reference printed only errors
@@ -882,8 +883,8 @@ as before.
 
 Both run through one command, `backendstore tool -name NAME -input FILE
 -cx CX -spiffs DIR -checks DIR -task TASK`, which prints the output. A
-CX port calls it from `liveToolRun` (`agentHostCallLiveCodeToolRun` in femtoclaw, `codeToolLiveRun` in mimiclaw) with `++code-tool-command` and keeps
-each output on its tape as a `tool-run` record (`toolRun`, the tool call run system in femtoclaw, `codeToolRun` in mimiclaw). A replay
+CX port calls it from `liveToolRun` (`agentHostCallLiveCodeToolRun` in femtoclaw and mimiclaw) with `++code-tool-command` and keeps
+each output on its tape as a `tool-run` record (`toolRun`, the tool call run system in femtoclaw and mimiclaw). A replay
 takes the output from the tape and runs no cx. The C reference registers
 the same tools when `CODE_TOOLS` names them and takes their output from
 the same records, so port and reference send byte identical requests.
@@ -895,7 +896,7 @@ names, descriptions, schemas and outputs are the same for all three
 agents, which `TestCodeToolDefinitionsInPorts` checks.
 
 On the phone the app cannot start the backend, so `AGENT-cx.app`
-replaces `liveToolRun` (`codeToolLiveRun`): run_cx compiles the files with the compiler
+replaces `liveToolRun` (`agentHostCallLiveCodeToolRun` in femtoclaw and mimiclaw): run_cx compiles the files with the compiler
 library and runs the image on the vm. It returns compile errors and the
 exit code, but not what the program printed, since skycoin-cx cannot
 capture the output of an image run. That output goes to the terminal.
@@ -987,7 +988,7 @@ the C reference (`c-reference`), the CX port on the old loop
 (`cx-old-loop`) and the CX port on cx.wasm (`cx-wasm`).
 
 Each harness measures its own rounds. The CX ports take `++round-timings-file=FILE`
-and read `time.UnixNano` in `llmChatTools` (the HTTP call system in femtoclaw, `modelRoundRun` in mimiclaw) and the host call. The C
+and read `time.UnixNano` in `llmChatTools` (the HTTP call system in femtoclaw and mimiclaw) and the host call. The C
 harnesses take a fourth argument, `METRICS_FILE`, and read clock_gettime
 around `llm_chat_tools` of the core, which the harness renames and wraps,
 and around `esp_http_client_perform`. A file holds one line per round and
@@ -1000,16 +1001,14 @@ total	TOTAL_NS	TAIL_NS
 
 | Measure | CX ports | C references |
 |---|---|---|
-| encode | `llmRequestBody` (`modelRequestBodyBuild` in mimiclaw, the request build and HTTP call systems in femtoclaw), the request body built and printed | from the start of `llm_chat_tools` to the HTTP call: the cJSON tree built and printed |
-| network | `netPost` (`modelRequestPost` in mimiclaw, the HTTP call system in femtoclaw): in a recording `backendstore post`, in a replay the reply taken from the tape | `esp_http_client_perform`, `backendstore post` to the replay store |
-| decode | `llmParseReply` (`modelReplyParse` in mimiclaw, the reply parse system in femtoclaw) | from the end of the HTTP call to the end of `llm_chat_tools`: cJSON_Parse and the reply fields |
+| encode | `llmRequestBody` (the request build and HTTP call systems in femtoclaw and mimiclaw), the request body built and printed | from the start of `llm_chat_tools` to the HTTP call: the cJSON tree built and printed |
+| network | `netPost` (the HTTP call system in femtoclaw and mimiclaw): in a recording `backendstore post`, in a replay the reply taken from the tape | `esp_http_client_perform`, `backendstore post` to the replay store |
+| decode | `llmParseReply` (the reply parse system in femtoclaw and mimiclaw) | from the end of the HTTP call to the end of `llm_chat_tools`: cJSON_Parse and the reply fields |
 | other | the total less encode, network and decode: tools, files and agent logic | the same |
 
 The two do not encode the same way. The C core copies the message tree
 with `cJSON_Duplicate`, parses the tools JSON and prints the whole tree.
-mimiclaw keeps each message as printed JSON text and joins the texts, so
-its encode escapes only the system prompt. femtoclaw encodes its typed
-conversation once per call. In a replay the CX ports send
+femtoclaw and mimiclaw encode their typed conversation once per call. In a replay the CX ports send
 nothing, so their network time is the tape lookup and the TSV says
 `tape` in `network_source`. The C references and the recording send a
 real HTTP request to a server on the same host, `http`. The total starts

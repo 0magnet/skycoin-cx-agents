@@ -77,7 +77,7 @@ func TestTapeJSONIsStrict(t *testing.T) {
 var sharedModules = []string{"t0-text", "t0-date"}
 
 func TestModulesAreShared(t *testing.T) {
-	folders := []string{"t0-femtoclaw-cx", "mimiclaw-cx", "zclaw-cx"}
+	folders := []string{"t0-femtoclaw-cx", "t0-mimiclaw-cx", "zclaw-cx"}
 	for _, module := range sharedModules {
 		copies := map[string]map[string]string{}
 		for _, folder := range folders {
