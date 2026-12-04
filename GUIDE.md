@@ -42,10 +42,9 @@ called a sandbox. It records everything the agent does, so you can see
 each change, undo it, and run it again. You use it through a web page
 (the GUI) or through a command line tool (the CLI).
 
-Today the server runs femtoclaw, mimiclaw and zclaw. It does not list
-cx-agent yet. You run cx-agent from the command line or the terminal UI,
-shown later in this guide. femtoclaw takes the same tools and messages,
-so the GUI steps below look the same for it.
+The server runs all four agents. This guide uses cx-agent, which the GUI
+picks for you. You can also run cx-agent from the command line or the
+terminal UI, shown later in this guide.
 
 ## What you need
 
@@ -131,7 +130,7 @@ only small letters, numbers and `-`. Click **Create**.
 Click **Chat**. On the right, pick:
 
 - **sandbox**: `first-try`
-- **agent**: `femtoclaw`
+- **agent**: `cx-agent`, already picked for you
 - **backend**: `stub (stub)`, the free test model
 
 Type this message. It tells the stub model to write a file:
@@ -149,6 +148,7 @@ Click **Send**.
 The agent's answer appears in the chat:
 
 ```
+Stub cae57dcd4d3a: the tools returned 1 result(s):
 OK: wrote 2 bytes to /spiffs/hello.txt
 ```
 
@@ -174,11 +174,16 @@ repeats what you said. A real model would answer.
 Click **Pause**. The run waits at its next model request or tool call.
 Click **Resume** to let it go on.
 
-While a run is paused you cannot send a new message. The page shows
-`run_state_invalid: ... is paused, a message needs it idle`. Click
-**Resume** first.
+While a run is paused you cannot send a new message. If you try, the page
+says so under the message box:
 
-![A paused run, with the Resume button](docs/guide-images/paused.png)
+```
+run_state_invalid: run r-... is paused, resume it first and then send the message (Resume in the GUI, or agent-server-cli run resume r-...)
+```
+
+Click **Resume**, then **Send** again. Your message stays in the box.
+
+![A paused run that refused a message, with the Resume button](docs/guide-images/paused.png)
 
 ### 6. Open the log and the diff
 
@@ -204,11 +209,15 @@ put the sandbox back to how it was just before that write.
 ### 8. Revert
 
 Go back to **diff** and click **Revert the sandbox to before this run**.
-The files go back to how they were before the run started. The top right
-corner says `reverted 2 files`.
+The page first asks if you are sure and lists the files that change:
 
-There is no "are you sure" question. If you revert by mistake, the CLI
-can undo it, see [the CLI section](#the-same-steps-with-the-cli).
+```
+Revert the sandbox to before this run? 1 files change: hello.txt. The revert prints a snapshot that undoes it.
+```
+
+Click **OK**. The files go back to how they were before the run started.
+The top right corner says `reverted 1 files`. If you revert by mistake,
+the CLI can undo it, see [the CLI section](#the-same-steps-with-the-cli).
 
 ![After the revert](docs/guide-images/revert.png)
 
@@ -217,7 +226,8 @@ can undo it, see [the CLI section](#the-same-steps-with-the-cli).
 Click **Replay**. The server runs the whole conversation again from its
 recording. It does not ask the model again, so it is free even with a
 real model. The new run is marked `replay` and `same` when it did exactly
-the same thing.
+the same thing. Its **turns** tab shows the answers the replay printed,
+with the model rounds and tool runs of the first run.
 
 ![A replay that matched the original](docs/guide-images/replay.png)
 
@@ -238,8 +248,8 @@ and cost. Click a run to open it.
 
 ![The list of runs](docs/guide-images/runs-list.png)
 
-**A run page** shows the totals at the top: turns, model rounds, tokens
-and cost. Its buttons are Pause, Stop, Replay, Check, Export (a file with
+**A run page** shows the totals at the top: turns, model rounds, tool
+runs (each tool call the model asked for), tokens and cost. Its buttons are Pause, Stop, Replay, Check, Export (a file with
 the whole run) and Open in chat. Its tabs are:
 
 - **turns**: each message and answer.
@@ -276,7 +286,7 @@ $C sandbox create cli-try
 Start a run and watch it (`-follow` prints each step as it happens):
 
 ```
-$C run start -sandbox cli-try -agent femtoclaw -follow -message '[[tool write_file {"path":"/spiffs/hello.txt","content":"hi"}]]'
+$C run start -sandbox cli-try -agent cx-agent -follow -message '[[tool write_file {"path":"/spiffs/hello.txt","content":"hi"}]]'
 ```
 
 Find the run name. It starts with `r-`:
@@ -371,8 +381,7 @@ $C -server http://127.0.0.1:18391 sandbox list
 
 ## cx-agent on the command line
 
-The server does not run cx-agent yet, so you run it yourself. You need
-two terminals.
+You can also run cx-agent without the server. You need two terminals.
 
 In the first terminal, start the free stub model:
 
@@ -418,13 +427,7 @@ The terminal UI is a chat in your terminal. It works with cx-agent and
 the other three agents.
 
 Start the stub model in one terminal, as in the section above. Then, in
-the `skycoin-cx-agents` folder, make the agent's folder once:
-
-```
-mkdir -p build/cxtui/cx-agent/spiffs
-```
-
-Start the chat:
+the `skycoin-cx-agents` folder, start the chat:
 
 ```
 sh cxtui-cx.tools/run.sh cx-agent
@@ -453,7 +456,8 @@ Commands you can type:
 - `/clear` clears the screen.
 - `/quit` ends the session.
 
-The files the agent writes are in `build/cxtui/cx-agent/spiffs`.
+The files the agent writes are in `build/cxtui/cx-agent/spiffs`. `run.sh`
+makes that folder for you.
 
 ### Record and replay a session
 
@@ -472,11 +476,12 @@ Play it back. Type the same messages in the same order:
 sh cxtui-cx.tools/run.sh cx-agent ++host-calls=replay ++recording-file=my-session.tape
 ```
 
-The tape is saved in `build/cxtui/cx-agent`. Two rules for a replay:
+The tape is saved in `build/cxtui/cx-agent`. Type exactly the same
+messages as when you recorded. The stub does not have to be running.
 
-- Type exactly the same messages.
-- Use the same model address (`BACKEND`) as when you recorded. The
-  address is part of the tape. The stub does not have to be running.
+The model address is part of the tape, and `run.sh` reads it from there
+for a replay. If you set `BACKEND` for a replay, it must be the address
+you recorded with.
 
 ## Using a real model safely
 
@@ -548,7 +553,7 @@ Each run stops spending at a cost limit. It is 1 US dollar unless you
 set another one:
 
 ```
-$C run start -sandbox first-try -agent femtoclaw -backend haiku -max-cost-usd 0.20 -message 'Write /spiffs/hello.cx that prints Hello'
+$C run start -sandbox first-try -agent cx-agent -backend haiku -max-cost-usd 0.20 -message 'Write /spiffs/hello.cx that prints Hello'
 ```
 
 When a run reaches the limit it pauses with the reason `cost_limit`. To
@@ -567,21 +572,11 @@ shows how much the cache saved.
 These are the problems we hit while writing this guide.
 
 **The agent says `Error: cannot open file for writing: /spiffs/hello.txt`.**
-The agent's folder has no `spiffs` folder. The terminal UI does not make
-it for you. Make it and try again:
+You ran cx-agent on the command line in a folder with no `spiffs`
+folder. Make `spiffs` inside the folder you run cx-agent from and try
+again. The server and the terminal UI make it for you.
 
-```
-mkdir -p build/cxtui/cx-agent/spiffs
-```
-
-For the command line, make `spiffs` inside the folder you run cx-agent
-from. The server makes it for you, so the GUI does not have this problem.
-
-**`agent_not_found: no agent "cx-agent"`.**
-The server does not run cx-agent yet. Use femtoclaw in the server, or run
-cx-agent from the command line or the terminal UI.
-
-**`run_state_invalid: ... is paused, a message needs it idle`.**
+**`run_state_invalid: run ... is paused, resume it first`.**
 You sent a message to a paused run. Click **Resume**, or run
 `$C run resume RUN`, then send it again.
 
@@ -591,9 +586,10 @@ is running, and that the address in `++model-backend-url` or `BACKEND` is
 the same one it listens on.
 
 **`FATAL tape record 2 (net-request) differs from what cx-agent did`.**
-A replay saw something different from the recording. Use the same
-`BACKEND` address and type the same messages as when you recorded. Start
-from an empty `spiffs` folder.
+A replay saw something different from the recording. Type the same
+messages as when you recorded and start from an empty `spiffs` folder.
+If you set `BACKEND`, use the address you recorded with, or leave it
+unset so `run.sh` reads it from the tape.
 
 **`bind: address already in use`.**
 Another program uses the port. The server is maybe already running.
