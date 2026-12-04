@@ -1,6 +1,0 @@
-package main
-
-// agentGidTypeTagRead returns the type tag of a Gid, bits 56 to 63.
-func agentGidTypeTagRead(gidValue i64) (typeTag i64) {
-	typeTag = gidValue >> AgentGidTypeTagShift
-}

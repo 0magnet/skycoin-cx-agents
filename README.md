@@ -117,9 +117,9 @@ outside it. Three parts work on it:
   recording, the inbound file, the `++clock-override-file` values, the
   round timings and the transcript. The run saves once, at its end.
 
-Every file operation goes through `AgentFileSystem`, the file driver held
-in `AgentState`. Its backing is chosen at start; disk is the only backing
-today. A host call is any operation on the world outside the agent: the
+A whole file is read or written only by `agentFileSystemFileContentRead`
+and `agentFileSystemFileContentWrite`, and the finish stage streams the
+recording a line at a time. A host call is any operation on the world outside the agent: the
 clock, a file, a listing, the next inbound message, a model request or a
 code tool. `AgentHostCallMode` chooses whether each is made live, made and
 recorded, or replayed from the recording, and `AgentHostCallKind` names the kind
@@ -131,7 +131,12 @@ Each kind has three types: `<Object>Def` holds the object, `<Object>Gid`
 names one (type tag, generation and slot in one i64) and `<Object>Mgn` is
 the fixed array that allocates and releases them. CX has no generics, so
 `go run ./t0-cx-tools-cxagent` writes the Gid and Mgn files from one table
-and its test fails when one is stale. `main` runs the init stage,
+and its test fails when one is stale. A manager gets only the operations
+the agent calls, each named for its object, such as `AgentChatTurnGet`,
+`AgentChatTurnAllocate`, `AgentChatTurnRelease`, `AgentChatTurnMgnInitialize`,
+`AgentLlmHttpCallTimingGidCompose`, `AgentLlmHttpCallTimingMgnCountRead`
+and `AgentLlmHttpCallTimingMgnFullRead`, and a second test fails when the
+table lists one that nothing calls. `main` runs the init stage,
 `agentRunStageInit`, first, which empties every manager.
 
 | Object | Capacity | What it is |
@@ -146,7 +151,6 @@ and its test fails when one is stale. `main` runs the init stage,
 | `AgentLlmHttpCallTiming` | 1024 | the times of one call, append-only |
 | `AgentHostCallRecordingLine` | 4096 | one line of the recording, append-only |
 | `AgentClockOverride` | 256 | a stand-in time of `++clock-override-file`, append-only |
-| `AgentWorkspaceFileAccessLogEntry` | 512 | one /spiffs access, append-only |
 | `AgentChatReply` | 64 | a reply of the agent |
 
 `AgentChatUserRequestOrder`, `AgentLlmConversationEntryOrder` and
@@ -157,11 +161,13 @@ writes the recording of the host calls.
 The project folder `t0-cx-agent-cx` carries its tier, 0, as it uses no
 other folder of the repository. Every file in it holds one function, one
 type, the methods of one type, or one constant group, and is named
-`N<system><file>-<system>-<object>.cx` in import order, such as
-`N01113-agent-llm-conversation-entry-def.cx`. A system is the common name
-prefix of its files and has its own hundred, so `N011` is `agent-llm` and
-`N01113` its 13th file. A file named only for its system, such as
-`N01301-agent-state.cx`, holds the type the system is named for. A str
+`N<system><file>-<system>-<object>-<what>.cx` in import order, such as
+`N01013-agent-llm-conversation-entry-def.cx`. A system is the common name
+prefix of its files and has its own hundred, so `N010` is `agent-llm` and
+`N01013` its 13th file. The last words say what the file holds, its
+operation or content, and portlayout rejects a name with a word that says
+nothing, such as operations, values, update, helpers, common, misc, types
+or a name that ends in state. A str
 that carries meaning is held in a one-field struct named for what it
 holds, such as `AgentChatUserRequestText` or
 `AgentFileSystemPathSandboxText`, as CX takes no `type X str`. Only the
@@ -169,11 +175,13 @@ module functions work on plain str.
 
 Nouns and verbs never share a file (#27). A noun file declares a type,
 constants or a variable and no function, such as a Def, a Gid or a Mgn.
-The methods of a type are its object operations, in a file named
-`N<number>-<system>-<object>-operations.cx`, such as
-`N00615-agent-chat-user-request-mgn-operations.cx`, after the nouns of
-its hundred. The tick systems are the system operations, and the stages
-and `main` the project operations. portlayout checks all of it.
+The methods of a type are its object operations, in a file named for the
+operations it holds, such as
+`N01105-agent-chat-turn-initialize-allocate-get-release.cx`, after the
+nouns of its hundred. The tick systems are the system operations, each in
+a file named for what it does, such as `N01701-agent-llm-reply-parse.cx`,
+and the stages and `main` the project operations. portlayout checks all
+of it.
 
 Code that would call deeper lives in module folders nested in
 `t0-cx-agent-cx`, each its own cx package at a lower tier and named the
@@ -188,9 +196,10 @@ escape is the tape format of the agent, so it is `FieldEscape` and
 `FieldUnescape` of `AgentHostCallRecording`. Inside one
 module a call chain is at most three levels: `main`, then a stage or a
 system, then a manager or object function, which calls nothing else in
-the module. Flat code in a system is preferred over a helper.
+the module. Flat code in a system is preferred over a helper, and a
+function with one short use is written in place.
 
-`main` in `N02201-agent-main.cx` runs the five stages itself: init, setup
+`main` in `N02101-agent-main.cx` runs the five stages itself: init, setup
 and load (`agentRunStageInit`, `agentRunStageSetup`, `agentRunStageLoad`),
 execute, one single threaded tick loop like a game loop until the requests
 run out, and finish (`agentRunStageFinish`). Each tick calls seven systems

@@ -5,12 +5,14 @@
 // group of constants or variables. It uses only names declared in files
 // that sort before it, so byte order is import order and there are no
 // cycles. A folder in the system layout also keeps nouns and verbs apart
-// (skycoin-cx-agents #27), which nounVerbCheck states.
+// (skycoin-cx-agents #27), which nounVerbCheck states, and names no file
+// with a generic word, which fileNameGenericCheck states.
 //
 //	portlayout DIR
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,6 +21,59 @@ import (
 	"strconv"
 	"strings"
 )
+
+// fileNameGenericWords are the words that say nothing of what a file holds.
+// A file in the system layout is N00101-system-object-what.cx, where what
+// names the operation or content (the lead developer, 2026-12-04).
+var fileNameGenericWords = []string{"operations", "values", "update", "helpers", "common", "misc", "types"}
+
+// portlayoutGenericAllowlist lists the files, by their path from the
+// repository root, that still carry a generic word. It only shrinks.
+//
+//go:embed portlayout-generic-allowlist.txt
+var portlayoutGenericAllowlist string
+
+// fileNameGenericCheck reports each file of a folder in the system layout
+// whose name holds a generic word, or ends in state with nothing after it,
+// unless the allowlist names it.
+func fileNameGenericCheck(paths []string) (problems []string) {
+	allowed := map[string]bool{}
+	for _, line := range strings.Split(portlayoutGenericAllowlist, "\n") {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			allowed[line] = true
+		}
+	}
+	for _, path := range paths {
+		m := systemFileNamePattern.FindStringSubmatch(filepath.Base(path))
+		if m == nil || fileNameAllowed(allowed, path) {
+			continue
+		}
+		words := strings.Split(m[3], "-")
+		for _, word := range words {
+			for _, generic := range fileNameGenericWords {
+				if word == generic {
+					problems = append(problems, fmt.Sprintf("%s: %q says nothing of what the file holds; name the operation or content", filepath.Base(path), word))
+				}
+			}
+		}
+		if words[len(words)-1] == "state" {
+			problems = append(problems, filepath.Base(path)+": a name that ends in state says nothing of what it holds; name the content")
+		}
+	}
+	return problems
+}
+
+// fileNameAllowed reports whether the allowlist names path by its path from
+// the repository root.
+func fileNameAllowed(allowed map[string]bool, path string) bool {
+	slashed := filepath.ToSlash(path)
+	for entry := range allowed {
+		if strings.HasSuffix(slashed, "/"+entry) {
+			return true
+		}
+	}
+	return false
+}
 
 var (
 	fileNamePattern       = regexp.MustCompile(`^n[0-9]{4}-[a-z0-9-]+\.cx$`)
@@ -44,17 +99,16 @@ type nounVerbFile struct {
 	types       int
 	nouns       int
 	verbs       int
-	methods     int
 	globals     int
 	mainFunc    bool
+	stateType   bool
 }
 
 // nounVerbCheck checks the rule of skycoin-cx-agents #27 on a folder in the
 // system layout. A noun file declares types, constants or variables and no
-// function. A verb file declares functions or methods and no type, and a
-// file of methods is named -operations.cx. In each hundred the nouns come
-// before the verbs. A library, a package other than main, declares the type
-// State, and has no main, no system and no global.
+// function. A verb file declares functions or methods and no type. In each
+// hundred the nouns come before the verbs. A library, a package other than
+// main, declares the type State, and has no main, no system and no global.
 func nounVerbCheck(files []nounVerbFile) (problems []string) {
 	verbSeen := map[string]bool{}
 	library := false
@@ -62,15 +116,12 @@ func nounVerbCheck(files []nounVerbFile) (problems []string) {
 	for _, file := range files {
 		hundred := file.fileName[:4]
 		if file.nouns > 0 && file.verbs > 0 {
-			problems = append(problems, file.fileName+": declares a noun and a verb; a noun file has no function, an operations file no type")
+			problems = append(problems, file.fileName+": declares a noun and a verb; a noun file has no function, a verb file no type")
 		} else if file.nouns > 0 && verbSeen[hundred] {
 			problems = append(problems, file.fileName+": a noun after the verbs of its hundred; the nouns of a system come first")
 		}
 		if file.verbs > 0 {
 			verbSeen[hundred] = true
-		}
-		if file.methods > 0 && !strings.HasSuffix(file.fileName, "-operations.cx") {
-			problems = append(problems, file.fileName+": holds methods, so its name ends in -operations.cx")
 		}
 		if file.packageName == "main" {
 			continue
@@ -85,12 +136,12 @@ func nounVerbCheck(files []nounVerbFile) (problems []string) {
 		if file.globals > 0 {
 			problems = append(problems, file.fileName+": a library has no global; its State is handed to its operations")
 		}
-		if file.types > 0 && strings.HasSuffix(file.fileName, "-state.cx") {
+		if file.stateType {
 			stateDeclared = true
 		}
 	}
 	if library && !stateDeclared {
-		problems = append(problems, "a library declares its State in a file named -state.cx")
+		problems = append(problems, "a library declares its State")
 	}
 	return problems
 }
@@ -175,15 +226,19 @@ func portlayoutMain() {
 			for _, f := range funcs {
 				mainFunc = mainFunc || f[1] == "main"
 			}
+			stateType := false
+			for _, t := range types {
+				stateType = stateType || t[1] == "State"
+			}
 			nounVerbFiles = append(nounVerbFiles, nounVerbFile{
 				fileName:    name,
 				packageName: packageName,
 				types:       len(types),
 				nouns:       len(types) + len(vars),
 				verbs:       len(funcs) + methods,
-				methods:     methods,
 				globals:     len(globalPattern.FindAllString(code, -1)),
 				mainFunc:    mainFunc,
+				stateType:   stateType,
 			})
 		}
 		single := (len(funcs) == 1 && len(types) == 0 && len(vars) == 0) ||
@@ -218,6 +273,9 @@ func portlayoutMain() {
 	}
 
 	problems = append(problems, nounVerbCheck(nounVerbFiles)...)
+	if systemLayout {
+		problems = append(problems, fileNameGenericCheck(paths)...)
+	}
 	problems = append(problems, moduleImportCheck(paths)...)
 	problems = append(problems, fileListCheck(os.Args[1], files)...)
 	if len(problems) > 0 {

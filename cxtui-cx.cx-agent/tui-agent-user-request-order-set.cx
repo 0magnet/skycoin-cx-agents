@@ -9,7 +9,7 @@ func tuiAgentUserRequestOrderEmpty(state *AgentState) {
 	var order *AgentChatUserRequestOrder = &state.chatUserRequestOrder
 	var count i32 = order.userRequestCount
 	for requestIndex := order.nextIndex; requestIndex < count; requestIndex++ {
-		state.chatUserRequestMgn.Release(order.userRequestGids[requestIndex])
+		state.chatUserRequestMgn.AgentChatUserRequestRelease(order.userRequestGids[requestIndex])
 	}
 	order.userRequestCount = 0
 	order.nextIndex = 0
@@ -19,11 +19,11 @@ func tuiAgentUserRequestOrderEmpty(state *AgentState) {
 // request order of cx-agent, as the cli channel and chat 1.
 func tuiAgentUserRequestOrderAppend(state *AgentState, userRequest AgentChatUserRequestText) {
 	var order *AgentChatUserRequestOrder = &state.chatUserRequestOrder
-	if order.userRequestCount >= AgentChatUserRequestCapacity || state.chatUserRequestMgn.Full() {
+	if order.userRequestCount >= AgentChatUserRequestCapacity || state.chatUserRequestMgn.AgentChatUserRequestMgnFullRead() {
 		run.Abort(&state.runState, string.Concatenation("more inbound messages than ", i32.str(AgentChatUserRequestCapacity)))
 	}
-	var gid AgentChatUserRequestGid = state.chatUserRequestMgn.Alloc()
-	var request *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(gid)
+	var gid AgentChatUserRequestGid = state.chatUserRequestMgn.AgentChatUserRequestAllocate()
+	var request *AgentChatUserRequestDef = state.chatUserRequestMgn.AgentChatUserRequestGet(gid)
 	request.channel.AgentChatChannelNameStr = "cli"
 	request.conversationIdentifier.AgentChatConversationIdentifierStr = "1"
 	request.content = userRequest

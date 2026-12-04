@@ -29,7 +29,7 @@ func tuiModelRoundShow(reply *AgentLlmReplyDef, calls *AgentBuiltinToolCallMgn) 
 	}
 	var callCount i32 = reply.builtinToolCallCount
 	for callOffset := 0; callOffset < callCount; callOffset++ {
-		var call *AgentBuiltinToolCallDef = calls.Get(reply.builtinToolCallGids[callOffset])
+		var call *AgentBuiltinToolCallDef = calls.AgentBuiltinToolCallGet(reply.builtinToolCallGids[callOffset])
 		var inputJsonText str = call.inputEchoJsonText.AgentBuiltinToolCallInputEchoJsonTextStr
 		if string.ByteLength(inputJsonText) > 120 {
 			inputJsonText = texts.Join([]str{string.SubstringByByteRange(inputJsonText, 0, 117), "..."})

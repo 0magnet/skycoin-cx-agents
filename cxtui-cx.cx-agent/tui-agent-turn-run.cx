@@ -24,11 +24,11 @@ func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, g
 	for state.chatTurnGid.AgentChatTurnGidI64 != 0L {
 		agentLlmRequestBuildSystemUpdate(state)
 		agentLlmHttpCallSystemUpdate(state)
-		var timingCountBefore i32 = state.llmHttpCallTimingMgn.Len()
+		var timingCountBefore i32 = state.llmHttpCallTimingMgn.AgentLlmHttpCallTimingMgnCountRead()
 		agentLlmReplyParseSystemUpdate(state)
-		if state.llmHttpCallTimingMgn.Len() > timingCountBefore {
-			var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
-			tuiModelRoundShow(state.llmReplyMgn.Get(turn.llmReplyGid), &state.builtinToolCallMgn)
+		if state.llmHttpCallTimingMgn.AgentLlmHttpCallTimingMgnCountRead() > timingCountBefore {
+			var turn *AgentChatTurnDef = state.chatTurnMgn.AgentChatTurnGet(state.chatTurnGid)
+			tuiModelRoundShow(state.llmReplyMgn.AgentLlmReplyGet(turn.llmReplyGid), &state.builtinToolCallMgn)
 		}
 		agentBuiltinToolCallRunSystemUpdate(state)
 		agentChatTurnEndSystemUpdate(state)
