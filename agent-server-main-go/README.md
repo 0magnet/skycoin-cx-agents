@@ -1,7 +1,7 @@
 # agent-server
 
-`agent-server` runs the CX agents (cx-agent, femtoclaw, mimiclaw, zclaw) in
-sandboxes. It is the only program that starts cx and tool processes and the
+`agent-server` runs cx-agent, the default agent, and the reference agents
+femtoclaw, mimiclaw and zclaw in sandboxes. It is the only program that starts cx and tool processes and the
 only one that reads model keys. `agent-server-cli` and the web GUI are two
 clients of its HTTP API, and every GUI operation is a CLI command too.
 
@@ -12,7 +12,8 @@ make cx server                       # cx at the pinned version, the server with
 build/agent-server/agent-server &    # prints the GUI address with the token
 C=build/agent-server/agent-server-cli
 $C sandbox create work               # a folder for the agent, its /spiffs
-$C run start -sandbox work -agent femtoclaw -follow \
+# the agent is cx-agent unless -agent names femtoclaw, mimiclaw or zclaw
+$C run start -sandbox work -follow \
   -message '[[tool write_file {"path":"/spiffs/a.txt","content":"one\ntwo\n"}]]'
 $C run list                          # the run id, r-...
 $C log RUN -kind file                # the log, with the diff of each write
