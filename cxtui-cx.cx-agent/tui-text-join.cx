@@ -1,0 +1,10 @@
+package main
+
+import "texts"
+
+// textJoin is the join the shared TUI code calls. The other agents hold it
+// in their port; cx-agent keeps it in its texts module, so the TUI build of
+// cx-agent names it here.
+func textJoin(parts []str) (joined str) {
+	joined = texts.Join(parts)
+}

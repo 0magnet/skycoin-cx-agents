@@ -1,0 +1,22 @@
+package json
+
+import "sys/string"
+import "texts"
+
+// StringEscapeTableBuild builds the JSON control escapes from byteTable,
+// the one byte strs of texts.ByteTableBuild.
+func StringEscapeTableBuild(byteTable []str) (table StringEscapeTable) {
+	var hexDigits str = "0123456789abcdef"
+	var controlByteTexts []str
+	var controlEscapeTexts []str
+	for controlCode := 0; controlCode < 32; controlCode++ {
+		if controlCode != 9 && controlCode != 10 && controlCode != 13 {
+			controlByteTexts = append(controlByteTexts, byteTable[controlCode])
+			var high str = string.SubstringByByteRange(hexDigits, controlCode / 16, controlCode / 16 + 1)
+			var low str = string.SubstringByByteRange(hexDigits, controlCode % 16, controlCode % 16 + 1)
+			controlEscapeTexts = append(controlEscapeTexts, texts.Join([]str{"\\u00", high, low}))
+		}
+	}
+	table.controlByteTexts = controlByteTexts
+	table.controlEscapeTexts = controlEscapeTexts
+}

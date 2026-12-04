@@ -1,5 +1,6 @@
 package main
 
+import "texts"
 import "sys/string"
 
 // textLinesSplit splits text at newlines and drops empty lines. The other
@@ -9,7 +10,9 @@ func textLinesSplit(text str) (lines []str) {
 	var length i32 = string.ByteLength(text)
 	var start i32 = 0
 	for start < length {
-		line, next := textLineRead(text, start)
+		var line str
+		var next i32
+		line, next = texts.LineRead(text, start)
 		start = next
 		if string.ByteLength(line) > 0 {
 			lines = append(lines, line)

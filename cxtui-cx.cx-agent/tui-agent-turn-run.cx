@@ -1,33 +1,38 @@
 package main
 
+import "texts"
+
 // tuiAgentTurnRun runs one turn of cx-agent for a typed message: the message
-// goes into the inbound queue, so record and replay keep working, and the
-// steps of the root loop run until the turn ends.
+// goes into the user request order, so record and replay keep working, and
+// the ticks of the seven systems run until the turn ends. The round line is
+// shown after each reply parse, while the reply is still live.
 func tuiAgentTurnRun(userRequest AgentChatUserRequestText) { global gTuiState, gAgentState, TuiTerminalEscapeDim
 	var state *AgentState = &gAgentState
-	if state.execution.phase == AgentExecutionPhaseDone {
+	if state.chatUserRequestsExhausted {
 		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")
 		return
 	}
 	gTuiState.turnCount = gTuiState.turnCount + 1
 	gTuiState.turnModelRoundCount = 0
-	state.chatUserRequestOrder.Empty(&state.chatUserRequestMgn)
-	state.chatUserRequestOrder.UserRequestAdd(&state.chatUserRequestMgn, AgentChatChannelName{AgentChatChannelNameStr: "cli"}, AgentChatConversationIdentifier{AgentChatConversationIdentifierStr: "1"}, userRequest)
-	agentExecutionInputPoll(state)
-	if state.execution.phase == AgentExecutionPhaseDone {
+	tuiAgentUserRequestOrderEmpty(state)
+	tuiAgentUserRequestOrderAppend(state, userRequest)
+	agentChatUserRequestTakeSystemUpdate(state)
+	if state.chatUserRequestsExhausted {
 		tuiLinePrint(TuiTerminalEscapeDim, "the tape holds no further message")
 		return
 	}
-	for state.execution.phase != AgentExecutionPhaseInputPoll {
+	for state.chatTurnGid.AgentChatTurnGidI64 != 0L {
+		agentLlmRequestBuildSystemUpdate(state)
+		agentLlmHttpCallSystemUpdate(state)
 		var timingCountBefore i32 = state.llmHttpCallTimingMgn.Len()
-		agentExecutionModelRoundRun(state)
+		agentLlmReplyParseSystemUpdate(state)
 		if state.llmHttpCallTimingMgn.Len() > timingCountBefore {
 			var turn *AgentChatTurnDef = state.chatTurnMgn.Get(state.chatTurnGid)
 			tuiModelRoundShow(state.llmReplyMgn.Get(turn.llmReplyGid), &state.builtinToolCallMgn)
 		}
-		agentExecutionBuiltinToolRun(state)
-		agentExecutionReplyPush(state)
-		state.chatReplyOrder.Render(&state.chatReplyMgn, false)
+		agentBuiltinToolCallRunSystemUpdate(state)
+		agentChatTurnEndSystemUpdate(state)
+		agentChatReplyPrintSystemUpdate(state)
 	}
-	tuiLinePrint(TuiTerminalEscapeDim, textJoin([]str{"turn ", i32.str(gTuiState.turnCount), " done after ", i32.str(gTuiState.turnModelRoundCount), " model rounds"}))
+	tuiLinePrint(TuiTerminalEscapeDim, texts.Join([]str{"turn ", i32.str(gTuiState.turnCount), " done after ", i32.str(gTuiState.turnModelRoundCount), " model rounds"}))
 }

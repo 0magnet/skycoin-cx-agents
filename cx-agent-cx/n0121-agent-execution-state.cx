@@ -1,7 +1,0 @@
-package main
-
-// AgentExecutionState is the state of part A, the execution core: the
-// phase of the root loop. The turn itself is an AgentChatTurnDef.
-type AgentExecutionState struct {
-	phase i32
-}

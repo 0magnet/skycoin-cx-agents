@@ -1,7 +1,0 @@
-package main
-
-// agentChatReplyHeaderFormat is the line printed above a reply of contentByteCount
-// bytes.
-func agentChatReplyHeaderFormat(channel AgentChatChannelName, conversationIdentifier AgentChatConversationIdentifier, contentByteCount i32) (header AgentChatReplyHeaderText) {
-	header.AgentChatReplyHeaderTextStr = textJoin([]str{"--- outbound channel=", channel.AgentChatChannelNameStr, " chat_id=", conversationIdentifier.AgentChatConversationIdentifierStr, " bytes=", i32.str(contentByteCount)})
-}

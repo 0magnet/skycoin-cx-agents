@@ -1,0 +1,9 @@
+package json
+
+// StringEscapeTable is the control bytes a JSON string must escape, other
+// than tab, newline and carriage return, and the \u00XX escape of each, in
+// the same order. It is built once.
+type StringEscapeTable struct {
+	controlByteTexts []str
+	controlEscapeTexts []str
+}

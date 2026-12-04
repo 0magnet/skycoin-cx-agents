@@ -1,7 +1,0 @@
-package main
-
-// AgentModelConversationEntryRole is the role of a conversation entry.
-const (
-	AgentModelConversationEntryRoleUser = iota
-	AgentModelConversationEntryRoleAssistant
-)

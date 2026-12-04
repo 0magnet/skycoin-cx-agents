@@ -1,0 +1,32 @@
+package main
+
+import "run"
+import "sys/string"
+
+// tuiAgentUserRequestOrderEmpty releases the user requests of cx-agent not
+// taken yet and empties the order, before the TUI adds a typed request.
+func tuiAgentUserRequestOrderEmpty(state *AgentState) {
+	var order *AgentChatUserRequestOrder = &state.chatUserRequestOrder
+	var count i32 = order.userRequestCount
+	for requestIndex := order.nextIndex; requestIndex < count; requestIndex++ {
+		state.chatUserRequestMgn.Release(order.userRequestGids[requestIndex])
+	}
+	order.userRequestCount = 0
+	order.nextIndex = 0
+}
+
+// tuiAgentUserRequestOrderAppend appends a typed request to the user
+// request order of cx-agent, as the cli channel and chat 1.
+func tuiAgentUserRequestOrderAppend(state *AgentState, userRequest AgentChatUserRequestText) {
+	var order *AgentChatUserRequestOrder = &state.chatUserRequestOrder
+	if order.userRequestCount >= AgentChatUserRequestCapacity || state.chatUserRequestMgn.Full() {
+		run.Abort(string.Concatenation("more inbound messages than ", i32.str(AgentChatUserRequestCapacity)))
+	}
+	var gid AgentChatUserRequestGid = state.chatUserRequestMgn.Alloc()
+	var request *AgentChatUserRequestDef = state.chatUserRequestMgn.Get(gid)
+	request.channel.AgentChatChannelNameStr = "cli"
+	request.conversationIdentifier.AgentChatConversationIdentifierStr = "1"
+	request.content = userRequest
+	order.userRequestGids[order.userRequestCount] = gid
+	order.userRequestCount = order.userRequestCount + 1
+}

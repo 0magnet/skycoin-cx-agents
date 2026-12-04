@@ -1,0 +1,6 @@
+package main
+
+// AgentLlmHttpRequestBodyJsonText is the JSON body of one HTTP request to the LLM. Only agentLlmRequestJsonEncode writes it, and it lives in a local of the HTTP call.
+type AgentLlmHttpRequestBodyJsonText struct {
+	AgentLlmHttpRequestBodyJsonTextStr str
+}

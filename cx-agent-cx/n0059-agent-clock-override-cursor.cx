@@ -1,0 +1,7 @@
+package main
+
+// AgentClockOverrideCursor is the index of the next ++clock-override-file
+// value the clock host call reads from AgentClockOverrideMgn.
+type AgentClockOverrideCursor struct {
+	nextIndex i32
+}
