@@ -12,12 +12,15 @@ import (
 )
 
 // agentNamesKnown are the agents the server runs, in the folders NAME-cx,
-// or tN-NAME-cx for a project folder that carries its tier.
-var agentNamesKnown = []string{"femtoclaw", "mimiclaw", "zclaw"}
+// or tN-NAME-cx for a project folder that carries its tier. The GUI picks
+// the first one by default.
+var agentNamesKnown = []string{api.AgentNameDefault, "femtoclaw", "mimiclaw", "zclaw"}
 
 var (
-	agentToolPattern     = regexp.MustCompile(`AgentBuiltinToolIdentifierNameStr: "([a-z0-9_]+)"`)
-	agentArgumentPattern = regexp.MustCompile(`argumentWord = "([a-z-]+)"`)
+	agentToolPattern = regexp.MustCompile(`AgentBuiltinToolIdentifierNameStr: "([a-z0-9_]+)"`)
+	// agentArgumentPattern finds a ++name in the argumentWord table of a port
+	// and in the argumentName comparisons of cx-agent's settings reader.
+	agentArgumentPattern = regexp.MustCompile(`(?:argumentWord = |EqualityByByteValue\(argumentName, )"([a-z-]+)"`)
 	agentCXPattern       = regexp.MustCompile(`(?m)^\s*github\.com/skycoin/skycoin-cx (\S+)`)
 )
 

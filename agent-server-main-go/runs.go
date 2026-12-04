@@ -375,6 +375,9 @@ func (s *server) runStartCheck(request api.RunStart) (api.Run, error) {
 	if err != nil {
 		return api.Run{}, err
 	}
+	if request.Agent == "" {
+		request.Agent = api.AgentNameDefault
+	}
 	agent, found := s.agents[request.Agent]
 	if !found {
 		return api.Run{}, api.ErrorMake(api.CodeAgentNotFound, "no agent %q", request.Agent)
@@ -586,6 +589,12 @@ func (s *server) runSend(w http.ResponseWriter, r *http.Request) error {
 	}
 	switch found.record.State {
 	case api.RunStateIdle, api.RunStateStopped, api.RunStateFailed:
+	case api.RunStatePaused, api.RunStatePausing, api.RunStateCheckpointed:
+		s.mu.Unlock()
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, resume it first and then send the message (Resume in the GUI, or agent-server-cli run resume %s)", found.record.ID, found.record.State, found.record.ID)
+	case api.RunStateRunning:
+		s.mu.Unlock()
+		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is running, send the message when its turn has ended", found.record.ID)
 	default:
 		s.mu.Unlock()
 		return api.ErrorMake(api.CodeRunStateInvalid, "run %s is %s, a message needs it idle", found.record.ID, found.record.State)

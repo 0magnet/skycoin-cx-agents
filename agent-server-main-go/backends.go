@@ -239,8 +239,28 @@ type exchange struct {
 	duration time.Duration
 }
 
+// replyToolCallCount is the number of tool_use blocks of a model reply,
+// the tool calls the agent runs next, its own tools and the code tools.
+func replyToolCallCount(reply []byte) int {
+	var answer struct {
+		Content []struct {
+			Type string `json:"type"`
+		} `json:"content"`
+	}
+	if json.Unmarshal(reply, &answer) != nil {
+		return 0
+	}
+	count := 0
+	for _, block := range answer.Content {
+		if block.Type == "tool_use" {
+			count++
+		}
+	}
+	return count
+}
+
 // modelExchange answers a model request of a run: from the cache, or from
-// the run's backend, and adds its tokens and cost to the turn.
+// the run's backend, and adds its tokens, cost and tool calls to the turn.
 func (s *server) modelExchange(r *run, body []byte) (int, []byte, error) {
 	s.mu.Lock()
 	info := r.record
@@ -269,6 +289,9 @@ func (s *server) modelExchange(r *run, body []byte) (int, []byte, error) {
 	if r.turn != nil {
 		t := &r.turn.totals
 		t.Rounds++
+		if e.status == http.StatusOK {
+			t.ToolRuns += replyToolCallCount(e.reply)
+		}
 		t.ModelSeconds += e.duration.Seconds()
 		t.TokensIn += e.usage.TokensIn
 		t.TokensOut += e.usage.TokensOut

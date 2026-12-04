@@ -61,7 +61,12 @@ func RunActive(state string) bool {
 	return false
 }
 
-// RunStart is the request of POST /v1/runs.
+// AgentNameDefault is the agent of a run start that names none, and the
+// one the GUI and the CLI pick.
+const AgentNameDefault = "cx-agent"
+
+// RunStart is the request of POST /v1/runs. An empty Agent is
+// AgentNameDefault.
 type RunStart struct {
 	Sandbox string `json:"sandbox"`
 	Agent   string `json:"agent"`
@@ -96,6 +101,7 @@ type Totals struct {
 	CacheHits    int     `json:"cache_hits"`
 	CacheMisses  int     `json:"cache_misses"`
 	Rounds       int     `json:"rounds"`
+	// ToolRuns counts the tool calls of the model replies, of every tool.
 	ToolRuns     int     `json:"tool_runs"`
 	ModelSeconds float64 `json:"model_seconds"`
 	WallSeconds  float64 `json:"wall_seconds"`

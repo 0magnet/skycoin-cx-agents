@@ -68,7 +68,7 @@ func TestPauseResume(t *testing.T) {
 	if again := e.runWaitState(started.ID, api.RunStatePaused); again.Boundary != api.BoundaryModel {
 		t.Fatalf("hold moved to %s", again.Boundary)
 	}
-	if out, err := e.runErr("run", "send", started.ID, "more"); err == nil || !strings.Contains(out, api.CodeRunStateInvalid) {
+	if out, err := e.runErr("run", "send", started.ID, "more"); err == nil || !strings.Contains(out, api.CodeRunStateInvalid) || !strings.Contains(out, "resume it first") || !strings.Contains(out, "run resume "+started.ID) {
 		t.Fatalf("send to a paused run: %v %s", err, out)
 	}
 	e.run("run", "resume", started.ID)

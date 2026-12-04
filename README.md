@@ -1,11 +1,14 @@
 # skycoin-cx-agents
 
-New here? [GUIDE.md](GUIDE.md) shows step by step how to build the
-agents, start the agent-server web GUI and do a first run for free.
+New here? [cx-agent-and-web-gui-guide.txt](cx-agent-and-web-gui-guide.txt)
+shows step by step how to build the agents, start the agent-server web
+GUI and do a first run of cx-agent for free.
 
-CX ports of three micro agents written in C for microcontrollers, cx-agent,
-an agent of our own written in CX, and their tests, tools, a coding benchmark
-and a terminal UI.
+cx-agent, the primary agent, a coding agent of our own written in CX in
+t0-cx-agent-cx. agent-server and its web GUI run it by default. Beside it are
+CX ports of three micro agents written in C for microcontrollers, kept as
+reference agents, and the tests, tools, a coding benchmark and a terminal UI
+of all four.
 
 - femtoclaw, a port of manjunathshiva/femtoclaw
 - mimiclaw, a port of memovai/mimiclaw
