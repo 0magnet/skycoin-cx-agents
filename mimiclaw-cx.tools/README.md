@@ -136,7 +136,7 @@ same path.
 | tools/tool_files.c : tool_read_file_execute | n0136-agent-builtin-tool-read-file-run.cx |
 | tools/tool_files.c : tool_write_file_execute | n0137-agent-builtin-tool-write-file-run.cx |
 | tools/tool_files.c : tool_edit_file_execute | n0138-agent-builtin-tool-edit-file-run.cx |
-| tools/tool_files.c : tool_list_dir_execute | n0139-agent-builtin-tool-list-dir-run.cx |
+| tools/tool_files.c : tool_list_dir_execute | n0139-agent-builtin-tool-list-directory-run.cx |
 | tools/tool_get_time.c : tool_get_time_execute, fetch_time_direct | n0140-agent-builtin-tool-get-current-time-run.cx |
 | (new) code tool host call, run_cx and check through backendstore tool, see microagents-cx.tools/README.md | n0141-code-tool-live-run.cx, n0142-code-tool-run.cx |
 | harness.c : tool stubs | n0143-agent-builtin-tool-unavailable-output-format.cx |

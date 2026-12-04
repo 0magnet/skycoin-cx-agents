@@ -138,7 +138,7 @@ n0135-agent-builtin-tool-path-valid.cx  This file holds the function agentBuilti
 n0136-agent-builtin-tool-read-file-run.cx  This file holds the function agentBuiltinToolReadFileRun, the port of tool_read_file_execute of tools/tool_files.c.
 n0137-agent-builtin-tool-write-file-run.cx  This file holds the function agentBuiltinToolWriteFileRun, the port of tool_write_file_execute of tools/tool_files.c.
 n0138-agent-builtin-tool-edit-file-run.cx  This file holds the function agentBuiltinToolEditFileRun, the port of tool_edit_file_execute of tools/tool_files.c.
-n0139-agent-builtin-tool-list-dir-run.cx  This file holds the function agentBuiltinToolListDirRun, the port of tool_list_dir_execute of tools/tool_files.c.
+n0139-agent-builtin-tool-list-directory-run.cx  This file holds the function agentBuiltinToolListDirectoryRun, the port of tool_list_dir_execute of tools/tool_files.c.
 n0140-agent-builtin-tool-get-current-time-run.cx  This file holds the function agentBuiltinToolGetCurrentTimeRun, the port of tool_get_time_execute and fetch_time_direct of tools/tool_get_time.c: a HEAD request to MimiClockServerUrl, whose Date header gives the time.
 n0141-code-tool-live-run.cx  This file holds the function codeToolLiveRun, which runs a code tool through ++code-tool-command and returns what it prints.
 n0142-code-tool-run.cx  This file holds the function codeToolRun, the host call of the code tools run_cx and check.

@@ -4,7 +4,7 @@ import "sys/string"
 
 // Port of tool_list_dir_execute of tools/tool_files.c. The C buffer limit on
 // the listing is not ported.
-func agentBuiltinToolListDirRun(input AgentBuiltinToolCallInputJsonText) (output AgentBuiltinToolCallOutputText) {
+func agentBuiltinToolListDirectoryRun(input AgentBuiltinToolCallInputJsonText) (output AgentBuiltinToolCallOutputText) {
 	// JSON outside the LLM path: tool argument decoding; replace with a typed record (prefix, present flag)
 	var tree JsonTree = jsonParse(input.AgentBuiltinToolCallInputJsonTextStr, "list_dir input")
 	prefixText, prefixFound := jsonMemberString(tree, tree.root, "prefix", false)

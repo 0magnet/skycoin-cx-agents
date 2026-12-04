@@ -133,7 +133,7 @@ n0130-agent-builtin-tool-path-valid.cx  This file holds the function agentBuilti
 n0131-agent-builtin-tool-read-file-run.cx  This file holds the function agentBuiltinToolReadFileRun, the port of tool_read_file_execute of tools/tool_files.c.
 n0132-agent-builtin-tool-write-file-run.cx  This file holds the function agentBuiltinToolWriteFileRun, the port of tool_write_file_execute of tools/tool_files.c.
 n0133-agent-builtin-tool-edit-file-run.cx  This file holds the function agentBuiltinToolEditFileRun, the port of tool_edit_file_execute of tools/tool_files.c.
-n0134-agent-builtin-tool-list-dir-run.cx  This file holds the function agentBuiltinToolListDirRun, the port of tool_list_dir_execute of tools/tool_files.c.
+n0134-agent-builtin-tool-list-directory-run.cx  This file holds the function agentBuiltinToolListDirectoryRun, the port of tool_list_dir_execute of tools/tool_files.c.
 n0135-agent-builtin-tool-chat-reply-send-run.cx  This file holds the function agentBuiltinToolChatReplySendRun, the port of tool_send_message_execute of tools/tool_send_message.c.
 n0136-agent-builtin-tool-get-current-time-run.cx  This file holds the function agentBuiltinToolGetCurrentTimeRun, the port of tool_get_time_execute of tools/tool_get_time.c for a clock that is already set.
 n0137-code-tool-live-run.cx  This file holds the function codeToolLiveRun, which runs a code tool through ++code-tool-command and returns what it prints.

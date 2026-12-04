@@ -111,7 +111,7 @@ int32 time, see [docs/DateFormat.md](../docs/DateFormat.md).
 | tools/tool_files.c : tool_read_file_execute | n0131-agent-builtin-tool-read-file-run.cx |
 | tools/tool_files.c : tool_write_file_execute | n0132-agent-builtin-tool-write-file-run.cx |
 | tools/tool_files.c : tool_edit_file_execute | n0133-agent-builtin-tool-edit-file-run.cx |
-| tools/tool_files.c : tool_list_dir_execute | n0134-agent-builtin-tool-list-dir-run.cx |
+| tools/tool_files.c : tool_list_dir_execute | n0134-agent-builtin-tool-list-directory-run.cx |
 | tools/tool_send_message.c : tool_send_message_execute | n0135-agent-builtin-tool-chat-reply-send-run.cx |
 | tools/tool_get_time.c : tool_get_time_execute | n0136-agent-builtin-tool-get-current-time-run.cx |
 | (new) code tool host call, run_cx and check through backendstore tool, see microagents-cx.tools/README.md | n0137-code-tool-live-run.cx, n0138-code-tool-run.cx |

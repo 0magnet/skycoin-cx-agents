@@ -9,7 +9,7 @@ const (
 	HostCallKindFileRead
 	HostCallKindFileWrite
 	HostCallKindFileAppend
-	HostCallKindDirList
+	HostCallKindDirectoryList
 	HostCallKindClock
 	HostCallKindNetRequest
 	HostCallKindNetReply

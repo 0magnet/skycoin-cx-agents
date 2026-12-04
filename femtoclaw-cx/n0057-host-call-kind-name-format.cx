@@ -14,7 +14,7 @@ func hostCallKindNameFormat(kind i32) (kindName AgentHostCallKindName) {
 		kindName.AgentHostCallKindNameStr = "file-write"
 	} else if kind == HostCallKindFileAppend {
 		kindName.AgentHostCallKindNameStr = "file-append"
-	} else if kind == HostCallKindDirList {
+	} else if kind == HostCallKindDirectoryList {
 		kindName.AgentHostCallKindNameStr = "dir-list"
 	} else if kind == HostCallKindClock {
 		kindName.AgentHostCallKindNameStr = "clock"

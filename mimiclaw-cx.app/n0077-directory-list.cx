@@ -11,7 +11,7 @@ import "sys/os"
 func directoryList() (paths []AgentFileSystemPathSandboxText, found bool) { global gHostCallState, HostCallModeReplay, HostCallModeRecord
 	var listing str = ""
 	if gHostCallState.mode == HostCallModeReplay || (gHostCallState.resuming && gHostCallState.recordingLineIndex < len(gHostCallState.recordingLines)) {
-		var fields []str = recordingLineTake(HostCallKindDirList, 4)
+		var fields []str = recordingLineTake(HostCallKindDirectoryList, 4)
 		found = string.EqualityByByteValue(fields[2], agentHostCallRecordingOutcomeWordFormat(AgentHostCallRecordingOutcomeOk).AgentHostCallRecordingEscapedTextStr)
 		listing = fields[3]
 	} else {
@@ -65,7 +65,7 @@ func directoryList() (paths []AgentFileSystemPathSandboxText, found bool) { glob
 			if found {
 				outcome = AgentHostCallRecordingOutcomeOk
 			}
-			recordingLineAppend([]str{hostCallKindNameFormat(HostCallKindDirList).AgentHostCallKindNameStr, "/spiffs", agentHostCallRecordingOutcomeWordFormat(outcome).AgentHostCallRecordingEscapedTextStr, listing})
+			recordingLineAppend([]str{hostCallKindNameFormat(HostCallKindDirectoryList).AgentHostCallKindNameStr, "/spiffs", agentHostCallRecordingOutcomeWordFormat(outcome).AgentHostCallRecordingEscapedTextStr, listing})
 		}
 	}
 	var listingLines []str = splitLines(listing)
