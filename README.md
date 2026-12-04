@@ -45,16 +45,16 @@ make test-tui     # each agent through the TUI
 ## Layout
 
 Every folder sits at the root and holds only files, named `NAME-LANGUAGE`,
-with `.test` for its tests and `.tools` for what builds and runs them. The
-files of each agent folder are named `n0001-name` in import order, and its
-`FILES.txt` says in one sentence what each file holds. cx-agent's project
-folder carries its tier, `t0-cx-agent-cx`, and names its files by system,
-see [cx-agent](#cx-agent).
+with `.test` for its tests and `.tools` for what builds and runs them. Each
+CX agent folder carries its tier, such as `t0-cx-agent-cx`, and names its
+files `N<system><file>-<system>-<object>` in import order, see
+[cx-agent](#cx-agent). Its `FILES.txt` says in one sentence what each file
+holds.
 
 ```
 femtoclaw-c/ t0-femtoclaw-cx/ t0-femtoclaw-cx.app/ t0-femtoclaw-cx.test/ t0-femtoclaw-cx.tools/ t0-cx-tools-femtoclaw/
 mimiclaw-c/  t0-mimiclaw-cx/  t0-mimiclaw-cx.app/  t0-mimiclaw-cx.test/  t0-mimiclaw-cx.tools/  t0-cx-tools-mimiclaw/
-zclaw-c/     zclaw-cx/     zclaw-cx.app/     zclaw-cx.test/     zclaw-cx.tools/
+zclaw-c/     t0-zclaw-cx/     t0-zclaw-cx.app/     t0-zclaw-cx.test/     t0-zclaw-cx.tools/     t0-cx-tools-zclaw/
 microagents-cx.test/     provider and memoizing tests
 microagents-cx.tools/    run-tests.sh, the CX test runner, backendstore and codingbench (Go)
 codingbench-cx/          the coding benchmark tasks

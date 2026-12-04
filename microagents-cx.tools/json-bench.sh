@@ -1,9 +1,9 @@
 #!/bin/sh
 # json-bench.sh measures the JSON layer and the hot path string sites of
-# zclaw on one recorded test, with json-bench-zclaw.cx. femtoclaw and
-# mimiclaw encode each request once and decode each reply once in their tick
-# systems (skycoin-cx-agents #17 and #18), so the sites json-bench-claw.cx
-# measured are gone.
+# zclaw on one recorded test, with json-bench-zclaw.cx. The three claws
+# encode each request once and decode each reply once in their tick systems
+# (skycoin-cx-agents #17, #18 and #19), so the bench measures the JSON layer
+# on the recorded bodies, and json-bench-claw.cx is gone.
 #
 #   CX=cx CX_OPCOUNT=cx-opcount sh json-bench.sh AGENT TEST [PARTS]
 #
@@ -19,7 +19,7 @@ test=$2
 root=$(cd "$(dirname "$0")/.." && pwd)
 case $agent in
 zclaw) bench=$root/microagents-cx.tools/json-bench-zclaw.cx
-	parts=${3:-build parse system fixed toolinput tooldefs dispatch dispatchid commands memory} ;;
+	parts=${3:-build parse system commands memory} ;;
 *) echo "json-bench.sh: $agent encodes and decodes once in its tick systems, only zclaw is measured" >&2
 	exit 2 ;;
 esac

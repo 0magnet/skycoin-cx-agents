@@ -3,10 +3,10 @@ N<system><file>-<system>-<object>.cx. Its systems are text and json, and
 State is its one State noun.
 
 The module is tier 0: it imports no other module. t0-femtoclaw-cx,
-t0-mimiclaw-cx and zclaw-cx each hold an identical copy, and a test checks
+t0-mimiclaw-cx and t0-zclaw-cx each hold an identical copy, and a test checks
 that they do.
 
-N00101-text-state.cx  This file holds the type State, the byte table and the port report of the module.
+N00101-text-state-byte-table-and-report.cx  This file holds the type State, the byte table and the port report of the module.
 N00102-text-byte-table-build.cx  This file holds the function byteTableBuild, which returns the 256 one byte strings in byte order.
 N00103-text-state-init.cx  This file holds the function StateInit, which builds the byte table and sets the port report.
 N00104-text-report-lines-write.cx  This file holds the function reportLinesWrite, which adds the waiting report lines to the port report.
@@ -16,7 +16,7 @@ N00107-text-lines-split.cx  This file holds the function LinesSplit, which split
 N00108-text-bytes-convert.cx  This file holds the function BytesConvert, which returns the bytes of a text.
 N00109-text-byte-value-find.cx  This file holds the function ByteValueFind, which returns the value of a one byte string.
 N00110-text-byte-text-format.cx  This file holds the function ByteTextFormat, which returns the one byte string of a value.
-N00201-json-kind-values.cx  This file holds the constants JsonKindFalse to JsonKindObject, the node kinds of a JSON tree with the cJSON type flags.
+N00201-json-kind-codes.cx  This file holds the constants JsonKindFalse to JsonKindObject, the node kinds of a JSON tree with the cJSON type flags.
 N00202-json-node.cx  This file holds the type JsonNode, one node of a parsed JSON text as a cJSON item is.
 N00203-json-tree.cx  This file holds the type JsonTree, the nodes of one parsed JSON text.
 N00204-json-key-equal-fold.cx  This file holds the function jsonKeyEqualFold, which compares two object keys ignoring ASCII case.
