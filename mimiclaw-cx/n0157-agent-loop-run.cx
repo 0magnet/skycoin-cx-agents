@@ -1,0 +1,12 @@
+package main
+
+// Port of agent_loop_task of agent/agent_loop.c. It returns when the inbound
+// queue is empty instead of blocking.
+func agentLoopRun() {
+	var builtinToolsJsonText AgentModelRequestJsonText = agentBuiltinToolsJsonBuild(agentBuiltinToolDefinitionsBuild())
+	userRequest, found := agentChatUserRequestTake()
+	for found {
+		agentChatUserRequestAnswer(agentChatUserRequestFit(userRequest), builtinToolsJsonText)
+		userRequest, found = agentChatUserRequestTake()
+	}
+}

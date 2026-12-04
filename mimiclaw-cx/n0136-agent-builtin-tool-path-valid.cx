@@ -1,0 +1,8 @@
+package main
+
+import "sys/string"
+
+// Port of validate_path of tools/tool_files.c.
+func agentBuiltinToolPathValid(path AgentFileSystemPathSandboxText) (valid bool) {
+	valid = string.ByteIndexOfFirstSubstring(path.AgentFileSystemPathSandboxTextStr, "/spiffs/") == 0 && string.ByteIndexOfFirstSubstring(path.AgentFileSystemPathSandboxTextStr, "..") < 0
+}

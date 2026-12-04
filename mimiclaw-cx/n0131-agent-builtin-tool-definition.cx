@@ -1,0 +1,8 @@
+package main
+
+// Port of mimi_tool_t of tools/tool_registry.h, without the execute pointer.
+type AgentBuiltinToolDefinition struct {
+	identifierName AgentBuiltinToolIdentifierName
+	description AgentBuiltinToolDescriptionText
+	inputSchemaJson AgentBuiltinToolInputSchemaJsonText
+}

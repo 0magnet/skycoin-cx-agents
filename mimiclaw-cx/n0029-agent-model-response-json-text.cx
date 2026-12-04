@@ -1,0 +1,6 @@
+package main
+
+// AgentModelResponseJsonText is the body of a model reply.
+type AgentModelResponseJsonText struct {
+	AgentModelResponseJsonTextStr str
+}

@@ -1,0 +1,28 @@
+package main
+
+import "sys/string"
+
+// Port of tool_get_time_execute and fetch_time_direct of
+// tools/tool_get_time.c: a HEAD request to MimiClockServerUrl, whose Date
+// header gives the time, printed as yymmdd hhmmss. The proxy path is left
+// out, as http_proxy is not enabled. time_http_event_handler keeps 63 bytes
+// of the header, and a longer one is cut there. The tool takes no input.
+func agentBuiltinToolGetCurrentTimeRun() (output AgentBuiltinToolCallOutputText) { global MimiClockServerUrl
+	succeeded, date := clockServerDateRead(MimiClockServerUrl)
+	var dateText str = date.AgentClockServerDateTextStr
+	var errorCode i32 = AgentDeviceErrorCodeFail
+	if succeeded && string.ByteLength(dateText) == 0 {
+		errorCode = AgentDeviceErrorCodeNotFound
+	} else if succeeded {
+		if string.ByteLength(dateText) > 63 {
+			portReport(joinStrings([]str{"date: an HTTP Date of ", i32.str(string.ByteLength(dateText)), " bytes cut to 63, as time_header_ctx_t holds it"}))
+			dateText = string.SubstringByByteRange(dateText, 0, 63)
+		}
+		unixTime, parsed := dateParseHttp(dateText)
+		if parsed {
+			output.AgentBuiltinToolCallOutputTextStr = dateFormatTimestamp(unixTime)
+			return
+		}
+	}
+	output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Error: failed to fetch time (", agentDeviceErrorCodeWordFormat(errorCode), ")"})
+}

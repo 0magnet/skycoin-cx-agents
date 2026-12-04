@@ -1,0 +1,34 @@
+package main
+
+import "sys/string"
+
+// recordingKindPeek returns the kind of the next unread tape record and the
+// word it starts with, or HostCallKindUnknown and "" at the end. A
+// net-image record is skipped: the client that attached the image wrote
+// it, and the host checks it against the file before a replay starts.
+func recordingKindPeek() (kind i32, kindName AgentHostCallKindName) { global gHostCallState
+	kind = HostCallKindUnknown
+	kindName.AgentHostCallKindNameStr = ""
+	var skipping bool = true
+	for skipping {
+		skipping = false
+		if gHostCallState.recordingLineIndex < len(gHostCallState.recordingLines) {
+			var next str = gHostCallState.recordingLines[gHostCallState.recordingLineIndex].AgentHostCallRecordingEscapedTextStr
+			if string.ByteLength(next) > 10 {
+				if string.EqualityByByteValue(string.SubstringByByteRange(next, 0, 10), "net-image\t") {
+					gHostCallState.recordingLineIndex = gHostCallState.recordingLineIndex + 1
+					skipping = true
+				}
+			}
+		}
+	}
+	if gHostCallState.recordingLineIndex < len(gHostCallState.recordingLines) {
+		var line str = gHostCallState.recordingLines[gHostCallState.recordingLineIndex].AgentHostCallRecordingEscapedTextStr
+		var tab i32 = string.ByteIndexOfFirstSubstring(line, "\t")
+		kindName.AgentHostCallKindNameStr = line
+		if tab >= 0 {
+			kindName.AgentHostCallKindNameStr = string.SubstringByByteRange(line, 0, tab)
+		}
+		kind = hostCallKindResolve(kindName)
+	}
+}

@@ -29,8 +29,8 @@ func (s *server) agentFolder(name string) string {
 }
 
 // agentsLoad reads each agent folder once: its tree hash, its tools and the
-// arguments it reads with argumentValueRead, or names in femtoclaw's
-// agentSettingsArgumentWordFormat. A run records the tree hash,
+// arguments it reads with argumentValueRead, or names in femtoclaw's and
+// mimiclaw's agentSettingsArgumentWordFormat. A run records the tree hash,
 // which names the exact agent code it ran.
 func (s *server) agentsLoad() error {
 	s.agents = map[string]api.Agent{}
