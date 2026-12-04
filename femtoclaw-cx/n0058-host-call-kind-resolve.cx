@@ -1,0 +1,15 @@
+package main
+
+import "sys/string"
+
+// hostCallKindResolve returns the kind whose word kindName is, or
+// HostCallKindUnknown.
+func hostCallKindResolve(kindName AgentHostCallKindName) (kind i32) {
+	kind = HostCallKindUnknown
+	for candidate := 0; candidate < HostCallKindUnknown; candidate++ {
+		if string.EqualityByByteValue(hostCallKindNameFormat(candidate).AgentHostCallKindNameStr, kindName.AgentHostCallKindNameStr) {
+			kind = candidate
+			return
+		}
+	}
+}

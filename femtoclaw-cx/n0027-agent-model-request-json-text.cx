@@ -1,0 +1,8 @@
+package main
+
+// AgentModelRequestJsonText is JSON text the port sends to the model: a
+// request body, one conversation entry of it, a content array or the tools
+// array.
+type AgentModelRequestJsonText struct {
+	AgentModelRequestJsonTextStr str
+}

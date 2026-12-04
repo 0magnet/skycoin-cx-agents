@@ -3,8 +3,10 @@ package main
 import "sys/string"
 import "sys/time"
 
-// json-bench-claw.cx measures the JSON layer of femtoclaw and mimiclaw. It
-// is compiled with every file of the agent but NNN-main.cx, see json-bench.sh.
+// json-bench-claw.cx measures the JSON layer of mimiclaw. femtoclaw holds
+// its text in one-field types under other names, so the bench does not
+// build against it. It is compiled with every file of the agent but
+// NNN-main.cx, see json-bench.sh.
 // It replays one test tape (++recording-file), then rebuilds the inputs of every model
 // round from the recorded request and reply and runs one part
 // ++bench-iterations times:

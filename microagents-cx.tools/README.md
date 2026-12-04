@@ -364,7 +364,7 @@ PASS femtoclaw/generated-tests: femtoclaw: 61 generated tests match tests.table
 PASS mimiclaw/generated-tests: mimiclaw: 49 generated tests match tests.table
 PASS zclaw/generated-tests: zclaw: 168 generated tests match tests.table
 PASS femtoclaw/before-after: before and after: 1357 identical bytes, every request of the reference found in the store
-PASS femtoclaw/file-layout: 104 files, one declaration each, every name declared before use, all in FILES.txt
+PASS femtoclaw/file-layout: 154 files, one declaration each, every name declared before use, all in FILES.txt
 PASS femtoclaw/replay-detects-divergence: the replay stopped at the diverging request: FATAL net-request body of 8732 bytes differs from the 8732 recorded bytes
 PASS femtoclaw/replay-determinism: two replays: 1006 identical bytes, equal to expected-output.txt
 PASS femtoclaw/store-detects-divergence: the store refused 7 diverging requests and the reference printed only errors
@@ -883,8 +883,8 @@ as before.
 
 Both run through one command, `backendstore tool -name NAME -input FILE
 -cx CX -spiffs DIR -checks DIR -task TASK`, which prints the output. A
-CX port calls it from `liveToolRun` with `++code-tool-command` and keeps
-each output on its tape as a `tool-run` record (`toolRun`). A replay
+CX port calls it from `liveToolRun` (`codeToolLiveRun` in femtoclaw) with `++code-tool-command` and keeps
+each output on its tape as a `tool-run` record (`toolRun`, `codeToolRun` in femtoclaw). A replay
 takes the output from the tape and runs no cx. The C reference registers
 the same tools when `CODE_TOOLS` names them and takes their output from
 the same records, so port and reference send byte identical requests.
@@ -896,7 +896,7 @@ names, descriptions, schemas and outputs are the same for all three
 agents, which `TestCodeToolDefinitionsInPorts` checks.
 
 On the phone the app cannot start the backend, so `AGENT-cx.app`
-replaces `liveToolRun`: run_cx compiles the files with the compiler
+replaces `liveToolRun` (`codeToolLiveRun`): run_cx compiles the files with the compiler
 library and runs the image on the vm. It returns compile errors and the
 exit code, but not what the program printed, since skycoin-cx cannot
 capture the output of an image run. That output goes to the terminal.
@@ -988,7 +988,7 @@ the C reference (`c-reference`), the CX port on the old loop
 (`cx-old-loop`) and the CX port on cx.wasm (`cx-wasm`).
 
 Each harness measures its own rounds. The CX ports take `++round-timings-file=FILE`
-and read `time.UnixNano` in `llmChatTools` and the host call. The C
+and read `time.UnixNano` in `llmChatTools` (`modelRoundRun` in femtoclaw) and the host call. The C
 harnesses take a fourth argument, `METRICS_FILE`, and read clock_gettime
 around `llm_chat_tools` of the core, which the harness renames and wraps,
 and around `esp_http_client_perform`. A file holds one line per round and
@@ -1001,9 +1001,9 @@ total	TOTAL_NS	TAIL_NS
 
 | Measure | CX ports | C references |
 |---|---|---|
-| encode | `llmRequestBody`, the request body built and printed | from the start of `llm_chat_tools` to the HTTP call: the cJSON tree built and printed |
-| network | `netPost`: in a recording `backendstore post`, in a replay the reply taken from the tape | `esp_http_client_perform`, `backendstore post` to the replay store |
-| decode | `llmParseReply` | from the end of the HTTP call to the end of `llm_chat_tools`: cJSON_Parse and the reply fields |
+| encode | `llmRequestBody` (`modelRequestBodyBuild` in femtoclaw), the request body built and printed | from the start of `llm_chat_tools` to the HTTP call: the cJSON tree built and printed |
+| network | `netPost` (`modelRequestPost` in femtoclaw): in a recording `backendstore post`, in a replay the reply taken from the tape | `esp_http_client_perform`, `backendstore post` to the replay store |
+| decode | `llmParseReply` (`modelReplyParse` in femtoclaw) | from the end of the HTTP call to the end of `llm_chat_tools`: cJSON_Parse and the reply fields |
 | other | the total less encode, network and decode: tools, files and agent logic | the same |
 
 The two do not encode the same way. The C core copies the message tree
