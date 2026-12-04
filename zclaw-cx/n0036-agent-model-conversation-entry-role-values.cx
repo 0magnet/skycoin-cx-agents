@@ -1,8 +1,0 @@
-package main
-
-// AgentModelConversationEntryRole is the role of a history entry, which a
-// request holds as the word agentModelConversationEntryRoleWordFormat gives.
-const (
-	AgentModelConversationEntryRoleUser = iota
-	AgentModelConversationEntryRoleAssistant
-)

@@ -1,5 +1,0 @@
-package main
-
-// The file that portReportLineAppend writes, and how many lines it wrote this run.
-var PortReportFilePath AgentFileSystemPathHostText = AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "port-report.txt"}
-var gPortReportCount i32 = 0

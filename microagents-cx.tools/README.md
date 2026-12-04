@@ -9,7 +9,7 @@ tests that compare the port with the reference.
 |---|---|---|---|---|---|
 | [manjunathshiva/femtoclaw](../t0-femtoclaw-cx.tools/README.md) | 8765 | 2629 | 104 (3052) | 66 of 66 | MIT |
 | [memovai/mimiclaw](../t0-mimiclaw-cx.tools/README.md) | 9466 | 2393 | 105 (3087) | 54 of 54 | MIT |
-| [tnm/zclaw](../zclaw-cx.tools/README.md) | 10531 | 4240 | 116 (3172) | 173 of 173 | MIT |
+| [tnm/zclaw](../t0-zclaw-cx.tools/README.md) | 10531 | 4240 | 116 (3172) | 173 of 173 | MIT |
 
 The first column counts the `.c` and `.h` files under upstream `main/`. The
 second counts the upstream `.c` files the host harness builds, which is the
@@ -138,8 +138,11 @@ mimiclaw call `strcmp` on its NULL valuestring), so no test sends one.
 
 `json-bench.sh` measures the JSON layer and the hot path string sites of
 zclaw on one recorded test, in old loop steps (cx built with
-`-tags cxopcount`) and wall time. femtoclaw and mimiclaw encode and decode
-once in their tick systems, so their bench is gone:
+`-tags cxopcount`) and wall time: printing the recorded requests, parsing
+the recorded replies, quoting the system prompts, the command scans and the
+rate limit store. The three claws encode and decode once in their tick
+systems, so the tool dispatch and tool input sites the bench measured
+before are gone:
 
 ```
 CX=cx CX_OPCOUNT=cx-opcount sh microagents-cx.tools/json-bench.sh zclaw pair-create_tool-then-get_health
@@ -147,7 +150,7 @@ CX=cx CX_OPCOUNT=cx-opcount sh microagents-cx.tools/json-bench.sh zclaw pair-cre
 
 The results and the JSON and string audit of each agent are in
 `t0-femtoclaw-cx.tools/femtoclaw-report.txt`, `t0-mimiclaw-cx.tools/mimiclaw-report.txt`
-and `zclaw-cx.tools/zclaw-report.txt`.
+and `t0-zclaw-cx.tools/zclaw-report.txt`.
 
 ## Memoizing backend (R15)
 
@@ -374,7 +377,7 @@ PASS mimiclaw/replay-detects-divergence: the replay stopped at the diverging req
 PASS mimiclaw/replay-determinism: two replays: 782 identical bytes, equal to expected-output.txt
 PASS mimiclaw/store-detects-divergence: the store refused 9 diverging requests and the reference printed only errors
 PASS zclaw/before-after: before and after: 7323 identical bytes, every request of the reference found in the store
-PASS zclaw/file-layout: 167 files, one declaration each, every name declared before use, all in FILES.txt
+PASS zclaw/file-layout: 134 files in 27 systems, one declaration each, every name declared before use, all in FILES.txt
 PASS zclaw/replay-detects-divergence: the replay stopped at the diverging request: FATAL net-request body of 6416 bytes differs from the 6416 recorded bytes
 PASS zclaw/replay-determinism: two replays: 1605 identical bytes, equal to expected-output.txt
 PASS zclaw/store-detects-divergence: the store refused 4 diverging requests and the reference printed 4 retry errors

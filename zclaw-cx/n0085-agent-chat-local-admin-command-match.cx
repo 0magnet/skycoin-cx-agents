@@ -1,7 +1,0 @@
-package main
-
-// Port of is_local_admin_command of agent.c and local_admin_is_command of
-// local_admin.c.
-func agentChatLocalAdminCommandMatch(userRequest AgentChatUserRequestText) (matched bool) {
-	matched = agentChatCommandMatch(userRequest, AgentChatCommandGpio) || agentChatCommandMatch(userRequest, AgentChatCommandDiagnostics) || agentChatCommandMatch(userRequest, AgentChatCommandReboot) || agentChatCommandMatch(userRequest, AgentChatCommandWifi) || agentChatCommandMatch(userRequest, AgentChatCommandBootCount) || agentChatCommandMatch(userRequest, AgentChatCommandFactoryReset)
-}

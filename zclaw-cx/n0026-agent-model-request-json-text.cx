@@ -1,6 +1,0 @@
-package main
-
-// AgentModelRequestJsonText is the JSON body of a request the port sends to the model.
-type AgentModelRequestJsonText struct {
-	AgentModelRequestJsonTextStr str
-}

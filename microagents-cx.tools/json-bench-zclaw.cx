@@ -4,150 +4,20 @@ import "texts"
 
 import "sys/string"
 import "sys/time"
-import "sys/os"
 
 // json-bench-zclaw.cx measures the JSON layer of zclaw. It is compiled with
-// every file of the agent but NNN-main.cx, see json-bench.sh. It replays one
-// test tape (++recording-file), rebuilds the history of every model round from the
-// recorded request, and runs one part ++bench-iterations times:
-//   build      modelRequestBodyBuild for every recorded request
-//   parse      modelReplyParse for every recorded 200 reply
-//   system     jsonEscapeString of the system prompt of every request
-//   fixed      modelRequestBodyBuild with no history: system prompt and tools
-//   toolinput  jsonParse and jsonPrint of every stored tool_use input
-//   tooldefs   agentBuiltinToolDefinitionsBuild, which agentBuiltinToolCallRun calls per tool call
-//   dispatch   the tool name compare chain of agentBuiltinToolCallRun
-//   dispatchid the same choice made on a tool id
-//   commands   the slash command scans agentChatUserRequestAnswer makes per request
-//   memory     memoryStoreValueWrite of rl_daily, which each round does twice
-// ++bench-setup=0 skips the rebuild, so a run measures the replay alone.
-
-// benchArgumentValueRead returns the value of ++name=value, or fallback.
-// The bench arguments are no AgentSettingsArgumentCode of the agent.
-func benchArgumentValueRead(name str, fallback str) (argumentValue str) { global os.Args
-	argumentValue = fallback
-	var prefix str = texts.Join([]str{"++", name, "="})
-	for a := 0; a < len(os.Args); a++ {
-		if string.ByteIndexOfFirstSubstring(os.Args[a], prefix) == 0 {
-			argumentValue = string.SubstringByByteRange(os.Args[a], string.ByteLength(prefix), string.ByteLength(os.Args[a]))
-		}
-	}
-}
-
-// benchDispatchByName is the compare chain agentBuiltinToolCallRun had
-// before its tools got a kind, without the tool call: the definition scan,
-// then the name chain. It returns the branch.
-func benchDispatchByName(definitions []AgentBuiltinToolDefinition, name str) (branch i32) {
-	branch = -1
-	for i := 0; i < len(definitions); i++ {
-		if string.EqualityByByteValue(definitions[i].identifierName.AgentBuiltinToolIdentifierNameStr, name) {
-			if string.EqualityByByteValue(name, "memory_set") {
-				branch = 0
-			} else if string.EqualityByByteValue(name, "memory_get") {
-				branch = 1
-			} else if string.EqualityByByteValue(name, "memory_delete") {
-				branch = 2
-			} else if string.EqualityByByteValue(name, "set_persona") {
-				branch = 3
-			} else if string.EqualityByByteValue(name, "get_persona") {
-				branch = 4
-			} else if string.EqualityByByteValue(name, "reset_persona") {
-				branch = 5
-			} else if string.EqualityByByteValue(name, "delay") {
-				branch = 6
-			} else if string.EqualityByByteValue(name, "get_version") {
-				branch = 7
-			} else if string.EqualityByByteValue(name, "get_health") {
-				branch = 8
-			} else if string.EqualityByByteValue(name, "create_tool") {
-				branch = 9
-			} else if string.EqualityByByteValue(name, "list_user_tools") {
-				branch = 10
-			} else if string.EqualityByByteValue(name, "delete_user_tool") {
-				branch = 11
-			} else {
-				branch = 12
-			}
-			return
-		}
-	}
-}
-
-// benchDispatchById is the same choice on a tool id resolved once.
-func benchDispatchById(id i32) (branch i32) {
-	branch = 12
-	if id >= 0 && id <= 11 {
-		branch = id
-	}
-}
-
-// benchCommandScan is the sequence of command checks
-// agentChatUserRequestAnswer runs on a request that goes to the model.
-func benchCommandScan(text str) (count i32) {
-	var userRequest AgentChatUserRequestText = AgentChatUserRequestText{AgentChatUserRequestTextStr: text}
-	count = 0
-	if !agentChatCommandSlashPresent(userRequest) {
-		count++
-	}
-	if agentChatCommandMatch(userRequest, AgentChatCommandResume) || agentChatCommandMatch(userRequest, AgentChatCommandSettings) || agentChatLocalAdminCommandMatch(userRequest) || agentChatCommandMatch(userRequest, AgentChatCommandHelp) || agentChatCommandMatch(userRequest, AgentChatCommandStop) || agentChatCommandMatch(userRequest, AgentChatCommandStart) {
-		count++
-	}
-	if agentChatCronTriggerPresent(userRequest) {
-		count++
-	}
-}
-
-// benchHistory rebuilds the history a request was printed from.
-func benchHistory(tree texts.JsonTree) (entries []AgentModelConversationEntry) { global gHostCallState
-	var list i32 = texts.JsonMemberFind(tree, tree.root, "messages")
-	if list < 0 {
-		return
-	}
-	var child i32 = tree.nodes[list].child
-	for child >= 0 {
-		var entry AgentModelConversationEntry
-		var role str
-		var roleFound bool
-		role, roleFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, child, "role", true)
-		entry.role = AgentModelConversationEntryRoleAssistant
-		if string.EqualityByByteValue(role, "user") {
-			entry.role = AgentModelConversationEntryRoleUser
-		}
-		var content i32 = texts.JsonMemberFind(tree, child, "content")
-		if tree.nodes[content].kind == texts.JsonKindString {
-			entry.content.AgentModelConversationEntryContentTextStr = tree.nodes[content].text
-		} else {
-			var block i32 = tree.nodes[content].child
-			var blockType str
-			var typeFound bool
-			blockType, typeFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, block, "type", true)
-			if string.EqualityByByteValue(blockType, "tool_use") {
-				entry.builtinToolCallEntry = true
-				var identifier str
-				var identifierFound bool
-				identifier, identifierFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, block, "id", true)
-				var identifierName str
-				var identifierNameFound bool
-				identifierName, identifierNameFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, block, "name", true)
-				entry.builtinToolCallIdentifier.AgentBuiltinToolCallIdentifierStr = identifier
-				entry.builtinToolIdentifierName.AgentBuiltinToolIdentifierNameStr = identifierName
-				entry.content.AgentModelConversationEntryContentTextStr = texts.JsonPrint(&gHostCallState.textState, tree, texts.JsonMemberFind(tree, block, "input"), false)
-			} else {
-				entry.builtinToolCallOutputEntry = true
-				var identifier str
-				var identifierFound bool
-				identifier, identifierFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, block, "tool_use_id", true)
-				var text str
-				var textFound bool
-				text, textFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, block, "content", true)
-				entry.builtinToolCallIdentifier.AgentBuiltinToolCallIdentifierStr = identifier
-				entry.content.AgentModelConversationEntryContentTextStr = text
-			}
-		}
-		entries = append(entries, entry)
-		child = tree.nodes[child].next
-	}
-}
+// every file of the agent but its -main.cx, see json-bench.sh. It replays one
+// test tape (++recording-file) through the tick systems, takes the recorded
+// requests, replies and messages from the tape, and runs one part
+// ++bench-iterations times:
+//   build      texts.JsonPrint of every recorded request, a body of the size the HTTP call system encodes
+//   parse      texts.JsonParse of every recorded 200 reply, the one decode of the reply parse system
+//   system     texts.JsonStringQuote of the system prompt of every request
+//   commands   the slash command scans agentChatCommandAnswerSystemUpdate makes per request
+//   memory     AgentMemoryStore.ValueWrite of rl_daily, which each round does twice
+// The tool definitions, the tool dispatch and the tool input reparse the
+// bench measured before the tick systems happen once now, so they are gone.
+// ++bench-setup=0 skips the setup, so a run measures the replay alone.
 
 func benchLine(part str, iterations i32, elapsed i64, detail str) {
 	var perIteration i64 = 0L
@@ -157,25 +27,38 @@ func benchLine(part str, iterations i32, elapsed i64, detail str) {
 	string.PrintLine(texts.Join([]str{"bench\t", part, "\titerations=", i32.str(iterations), "\tns_per_iteration=", i64.str(perIteration), "\t", detail}))
 }
 
-func main() { global gHostCallState, ZclawMemoryStoreKeyRateLimitDayCount
-	var part str = benchArgumentValueRead("bench-part", "none")
-	var iterations i32 = string.ParseDecimalI32(benchArgumentValueRead("bench-iterations", "0"))
-	var setup bool = !string.EqualityByByteValue(benchArgumentValueRead("bench-setup", "1"), "0")
-	hostCallsSetup()
+func main() { global gAgentState, ZclawMemoryStoreKeyRateLimitDayCount
+	var part str = agentSettingsArgumentValueRead("bench-part", "none")
+	var iterations i32 = string.ParseDecimalI32(agentSettingsArgumentValueRead("bench-iterations", "0"))
+	var setup bool = !string.EqualityByByteValue(agentSettingsArgumentValueRead("bench-setup", "1"), "0")
+	var state *AgentState = &gAgentState
+	agentRunStageInit(state)
+	agentRunStageSetup(state)
+	agentRunStageLoad(state)
 	var turnStart i64 = time.UnixNano()
-	agentLoopRun()
+	for !state.chatUserRequestsExhausted {
+		agentChatUserRequestTakeSystemUpdate(state)
+		agentChatCommandAnswerSystemUpdate(state)
+		agentLlmRequestBuildSystemUpdate(state)
+		agentLlmHttpCallSystemUpdate(state)
+		agentLlmReplyParseSystemUpdate(state)
+		agentBuiltinToolCallRunSystemUpdate(state)
+		agentChatTurnEndSystemUpdate(state)
+	}
 	var turnEnd i64 = time.UnixNano()
-	hostCallsFinish()
+	agentRunStageFinish(state)
 	benchLine("turn", 1, turnEnd - turnStart, "")
 	if !setup {
 		return
 	}
 
+	var textState *texts.State = &state.textState
 	var bodies []str
 	var replies []str
 	var messageTexts []str
-	for i := 0; i < len(gHostCallState.recordingLines); i++ {
-		var fields []str = recordingLineFieldsSplit(gHostCallState.recordingLines[i].AgentHostCallRecordingEscapedTextStr)
+	for i := 0; i < state.hostCallRecordingLineMgn.AgentHostCallRecordingLineMgnCountRead(); i++ {
+		var line *AgentHostCallRecordingLineDef = &state.hostCallRecordingLineMgn.objects[i]
+		var fields []str = state.hostCallRecording.LineFieldsSplit(line.lineEscapedText.AgentHostCallRecordingEscapedTextStr)
 		if string.EqualityByByteValue(fields[0], "net-request") {
 			bodies = append(bodies, fields[2])
 		} else if string.EqualityByByteValue(fields[0], "net-reply") && string.EqualityByByteValue(fields[1], "200") {
@@ -184,49 +67,25 @@ func main() { global gHostCallState, ZclawMemoryStoreKeyRateLimitDayCount
 			messageTexts = append(messageTexts, fields[4])
 		}
 	}
-	var definitions []AgentBuiltinToolDefinition = agentBuiltinToolDefinitionsBuild()
-	var none []AgentModelConversationEntry
-	var systems []AgentModelSystemPromptText
-	var histories [][]AgentModelConversationEntry
-	var storedInputs []str
-	var matched i32 = 0
+	var trees []texts.JsonTree
+	var systems []str
 	var requestBytes i32 = 0
 	for i := 0; i < len(bodies); i++ {
 		requestBytes = requestBytes + string.ByteLength(bodies[i])
-		var tree texts.JsonTree = texts.JsonParse(&gHostCallState.textState, bodies[i], "bench request")
+		var tree texts.JsonTree = texts.JsonParse(textState, bodies[i], "bench request")
 		var systemText str
 		var systemFound bool
-		systemText, systemFound = texts.JsonMemberStringFind(&gHostCallState.textState, tree, tree.root, "system", true)
-		var system AgentModelSystemPromptText = AgentModelSystemPromptText{AgentModelSystemPromptTextStr: systemText}
-		var history []AgentModelConversationEntry = benchHistory(tree)
-		for h := 0; h < len(history); h++ {
-			var builtinToolCallEntry bool = history[h].builtinToolCallEntry
-			if builtinToolCallEntry {
-				storedInputs = append(storedInputs, history[h].content.AgentModelConversationEntryContentTextStr)
-			}
-		}
-		systems = append(systems, system)
-		histories = append(histories, history)
-		if string.EqualityByByteValue(modelRequestBodyBuild(system, history, definitions).AgentModelRequestJsonTextStr, bodies[i]) {
-			matched++
-		}
+		systemText, systemFound = texts.JsonMemberStringFind(textState, tree, tree.root, "system", true)
+		trees = append(trees, tree)
+		systems = append(systems, systemText)
 	}
-	var names []str
 	var replyBytes i32 = 0
 	for i := 0; i < len(replies); i++ {
 		replyBytes = replyBytes + string.ByteLength(replies[i])
-		var reply AgentModelReply = modelReplyParse(AgentModelResponseJsonText{AgentModelResponseJsonTextStr: replies[i]})
-		if string.ByteLength(reply.call.identifierName.AgentBuiltinToolIdentifierNameStr) > 0 {
-			names = append(names, reply.call.identifierName.AgentBuiltinToolIdentifierNameStr)
-		}
 	}
-	var ids []i32
-	for i := 0; i < len(names); i++ {
-		ids = append(ids, benchDispatchByName(definitions, names[i]))
-	}
-	string.PrintLine(texts.Join([]str{"bench\tshape\trequests=", i32.str(len(bodies)), "\trebuilt_identical=", i32.str(matched), "\trequest_bytes=", i32.str(requestBytes), "\treplies=", i32.str(len(replies)), "\treply_bytes=", i32.str(replyBytes), "\ttool_calls=", i32.str(len(names)), "\tstored_inputs=", i32.str(len(storedInputs)), "\tmessages=", i32.str(len(messageTexts))}))
+	string.PrintLine(texts.Join([]str{"bench\tshape\trequests=", i32.str(len(bodies)), "\trequest_bytes=", i32.str(requestBytes), "\treplies=", i32.str(len(replies)), "\treply_bytes=", i32.str(replyBytes), "\tmessages=", i32.str(len(messageTexts))}))
 
-	var parts []str = []str{"none", "build", "parse", "system", "fixed", "toolinput", "tooldefs", "dispatch", "dispatchid", "commands", "memory"}
+	var parts []str = []str{"none", "build", "parse", "system", "commands", "memory"}
 	var partId i32 = 0
 	for i := 0; i < len(parts); i++ {
 		if string.EqualityByByteValue(parts[i], part) {
@@ -237,47 +96,30 @@ func main() { global gHostCallState, ZclawMemoryStoreKeyRateLimitDayCount
 	var sink i32 = 0
 	for n := 0; n < iterations; n++ {
 		if partId == 1 {
-			for i := 0; i < len(bodies); i++ {
-				sink = sink + string.ByteLength(modelRequestBodyBuild(systems[i], histories[i], definitions).AgentModelRequestJsonTextStr)
+			for i := 0; i < len(trees); i++ {
+				sink = sink + string.ByteLength(texts.JsonPrint(textState, trees[i], trees[i].root, false))
 			}
 		} else if partId == 2 {
 			for i := 0; i < len(replies); i++ {
-				var reply AgentModelReply = modelReplyParse(AgentModelResponseJsonText{AgentModelResponseJsonTextStr: replies[i]})
-				sink = sink + string.ByteLength(reply.call.identifierName.AgentBuiltinToolIdentifierNameStr)
+				var reply texts.JsonTree = texts.JsonParse(textState, replies[i], "bench reply")
+				sink = sink + len(reply.nodes)
 			}
 		} else if partId == 3 {
 			for i := 0; i < len(systems); i++ {
-				sink = sink + string.ByteLength(texts.JsonStringQuote(&gHostCallState.textState, systems[i].AgentModelSystemPromptTextStr))
+				sink = sink + string.ByteLength(texts.JsonStringQuote(textState, systems[i]))
 			}
 		} else if partId == 4 {
-			for i := 0; i < len(systems); i++ {
-				sink = sink + string.ByteLength(modelRequestBodyBuild(systems[i], none, definitions).AgentModelRequestJsonTextStr)
+			for i := 0; i < len(messageTexts); i++ {
+				var rest AgentChatUserRequestText = agentChatCommandWhitespaceSkip(AgentChatUserRequestText{AgentChatUserRequestTextStr: messageTexts[i]})
+				for command := AgentChatCommandStart; command <= AgentChatCommandFactoryReset; command++ {
+					if agentChatCommandMatch(rest, command) {
+						sink++
+					}
+				}
 			}
 		} else if partId == 5 {
-			for i := 0; i < len(storedInputs); i++ {
-				var stored texts.JsonTree = texts.JsonParse(&gHostCallState.textState, storedInputs[i], "bench tool input")
-				sink = sink + string.ByteLength(texts.JsonPrint(&gHostCallState.textState, stored, stored.root, false))
-			}
-		} else if partId == 6 {
-			for i := 0; i < len(names); i++ {
-				var fresh []AgentBuiltinToolDefinition = agentBuiltinToolDefinitionsBuild()
-				sink = sink + len(fresh)
-			}
-		} else if partId == 7 {
-			for i := 0; i < len(names); i++ {
-				sink = sink + benchDispatchByName(definitions, names[i])
-			}
-		} else if partId == 8 {
-			for i := 0; i < len(ids); i++ {
-				sink = sink + benchDispatchById(ids[i])
-			}
-		} else if partId == 9 {
-			for i := 0; i < len(messageTexts); i++ {
-				sink = sink + benchCommandScan(messageTexts[i])
-			}
-		} else if partId == 10 {
 			for i := 0; i < len(bodies); i++ {
-				if memoryStoreValueWrite(ZclawMemoryStoreKeyRateLimitDayCount, AgentMemoryStoreValueText{AgentMemoryStoreValueTextStr: "0"}) {
+				if state.memoryStore.ValueWrite(ZclawMemoryStoreKeyRateLimitDayCount, AgentMemoryStoreValueText{AgentMemoryStoreValueTextStr: "0"}) {
 					sink++
 				}
 			}
