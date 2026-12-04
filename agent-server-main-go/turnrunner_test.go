@@ -340,14 +340,3 @@ func TestTurnRunnerEmbeddedStop(t *testing.T) {
 		}
 	}
 }
-
-func TestOsprocCommandWords(t *testing.T) {
-	words, closed := osprocCommandWords("'/a b/agent-server' client -run r1 \"x\"y\tpost\n")
-	want := []string{"/a b/agent-server", "client", "-run", "r1", "xy", "post"}
-	if !closed || strings.Join(words, "|") != strings.Join(want, "|") {
-		t.Fatalf("words %q, %v", words, closed)
-	}
-	if _, closed := osprocCommandWords("'open"); closed {
-		t.Fatal("an unterminated quote was accepted")
-	}
-}

@@ -5,6 +5,7 @@ go 1.27.4
 tool github.com/skycoin/skycoin-cx
 
 require (
+	github.com/0magnet/bottle v0.0.1-0.20261128194400-933074d2002b
 	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261204050113-74b97920f413
 	go.etcd.io/bbolt v1.5.0
 	golang.org/x/image v0.48.0
@@ -12,7 +13,6 @@ require (
 
 require (
 	github.com/0magnet/afero v1.15.1-0.20261003211811-482680d00992 // indirect
-	github.com/0magnet/bottle v0.0.1-0.20261128194400-933074d2002b // indirect
 	github.com/0magnet/websh v0.0.1-0.20261202210137-407db2a23c45 // indirect
 	github.com/benhoyt/goawk v1.32.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect

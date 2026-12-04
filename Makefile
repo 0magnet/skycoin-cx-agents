@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: cx cx-opcount cx-wasm tools webgui server vet test-go test test-wasm test-tui replay replay-results check-names check help
+.PHONY: cx cx-opcount cx-wasm tools webgui deskrunner server vet test-go test test-wasm test-tui replay replay-results check-names check help
 
 export GOWORK := off
 BUILD := build/microagents
@@ -22,13 +22,16 @@ webgui: ## Build the web GUI (Go js/wasm) into agent-server-main-go/webgui for t
 	GOOS=js GOARCH=wasm go build -trimpath -ldflags=-s -o agent-server-main-go/webgui/agent-server.wasm ./agent-server-webgui-main-go
 	install -m 644 "$$(go env GOROOT)/lib/wasm/wasm_exec.js" agent-server-main-go/webgui/wasm_exec.js
 
+deskrunner: ## Build the desk cx runner, cx-agent in the skywire wasm visor desk, into build/microagents/deskrunner.wasm
+	GOOS=js GOARCH=wasm go build -trimpath -ldflags=-s -o $(BUILD)/deskrunner.wasm ./t1-cx-tools-deskrunner
+
 server: webgui ## Build agent-server with the GUI built in, and agent-server-cli, into build/agent-server
 	go build -o build/agent-server/agent-server ./agent-server-main-go
 	go build -o build/agent-server/agent-server-cli ./agent-server-cli-main-go
 
-vet: ## Run go vet on the module, and on the web GUI for js/wasm
+vet: ## Run go vet on the module, and on the web GUI and the desk cx runner for js/wasm
 	go vet ./...
-	GOOS=js GOARCH=wasm go vet ./agent-server-webgui-main-go
+	GOOS=js GOARCH=wasm go vet ./agent-server-webgui-main-go ./t1-cx-tools-deskrunner
 
 test-go: cx ## Run the Go tests of backendstore and codingbench, with the pinned cx for the harness tests
 	go test ./...
@@ -36,8 +39,9 @@ test-go: cx ## Run the Go tests of backendstore and codingbench, with the pinned
 test: ## Run every agent test with run-tests.sh on native cx (CX= or SKYCOIN_CX_DIR= name another cx)
 	sh microagents-cx.tools/run-tests.sh
 
-test-wasm: cx-wasm ## Run every agent test on cx.wasm under Node
+test-wasm: cx-wasm ## Run every agent test on cx.wasm under Node, and the desk cx runner's tests
 	CX=microagents-cx.tools/cx-wasm.sh CX_WASM=$(BUILD)/cx.wasm sh microagents-cx.tools/run-tests.sh
+	GOOS=js GOARCH=wasm go test -exec="$$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./t1-cx-tools-deskrunner
 
 test-tui: ## Replay each agent through cx-tui and compare the output
 	sh cxtui-cx.tools/run-tests.sh
