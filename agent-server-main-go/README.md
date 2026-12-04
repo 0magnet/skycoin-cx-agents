@@ -56,6 +56,13 @@ a per-turn token, so every model request and every `run_cx` goes through
 the server. Turns record a tape with `++recording-stream=1`, which replays under
 plain cx with `++host-calls=replay`.
 
+`-turn-runner in-process` runs each turn inside the server instead, for a
+host that cannot start a process. The model requests and code tool calls
+are answered in Go by the code the client mode reaches, and a stop or a
+checkpoint cancels the turn at its next host call. skycoin-cx keeps a
+program in globals, so this runs one turn at a time (`-max-runs` becomes 1),
+and the tape is byte for byte the one the process runner writes.
+
 - Pause holds the next model request or tool run in the server. A hold past
   `-hold-seconds` (100), a server stop or a crash makes a checkpoint: the
   process ends and spiffs/ goes back to the turn start. Resume runs the turn
