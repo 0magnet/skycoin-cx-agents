@@ -10,7 +10,7 @@ func tuiSourceType() { global TuiCodeDim
 	tuiPrompt("cx|")
 	line, found := tuiLineRead()
 	for found && !string.EqualityByByteValue(line, ".") {
-		source = joinStrings([]str{source, line, "\n"})
+		source = textJoin([]str{source, line, "\n"})
 		tuiPrompt("cx|")
 		line, found = tuiLineRead()
 	}

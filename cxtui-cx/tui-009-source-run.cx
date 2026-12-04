@@ -26,16 +26,16 @@ func tuiSourceRun(name str, source str) { global TuiCodeDim, TuiCodeRed
 	var image i64 = compiler.CxCompilerProgramCompile()
 	var errors i32 = compiler.CxCompilerErrorCountGet()
 	if image <= 0L || errors > 0 {
-		tuiPrint(TuiCodeRed, joinStrings([]str{name, " does not compile, ", i32.str(errors), " errors"}))
+		tuiPrint(TuiCodeRed, textJoin([]str{name, " does not compile, ", i32.str(errors), " errors"}))
 		var message [1024]ui8
 		for e := 0; e < errors; e++ {
 			var length i32 = compiler.CxCompilerErrorMessageRead(e, message)
-			tuiPrint(TuiCodeRed, joinStrings([]str{"  line ", i32.str(compiler.CxCompilerErrorSourceLineGet(e)), ": ", tuiBytesText(message, length)}))
+			tuiPrint(TuiCodeRed, textJoin([]str{"  line ", i32.str(compiler.CxCompilerErrorSourceLineGet(e)), ": ", tuiBytesText(message, length)}))
 		}
 		return
 	}
-	tuiPrint(TuiCodeDim, joinStrings([]str{"running ", name}))
+	tuiPrint(TuiCodeDim, textJoin([]str{"running ", name}))
 	var code i32 = cxir.CxProgramImageRun(image)
-	tuiPrint(TuiCodeDim, joinStrings([]str{name, " ended with code ", i32.str(code)}))
+	tuiPrint(TuiCodeDim, textJoin([]str{name, " ended with code ", i32.str(code)}))
 	var released i32 = cxir.CxProgramImageRelease(image)
 }

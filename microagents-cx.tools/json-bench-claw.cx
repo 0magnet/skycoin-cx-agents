@@ -23,7 +23,7 @@ import "sys/os"
 // The bench arguments are no AgentSettingsArgumentCode of the agent.
 func benchArgumentValueRead(name str, fallback str) (argumentValue str) { global os.Args
 	argumentValue = fallback
-	var prefix str = joinStrings([]str{"++", name, "="})
+	var prefix str = textJoin([]str{"++", name, "="})
 	for a := 0; a < len(os.Args); a++ {
 		if string.ByteIndexOfFirstSubstring(os.Args[a], prefix) == 0 {
 			argumentValue = string.SubstringByByteRange(os.Args[a], string.ByteLength(prefix), string.ByteLength(os.Args[a]))
@@ -78,7 +78,7 @@ func benchLine(part str, iterations i32, elapsed i64, detail str) {
 	if iterations > 0 {
 		perIteration = elapsed / i32.i64(iterations)
 	}
-	string.PrintLine(joinStrings([]str{"bench\t", part, "\titerations=", i32.str(iterations), "\tns_per_iteration=", i64.str(perIteration), "\t", detail}))
+	string.PrintLine(textJoin([]str{"bench\t", part, "\titerations=", i32.str(iterations), "\tns_per_iteration=", i64.str(perIteration), "\t", detail}))
 }
 
 func main() { global gHostCallState
@@ -151,7 +151,7 @@ func main() { global gHostCallState
 	for i := 0; i < len(names); i++ {
 		ids = append(ids, benchToolId(definitions, names[i]))
 	}
-	string.PrintLine(joinStrings([]str{"bench\tshape\trequests=", i32.str(len(bodies)), "\trebuilt_identical=", i32.str(matched), "\trequest_bytes=", i32.str(requestBytes), "\treplies=", i32.str(len(replies)), "\treply_bytes=", i32.str(replyBytes), "\ttool_calls=", i32.str(len(inputs))}))
+	string.PrintLine(textJoin([]str{"bench\tshape\trequests=", i32.str(len(bodies)), "\trebuilt_identical=", i32.str(matched), "\trequest_bytes=", i32.str(requestBytes), "\treplies=", i32.str(len(replies)), "\treply_bytes=", i32.str(replyBytes), "\ttool_calls=", i32.str(len(inputs))}))
 
 	var parts []str = []str{"none", "build", "parse", "system", "toolinput", "tooldefs", "dispatch", "dispatchid"}
 	var partId i32 = 0
@@ -197,5 +197,5 @@ func main() { global gHostCallState
 		}
 	}
 	var end i64 = time.UnixNano()
-	benchLine(part, iterations, end - start, joinStrings([]str{"sink=", i32.str(sink)}))
+	benchLine(part, iterations, end - start, textJoin([]str{"sink=", i32.str(sink)}))
 }

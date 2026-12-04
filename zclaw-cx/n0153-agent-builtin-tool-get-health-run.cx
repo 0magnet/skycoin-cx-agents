@@ -1,8 +1,0 @@
-package main
-
-// Port of tools_get_health_handler of tools_system.c. A TEST_BUILD reports
-// 0 bytes of heap, and the host mock of cron says the clock is synced in UTC.
-func agentBuiltinToolGetHealthRun(tree JsonTree, input i32) (succeeded bool, output AgentBuiltinToolCallOutputText) { global gAgentState, ZclawDeviceFirmwareVersionText
-	output.AgentBuiltinToolCallOutputTextStr = joinStrings([]str{"Health: OK | Heap: 0 free, 0 min | Requests: ", i32.str(gAgentState.rateLimitHourRequestCount), "/hr, ", i32.str(gAgentState.rateLimitDayRequestCount), "/day | Time: synced | TZ: UTC0 (UTC) | Version: ", ZclawDeviceFirmwareVersionText.AgentDeviceFirmwareVersionTextStr})
-	succeeded = true
-}

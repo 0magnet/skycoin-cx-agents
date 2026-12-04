@@ -31,139 +31,140 @@ n0028-agent-model-system-prompt-text.cx  This file holds the type AgentModelSyst
 n0029-agent-user-tool-action-text.cx  This file holds the type AgentUserToolActionText, what a user tool made by create_tool does.
 n0030-agent-user-tool-description-text.cx  This file holds the type AgentUserToolDescriptionText, the description of a user tool.
 n0031-agent-user-tool-identifier-name.cx  This file holds the type AgentUserToolIdentifierName, the name of a user tool as the model sees it.
-n0032-agent-builtin-tool-kind-values.cx  This file holds the constants AgentBuiltinToolKindMemorySet, AgentBuiltinToolKindMemoryGet and 11 more, the tools the port runs.
-n0033-agent-chat-command-code-values.cx  This file holds the constants AgentChatCommandStart, AgentChatCommandHelp and 9 more, the slash commands of agent_commands.c and local_admin.c.
-n0034-agent-memory-store-operation-code-values.cx  This file holds the constants AgentMemoryStoreOperationWrite, AgentMemoryStoreOperationRead and AgentMemoryStoreOperationDelete, what a memory tool does with a key.
-n0035-agent-model-conversation-entry-role-values.cx  This file holds the constants AgentModelConversationEntryRoleUser and AgentModelConversationEntryRoleAssistant, the role of a history entry.
-n0036-agent-persona-code-values.cx  This file holds the constants AgentPersonaNeutral, AgentPersonaFriendly, AgentPersonaTechnical, AgentPersonaWitty and AgentPersonaUnknown, the personas of agent_prompt.c.
-n0037-agent-settings-argument-code-values.cx  This file holds the constants AgentSettingsArgumentTask, AgentSettingsArgumentHostCalls and 8 more, the ++name=value arguments the port reads.
-n0038-host-call-kind-values.cx  This file holds the constants HostCallKindInbound, HostCallKindInboundEnd and 4 more, the kind of host call a tape record holds.
-n0039-host-call-mode-values.cx  This file holds the variables HostCallModeLive, HostCallModeRecord, HostCallModeReplay, HostCallModeResume and HostCallModeUnknown, how every network, clock and inbound operation is served.
-n0040-configuration-values.cx  This file holds the variables ZclawModelEndpointUrl, ZclawModelIdentifierName, ZclawModelReplyTokenMaximumCount and 38 more, the port of config.h for the anthropic backend and of the parts of nvs_keys.h, memory_keys.h, tools_gpio.c, mock_memory.c and mock_system_diag_deps.c the port uses.
-n0041-join-strings.cx  This file holds the function joinStrings, which concatenates parts.
-n0042-host-call-state.cx  This file holds the type HostCallState, the state of the host calls: the mode, the tape, the inbound lines, the clock values, one-shot mode and the images.
-n0043-host-call-state-global.cx  This file holds the variable gHostCallState, which is the one HostCallState of the run.
-n0044-text-byte-table-build.cx  This file holds the function textByteTableBuild, which returns the 256 one byte strings in byte order.
-n0045-text-byte-value-find.cx  This file holds the function textByteValueFind, which returns the value of a one byte string.
-n0046-text-bytes-convert.cx  This file holds the function textBytesConvert, which returns the bytes of a string.
-n0047-agent-stop-fatal.cx  This file holds the function agentStopFatal, which ends the run with FATAL and exit code 3 when a replay no longer matches its tape.
-n0048-recording-field-escape.cx  This file holds the function recordingFieldEscape, which makes s fit one tab separated field of one tape line.
-n0049-recording-field-unescape.cx  This file holds the function recordingFieldUnescape, which undoes recordingFieldEscape.
-n0050-recording-line-fields-split.cx  This file holds the function recordingLineFieldsSplit, which splits one tape line at its tabs and unescapes each field.
-n0051-split-lines.cx  This file holds the function splitLines, which splits text at newlines and drops empty lines.
-n0052-recording-lines-split.cx  This file holds the function recordingLinesSplit, which splits tape text into its lines.
-n0053-file-host-write.cx  This file holds the function fileHostWrite, which writes content to a host file as raw bytes.
-n0054-port-report-values.cx  This file holds the variables PortReportFilePath and gPortReportCount, the file that portReport writes and how many lines it wrote this run.
-n0055-port-report.cx  This file holds the function portReport, which adds a line to port-report.txt, where the port reports what C passes over without a word.
-n0056-host-call-kind-name-format.cx  This file holds the function hostCallKindNameFormat, which returns the word a tape record of a HostCallKind starts with.
-n0057-host-call-kind-resolve.cx  This file holds the function hostCallKindResolve, which returns the HostCallKind whose word kindName is.
-n0058-recording-line-append.cx  This file holds the function recordingLineAppend, which adds a record to the tape.
-n0059-recording-kind-peek.cx  This file holds the function recordingKindPeek, which returns the kind of the next unread tape record.
-n0060-recording-line-take.cx  This file holds the function recordingLineTake, which reads the next tape record, which must be of the given kind and field count.
-n0061-agent-settings-argument-word-format.cx  This file holds the function agentSettingsArgumentWordFormat, which returns the name of a ++name=value argument.
-n0062-program-argument-value-read.cx  This file holds the function programArgumentValueRead, which returns the value of a ++name=value argument on the command line.
-n0063-host-call-mode-resolve.cx  This file holds the function hostCallModeResolve, which returns the host call mode of a ++host-calls word.
-n0064-model-backend-endpoint-url-build.cx  This file holds the function modelBackendEndpointUrlBuild, which returns the URL a live request is posted to, built once at start.
-n0065-host-calls-setup.cx  This file holds the function hostCallsSetup, which chooses how host calls are served, from the command line.
-n0066-host-calls-finish.cx  This file holds the function hostCallsFinish, which writes the recorded tape or checks that a replay read all of it, and in one-shot mode writes the transcript and prints the final reply.
-n0067-clock-seconds-read.cx  This file holds the function clockSecondsRead, the clock host call, the port of time(NULL).
-n0068-model-request-live-post.cx  This file holds the function modelRequestLivePost, which posts a model request through the backendstore client.
-n0069-model-request-post.cx  This file holds the function modelRequestPost, the network host call for one HTTP POST to the model backend.
-n0070-agent-chat-user-request.cx  This file holds the type AgentChatUserRequest, the port of channel_msg_t of messages.h: one request a person sent, with the uptime at which it arrived.
-n0071-agent-chat-user-request-take.cx  This file holds the function agentChatUserRequestTake, the host call for the input queue that agent_task reads.
-n0072-hex-digit.cx  This file holds the function hexDigit, which returns the lower case hex digit of value 0 to 15.
-n0073-utf8-encode.cx  This file holds the function utf8Encode, which returns the UTF-8 bytes of a code point.
-n0074-json-kind-values.cx  This file holds the variables JsonKindFalse, JsonKindTrue, JsonKindNull and 4 more, the node kinds of a JSON tree, with the values of the cJSON type flags.
-n0075-json-node.cx  This file holds the type JsonNode, which is one node of a parsed JSON text, as a cJSON item is: its kind, its member name in an object, its string value cut at the first NUL like valuestring, its valuedouble and valueint, the number as the text wrote it, and the indexes of its first child and next sibling in the tree, or -1.
-n0076-json-tree.cx  This file holds the type JsonTree, which holds the nodes of one parsed JSON text.
-n0077-json-report.cx  This file holds the function jsonReport, which reports a problem with the JSON text named context: a text cJSON rejects, one RFC 8259 calls invalid that cJSON accepts, or a field the agent asked for that is missing or of another type.
-n0078-json-key-equal-fold.cx  This file holds the function jsonKeyEqualFold, which compares two object keys ignoring ASCII case, as the case_insensitive_strcmp behind cJSON_GetObjectItem does.
-n0079-json-utf8-length.cx  This file holds the function jsonUtf8Length, which returns the length of the well formed UTF-8 sequence that starts at position, as RFC 3629 section 4 defines it, or 0.
-n0080-json-escape-string.cx  This file holds the function jsonEscapeString, which quotes s the way cJSON_PrintUnformatted does: it escapes quote, backslash and the bytes below 32 and copies every other byte.
-n0081-json-whitespace-skip.cx  This file holds the function jsonWhitespaceSkip, which returns the first position from position on whose byte is above 32, as buffer_skip_whitespace of cJSON skips every byte up to 32.
-n0082-f64-decimal-digits.cx  This file holds the function f64DecimalDigits, which returns the exact decimal digits of value, which is positive and finite, without leading or trailing zeros.
-n0083-f64-format-g.cx  This file holds the function f64FormatG, which is printf "%1.<precision>g" of value, which is finite and not zero, rounded from its exact digits half to even as glibc does.
-n0084-json-number-overflows.cx  This file holds the function jsonNumberOverflows, which reports whether strtod of text, a number in its syntax, rounds to infinity: the value is at least 2^1024 - 2^970, the midpoint between DBL_MAX and 2^1024.
-n0085-json-strtod.cx  This file holds the function jsonStrtod, which is strtod of text, a number in its syntax.
-n0086-json-number-print.cx  This file holds the function jsonNumberPrint, which is print_number of cJSON for a finite value: the int it keeps in valueint when that equals the value, else "%1.15g", or "%1.17g" when the 15 digits do not read back as the value within DBL_EPSILON.
-n0087-json-strtod-length.cx  This file holds the function jsonStrtodLength, which returns how many bytes strtod reads from the number at position, or 0 when it reads none.
-n0088-json-number-rfc.cx  This file holds the function jsonNumberRfc, which reports whether text, what strtod read of a number, has the form of RFC 8259 section 6: a minus, no leading zero, a fraction with digits after the point, and an exponent with digits.
-n0089-json-hex-four-or-zero.cx  This file holds the function jsonHexFourOrZero, which is parse_hex4 of cJSON: the value of the four hex digits at position, or 0 when one of them is not a hex digit.
-n0090-json-parse-string.cx  This file holds the function jsonParseString, which is parse_string of cJSON for the quote at position: the string must end, each escape must be one cJSON knows, and a \u surrogate must come in a pair.
-n0091-json-parse-value.cx  This file holds the function jsonParseValue, which is parse_value of cJSON at position.
-n0092-json-parse.cx  This file holds the function jsonParse, which is cJSON_Parse of s into a tree, with context naming s in the reports.
-n0093-json-print.cx  This file holds the function jsonPrint, which is cJSON_PrintUnformatted of the node index of tree.
-n0094-json-item.cx  This file holds the function jsonItem, which is cJSON_GetObjectItem: the first member of the object node index named name, ignoring ASCII case, or -1.
-n0095-json-member-string.cx  This file holds the function jsonMemberString, which is cJSON_GetObjectItem followed by cJSON_IsString.
-n0096-json-member-number-int.cx  This file holds the function jsonMemberNumberInt, which is cJSON_GetObjectItem followed by cJSON_IsNumber and valueint.
-n0097-date-int32.cx  This file holds the function dateInt32, which wraps seconds to int32 unix time, as the agents hold time: past 2038 the clock wraps to 1901.
-n0098-date-days-from-civil.cx  This file holds the function dateDaysFromCivil, which returns the days since 1970-01-01 of a date.
-n0099-date-civil.cx  This file holds the function dateCivil, which splits unixTime, int32 unix seconds, into its UTC date and time of day, as gmtime_r does, for times before 1970 too.
-n0100-date-two-digits.cx  This file holds the function dateTwoDigits, which prints value, 0 to 99, as two digits, as %02d does.
-n0101-date-format.cx  This file holds the function dateFormat, which prints the UTC date of unixTime as yymmdd, the one date format of the agents.
-n0102-date-format-timestamp.cx  This file holds the function dateFormatTimestamp, which prints unixTime in UTC as yymmdd hhmmss, the one timestamp format of the agents.
-n0103-date-parse-http.cx  This file holds the function dateParseHttp, which reads an HTTP Date header, which must be the IMF-fixdate of RFC 9110 section 5.6.7, "Sun, 06 Nov 1994 08:49:37 GMT", into int32 unix seconds, as date_parse_http of date_format.h does.
-n0104-text-bytes-truncate.cx  This file holds the function textBytesTruncate, which keeps the first limit bytes of s, as strncpy into a fixed buffer does.
-n0105-agent-model-conversation-entry.cx  This file holds the type AgentModelConversationEntry, the port of conversation_msg_t of json_util.h.
-n0106-agent-user-tool-definition.cx  This file holds the type AgentUserToolDefinition, a tool a person made with create_tool as the host mock keeps it.
-n0107-agent-state.cx  This file holds the type AgentState, the static state of agent.c and ratelimit.c, with the memory store and the user tools of the host mocks.
-n0108-agent-state-global.cx  This file holds the variable gAgentState, which is the one AgentState of the zclaw agent.
-n0109-agent-state-reset.cx  This file holds the function agentStateReset, which gives the state agent_test_reset and the static initializers give.
-n0110-memory-store-index-find.cx  This file holds the function memoryStoreIndexFind, which returns the index of a key in the store, or -1.
-n0111-memory-store-value-read.cx  This file holds the function memoryStoreValueRead, the port of memory_get of memory.h as mock_memory.c implements it.
-n0112-memory-store-value-write.cx  This file holds the function memoryStoreValueWrite, the port of memory_set of memory.h as mock_memory.c implements it.
-n0113-memory-store-entry-delete.cx  This file holds the function memoryStoreEntryDelete, the port of memory_delete of memory.h as mock_memory.c implements it.
-n0114-agent-chat-command-byte-whitespace.cx  This file holds the function agentChatCommandByteWhitespace, the port of is_whitespace_char of agent_commands.c.
-n0115-agent-chat-command-whitespace-skip.cx  This file holds the function agentChatCommandWhitespaceSkip, which returns a request without its leading white space.
-n0116-agent-chat-command-word-format.cx  This file holds the function agentChatCommandWordFormat, which returns the word after the slash of a command.
-n0117-agent-chat-command-match.cx  This file holds the function agentChatCommandMatch, the port of agent_is_command of agent_commands.c.
-n0118-agent-chat-command-slash-present.cx  This file holds the function agentChatCommandSlashPresent, the port of agent_is_slash_command of agent_commands.c.
-n0119-agent-chat-cron-trigger-present.cx  This file holds the function agentChatCronTriggerPresent, the port of agent_is_cron_trigger_message of agent_commands.c.
-n0120-agent-chat-local-admin-command-match.cx  This file holds the function agentChatLocalAdminCommandMatch, the port of is_local_admin_command of agent.c and local_admin_is_command of local_admin.c.
-n0121-agent-persona-word-format.cx  This file holds the function agentPersonaWordFormat, the port of agent_persona_name of agent_prompt.c.
-n0122-agent-persona-word-resolve.cx  This file holds the function agentPersonaWordResolve, the port of agent_parse_persona_name of agent_prompt.c.
-n0123-agent-persona-instruction-format.cx  This file holds the function agentPersonaInstructionFormat, the port of persona_instruction of agent_prompt.c.
-n0124-system-prompt-build.cx  This file holds the function systemPromptBuild, the port of agent_build_system_prompt and build_gpio_policy_summary of agent_prompt.c.
-n0125-rate-limit-window-update.cx  This file holds the function rateLimitWindowUpdate, the port of update_time_window of ratelimit.c.
-n0126-rate-limit-check.cx  This file holds the function rateLimitCheck, the port of ratelimit_check of ratelimit.c.
-n0127-rate-limit-request-record.cx  This file holds the function rateLimitRequestRecord, the port of ratelimit_record_request of ratelimit.c.
-n0128-agent-model-conversation-entry-role-word-format.cx  This file holds the function agentModelConversationEntryRoleWordFormat, which returns the role word of a history entry.
-n0129-agent-history-entry-append.cx  This file holds the function agentHistoryEntryAppend, the port of history_add of agent.c.
-n0130-agent-history-rollback.cx  This file holds the function agentHistoryRollback, the port of history_rollback_to of agent.c.
-n0131-agent-history-builtin-tool-call-present.cx  This file holds the function agentHistoryBuiltinToolCallPresent, the port of history_has_prior_tool_use of json_util.c.
-n0132-agent-builtin-tool-definition.cx  This file holds the type AgentBuiltinToolDefinition, the port of tool_def_t of tools.h without the execute pointer.
-n0133-agent-builtin-tool-definitions-build.cx  This file holds the function agentBuiltinToolDefinitionsBuild, which returns the built-in tools of builtin_tools.def in table order.
-n0134-agent-builtin-tool-call.cx  This file holds the type AgentBuiltinToolCall, the tool_use block of a model reply.
-n0135-model-request-body-build.cx  This file holds the function modelRequestBodyBuild, the port of build_anthropic_request of json_util.c.
-n0136-agent-model-reply.cx  This file holds the type AgentModelReply, the outputs of json_parse_response of json_util.c.
-n0137-model-reply-parse.cx  This file holds the function modelReplyParse, the port of json_parse_response and parse_anthropic_response of json_util.c.
-n0138-model-reply-fetch.cx  This file holds the function modelReplyFetch, the port of llm_request of llm.c for the anthropic backend.
-n0139-agent-builtin-tool-input-text-validate.cx  This file holds the function agentBuiltinToolInputTextValidate, the port of tools_validate_string_input of tools_common.c.
-n0140-agent-builtin-tool-memory-key-validate.cx  This file holds the function agentBuiltinToolMemoryKeyValidate, the port of tools_validate_nvs_key and tools_validate_user_memory_key of tools_common.c.
-n0141-memory-store-key-sensitive.cx  This file holds the function memoryStoreKeySensitive, the port of memory_keys_is_sensitive of memory_keys.c.
-n0142-agent-memory-store-operation-word-format.cx  This file holds the function agentMemoryStoreOperationWordFormat, which returns the verb a memory tool writes into its refusal of a system key.
-n0143-agent-builtin-tool-memory-key-check.cx  This file holds the function agentBuiltinToolMemoryKeyCheck, which checks the key of a memory tool as each handler of tools_memory.c does.
-n0144-agent-builtin-tool-memory-set-run.cx  This file holds the function agentBuiltinToolMemorySetRun, the port of tools_memory_set_handler of tools_memory.c.
-n0145-agent-builtin-tool-memory-get-run.cx  This file holds the function agentBuiltinToolMemoryGetRun, the port of tools_memory_get_handler of tools_memory.c.
-n0146-agent-builtin-tool-memory-delete-run.cx  This file holds the function agentBuiltinToolMemoryDeleteRun, the port of tools_memory_delete_handler of tools_memory.c.
-n0147-agent-persona-canonical-resolve.cx  This file holds the function agentPersonaCanonicalResolve, the port of canonicalize_persona_name of tools_persona.c.
-n0148-agent-builtin-tool-set-persona-run.cx  This file holds the function agentBuiltinToolSetPersonaRun, the port of tools_set_persona_handler of tools_persona.c.
-n0149-agent-builtin-tool-get-persona-run.cx  This file holds the function agentBuiltinToolGetPersonaRun, the port of tools_get_persona_handler and load_current_persona of tools_persona.c.
-n0150-agent-builtin-tool-reset-persona-run.cx  This file holds the function agentBuiltinToolResetPersonaRun, the port of tools_reset_persona_handler of tools_persona.c.
-n0151-agent-builtin-tool-delay-run.cx  This file holds the function agentBuiltinToolDelayRun, the port of tools_delay_handler of tools_gpio.c.
-n0152-agent-builtin-tool-get-version-run.cx  This file holds the function agentBuiltinToolGetVersionRun, the port of tools_get_version_handler of tools_system.c.
-n0153-agent-builtin-tool-get-health-run.cx  This file holds the function agentBuiltinToolGetHealthRun, the port of tools_get_health_handler of tools_system.c.
-n0154-agent-builtin-tool-create-tool-run.cx  This file holds the function agentBuiltinToolCreateToolRun, the port of tools_create_tool_handler of tools_system.c with user_tools_create of the host mock.
-n0155-agent-builtin-tool-list-user-tools-run.cx  This file holds the function agentBuiltinToolListUserToolsRun, the port of tools_list_user_tools_handler of tools_system.c.
-n0156-agent-builtin-tool-delete-user-tool-run.cx  This file holds the function agentBuiltinToolDeleteUserToolRun, the port of tools_delete_user_tool_handler of tools_system.c.
-n0157-agent-builtin-tool-unavailable-output-format.cx  This file holds the function agentBuiltinToolUnavailableOutputFormat, the output of a built-in tool the port does not implement.
-n0158-agent-builtin-tool-kind-resolve.cx  This file holds the function agentBuiltinToolKindResolve, which returns the kind of the tool a name names.
-n0159-agent-builtin-tool-call-run.cx  This file holds the function agentBuiltinToolCallRun, the port of tools_execute of tools.c.
-n0160-agent-chat-reply-push.cx  This file holds the function agentChatReplyPush, the port of send_response of agent.c with the queues the host harness drains.
-n0161-agent-chat-help-reply-push.cx  This file holds the function agentChatHelpReplyPush, the port of handle_start_command of agent.c.
-n0162-agent-chat-settings-reply-push.cx  This file holds the function agentChatSettingsReplyPush, the port of handle_settings_command of agent.c.
-n0163-agent-model-reply-builtin-tool-call-run.cx  This file holds the function agentModelReplyBuiltinToolCallRun, the tool step of the round loop of process_message of agent.c.
-n0164-agent-model-turn-run.cx  This file holds the function agentModelTurnRun, the model part of process_message of agent.c.
-n0165-agent-chat-user-request-answer.cx  This file holds the function agentChatUserRequestAnswer, the port of process_message of agent.c.
-n0166-agent-loop-run.cx  This file holds the function agentLoopRun, the port of agent_task of agent.c, which returns when the input queue is empty.
-n0167-main.cx  This file holds the function main, which sets up the host calls, runs the agent loop and finishes the host calls.
+n0032-port-report-line-text.cx  This file holds the type PortReportLineText, one line of port-report.txt, a thing the port reports that C passes over without a word.
+n0033-agent-builtin-tool-kind-values.cx  This file holds the constants AgentBuiltinToolKindMemorySet, AgentBuiltinToolKindMemoryGet and 11 more, the tools the port runs.
+n0034-agent-chat-command-code-values.cx  This file holds the constants AgentChatCommandStart, AgentChatCommandHelp and 9 more, the slash commands of agent_commands.c and local_admin.c.
+n0035-agent-memory-store-operation-code-values.cx  This file holds the constants AgentMemoryStoreOperationWrite, AgentMemoryStoreOperationRead and AgentMemoryStoreOperationDelete, what a memory tool does with a key.
+n0036-agent-model-conversation-entry-role-values.cx  This file holds the constants AgentModelConversationEntryRoleUser and AgentModelConversationEntryRoleAssistant, the role of a history entry.
+n0037-agent-persona-code-values.cx  This file holds the constants AgentPersonaNeutral, AgentPersonaFriendly, AgentPersonaTechnical, AgentPersonaWitty and AgentPersonaUnknown, the personas of agent_prompt.c.
+n0038-agent-settings-argument-code-values.cx  This file holds the constants AgentSettingsArgumentTask, AgentSettingsArgumentHostCalls and 8 more, the ++name=value arguments the port reads.
+n0039-host-call-kind-values.cx  This file holds the constants HostCallKindInbound, HostCallKindInboundEnd and 4 more, the kind of host call a tape record holds.
+n0040-host-call-mode-values.cx  This file holds the variables HostCallModeLive, HostCallModeRecord, HostCallModeReplay, HostCallModeResume and HostCallModeUnknown, how every network, clock and inbound operation is served.
+n0041-configuration-values.cx  This file holds the variables ZclawModelEndpointUrl, ZclawModelIdentifierName, ZclawModelReplyTokenMaximumCount and 38 more, the port of config.h for the anthropic backend and of the parts of nvs_keys.h, memory_keys.h, tools_gpio.c, mock_memory.c and mock_system_diag_deps.c the port uses.
+n0042-text-join.cx  This file holds the function textJoin, which concatenates parts.
+n0043-host-call-state.cx  This file holds the type HostCallState, the state of the host calls: the mode, the tape, the inbound lines, the clock values, one-shot mode and the images.
+n0044-host-call-state-global.cx  This file holds the variable gHostCallState, which is the one HostCallState of the run.
+n0045-text-byte-table-build.cx  This file holds the function textByteTableBuild, which returns the 256 one byte strings in byte order.
+n0046-text-byte-value-find.cx  This file holds the function textByteValueFind, which returns the value of a one byte string.
+n0047-text-bytes-convert.cx  This file holds the function textBytesConvert, which returns the bytes of a string.
+n0048-agent-stop-fatal.cx  This file holds the function agentStopFatal, which ends the run with FATAL and exit code 3 when a replay no longer matches its tape.
+n0049-recording-field-escape.cx  This file holds the function recordingFieldEscape, which makes s fit one tab separated field of one tape line.
+n0050-recording-field-unescape.cx  This file holds the function recordingFieldUnescape, which undoes recordingFieldEscape.
+n0051-recording-line-fields-split.cx  This file holds the function recordingLineFieldsSplit, which splits one tape line at its tabs and unescapes each field.
+n0052-text-lines-split.cx  This file holds the function textLinesSplit, which splits text at newlines and drops empty lines.
+n0053-recording-lines-split.cx  This file holds the function recordingLinesSplit, which splits tape text into its lines.
+n0054-file-host-write.cx  This file holds the function fileHostWrite, which writes content to a host file as raw bytes.
+n0055-port-report-values.cx  This file holds the variables PortReportFilePath and gPortReportCount, the file that portReportLineAppend writes and how many lines it wrote this run.
+n0056-port-report-line-append.cx  This file holds the function portReportLineAppend, which adds a line to port-report.txt, where the port reports what C passes over without a word.
+n0057-host-call-kind-name-format.cx  This file holds the function hostCallKindNameFormat, which returns the word a tape record of a HostCallKind starts with.
+n0058-host-call-kind-resolve.cx  This file holds the function hostCallKindResolve, which returns the HostCallKind whose word kindName is.
+n0059-recording-line-append.cx  This file holds the function recordingLineAppend, which adds a record to the tape.
+n0060-recording-kind-peek.cx  This file holds the function recordingKindPeek, which returns the kind of the next unread tape record.
+n0061-recording-line-take.cx  This file holds the function recordingLineTake, which reads the next tape record, which must be of the given kind and field count.
+n0062-agent-settings-argument-word-format.cx  This file holds the function agentSettingsArgumentWordFormat, which returns the name of a ++name=value argument.
+n0063-program-argument-value-read.cx  This file holds the function programArgumentValueRead, which returns the value of a ++name=value argument on the command line.
+n0064-host-call-mode-resolve.cx  This file holds the function hostCallModeResolve, which returns the host call mode of a ++host-calls word.
+n0065-model-backend-endpoint-url-build.cx  This file holds the function modelBackendEndpointUrlBuild, which returns the URL a live request is posted to, built once at start.
+n0066-host-calls-setup.cx  This file holds the function hostCallsSetup, which chooses how host calls are served, from the command line.
+n0067-host-calls-finish.cx  This file holds the function hostCallsFinish, which writes the recorded tape or checks that a replay read all of it, and in one-shot mode writes the transcript and prints the final reply.
+n0068-clock-seconds-read.cx  This file holds the function clockSecondsRead, the clock host call, the port of time(NULL).
+n0069-model-request-live-post.cx  This file holds the function modelRequestLivePost, which posts a model request through the backendstore client.
+n0070-model-request-post.cx  This file holds the function modelRequestPost, the network host call for one HTTP POST to the model backend.
+n0071-agent-chat-user-request.cx  This file holds the type AgentChatUserRequest, the port of channel_msg_t of messages.h: one request a person sent, with the uptime at which it arrived.
+n0072-agent-chat-user-request-take.cx  This file holds the function agentChatUserRequestTake, the host call for the input queue that agent_task reads.
+n0073-hex-digit.cx  This file holds the function hexDigit, which returns the lower case hex digit of value 0 to 15.
+n0074-utf8-encode.cx  This file holds the function utf8Encode, which returns the UTF-8 bytes of a code point.
+n0075-json-kind-values.cx  This file holds the variables JsonKindFalse, JsonKindTrue, JsonKindNull and 4 more, the node kinds of a JSON tree, with the values of the cJSON type flags.
+n0076-json-node.cx  This file holds the type JsonNode, which is one node of a parsed JSON text, as a cJSON item is: its kind, its member name in an object, its string value cut at the first NUL like valuestring, its valuedouble and valueint, the number as the text wrote it, and the indexes of its first child and next sibling in the tree, or -1.
+n0077-json-tree.cx  This file holds the type JsonTree, which holds the nodes of one parsed JSON text.
+n0078-json-report.cx  This file holds the function jsonReport, which reports a problem with the JSON text named context: a text cJSON rejects, one RFC 8259 calls invalid that cJSON accepts, or a field the agent asked for that is missing or of another type.
+n0079-json-key-equal-fold.cx  This file holds the function jsonKeyEqualFold, which compares two object keys ignoring ASCII case, as the case_insensitive_strcmp behind cJSON_GetObjectItem does.
+n0080-json-utf8-length.cx  This file holds the function jsonUtf8Length, which returns the length of the well formed UTF-8 sequence that starts at position, as RFC 3629 section 4 defines it, or 0.
+n0081-json-escape-string.cx  This file holds the function jsonEscapeString, which quotes s the way cJSON_PrintUnformatted does: it escapes quote, backslash and the bytes below 32 and copies every other byte.
+n0082-json-whitespace-skip.cx  This file holds the function jsonWhitespaceSkip, which returns the first position from position on whose byte is above 32, as buffer_skip_whitespace of cJSON skips every byte up to 32.
+n0083-f64-decimal-digits.cx  This file holds the function f64DecimalDigits, which returns the exact decimal digits of value, which is positive and finite, without leading or trailing zeros.
+n0084-f64-format-g.cx  This file holds the function f64FormatG, which is printf "%1.<precision>g" of value, which is finite and not zero, rounded from its exact digits half to even as glibc does.
+n0085-json-number-overflows.cx  This file holds the function jsonNumberOverflows, which reports whether strtod of text, a number in its syntax, rounds to infinity: the value is at least 2^1024 - 2^970, the midpoint between DBL_MAX and 2^1024.
+n0086-json-strtod.cx  This file holds the function jsonStrtod, which is strtod of text, a number in its syntax.
+n0087-json-number-print.cx  This file holds the function jsonNumberPrint, which is print_number of cJSON for a finite value: the int it keeps in valueint when that equals the value, else "%1.15g", or "%1.17g" when the 15 digits do not read back as the value within DBL_EPSILON.
+n0088-json-strtod-length.cx  This file holds the function jsonStrtodLength, which returns how many bytes strtod reads from the number at position, or 0 when it reads none.
+n0089-json-number-rfc.cx  This file holds the function jsonNumberRfc, which reports whether text, what strtod read of a number, has the form of RFC 8259 section 6: a minus, no leading zero, a fraction with digits after the point, and an exponent with digits.
+n0090-json-hex-four-or-zero.cx  This file holds the function jsonHexFourOrZero, which is parse_hex4 of cJSON: the value of the four hex digits at position, or 0 when one of them is not a hex digit.
+n0091-json-parse-string.cx  This file holds the function jsonParseString, which is parse_string of cJSON for the quote at position: the string must end, each escape must be one cJSON knows, and a \u surrogate must come in a pair.
+n0092-json-parse-value.cx  This file holds the function jsonParseValue, which is parse_value of cJSON at position.
+n0093-json-parse.cx  This file holds the function jsonParse, which is cJSON_Parse of s into a tree, with context naming s in the reports.
+n0094-json-print.cx  This file holds the function jsonPrint, which is cJSON_PrintUnformatted of the node index of tree.
+n0095-json-item.cx  This file holds the function jsonItem, which is cJSON_GetObjectItem: the first member of the object node index named name, ignoring ASCII case, or -1.
+n0096-json-member-string.cx  This file holds the function jsonMemberString, which is cJSON_GetObjectItem followed by cJSON_IsString.
+n0097-json-member-number-int.cx  This file holds the function jsonMemberNumberInt, which is cJSON_GetObjectItem followed by cJSON_IsNumber and valueint.
+n0098-date-int32.cx  This file holds the function dateInt32, which wraps seconds to int32 unix time, as the agents hold time: past 2038 the clock wraps to 1901.
+n0099-date-days-from-civil.cx  This file holds the function dateDaysFromCivil, which returns the days since 1970-01-01 of a date.
+n0100-date-civil.cx  This file holds the function dateCivil, which splits unixTime, int32 unix seconds, into its UTC date and time of day, as gmtime_r does, for times before 1970 too.
+n0101-date-two-digits.cx  This file holds the function dateTwoDigits, which prints value, 0 to 99, as two digits, as %02d does.
+n0102-date-format.cx  This file holds the function dateFormat, which prints the UTC date of unixTime as yymmdd, the one date format of the agents.
+n0103-date-format-timestamp.cx  This file holds the function dateFormatTimestamp, which prints unixTime in UTC as yymmdd hhmmss, the one timestamp format of the agents.
+n0104-date-parse-http.cx  This file holds the function dateParseHttp, which reads an HTTP Date header, which must be the IMF-fixdate of RFC 9110 section 5.6.7, "Sun, 06 Nov 1994 08:49:37 GMT", into int32 unix seconds, as date_parse_http of date_format.h does.
+n0105-text-bytes-truncate.cx  This file holds the function textBytesTruncate, which keeps the first limit bytes of s, as strncpy into a fixed buffer does.
+n0106-agent-model-conversation-entry.cx  This file holds the type AgentModelConversationEntry, the port of conversation_msg_t of json_util.h.
+n0107-agent-user-tool-definition.cx  This file holds the type AgentUserToolDefinition, a tool a person made with create_tool as the host mock keeps it.
+n0108-agent-state.cx  This file holds the type AgentState, the static state of agent.c and ratelimit.c, with the memory store and the user tools of the host mocks.
+n0109-agent-state-global.cx  This file holds the variable gAgentState, which is the one AgentState of the zclaw agent.
+n0110-agent-state-reset.cx  This file holds the function agentStateReset, which gives the state agent_test_reset and the static initializers give.
+n0111-memory-store-index-find.cx  This file holds the function memoryStoreIndexFind, which returns the index of a key in the store, or -1.
+n0112-memory-store-value-read.cx  This file holds the function memoryStoreValueRead, the port of memory_get of memory.h as mock_memory.c implements it.
+n0113-memory-store-value-write.cx  This file holds the function memoryStoreValueWrite, the port of memory_set of memory.h as mock_memory.c implements it.
+n0114-memory-store-entry-delete.cx  This file holds the function memoryStoreEntryDelete, the port of memory_delete of memory.h as mock_memory.c implements it.
+n0115-agent-chat-command-byte-whitespace.cx  This file holds the function agentChatCommandByteWhitespace, the port of is_whitespace_char of agent_commands.c.
+n0116-agent-chat-command-whitespace-skip.cx  This file holds the function agentChatCommandWhitespaceSkip, which returns a request without its leading white space.
+n0117-agent-chat-command-word-format.cx  This file holds the function agentChatCommandWordFormat, which returns the word after the slash of a command.
+n0118-agent-chat-command-match.cx  This file holds the function agentChatCommandMatch, the port of agent_is_command of agent_commands.c.
+n0119-agent-chat-command-slash-present.cx  This file holds the function agentChatCommandSlashPresent, the port of agent_is_slash_command of agent_commands.c.
+n0120-agent-chat-cron-trigger-present.cx  This file holds the function agentChatCronTriggerPresent, the port of agent_is_cron_trigger_message of agent_commands.c.
+n0121-agent-chat-local-admin-command-match.cx  This file holds the function agentChatLocalAdminCommandMatch, the port of is_local_admin_command of agent.c and local_admin_is_command of local_admin.c.
+n0122-agent-persona-word-format.cx  This file holds the function agentPersonaWordFormat, the port of agent_persona_name of agent_prompt.c.
+n0123-agent-persona-word-resolve.cx  This file holds the function agentPersonaWordResolve, the port of agent_parse_persona_name of agent_prompt.c.
+n0124-agent-persona-instruction-format.cx  This file holds the function agentPersonaInstructionFormat, the port of persona_instruction of agent_prompt.c.
+n0125-system-prompt-build.cx  This file holds the function systemPromptBuild, the port of agent_build_system_prompt and build_gpio_policy_summary of agent_prompt.c.
+n0126-rate-limit-window-update.cx  This file holds the function rateLimitWindowUpdate, the port of update_time_window of ratelimit.c.
+n0127-rate-limit-check.cx  This file holds the function rateLimitCheck, the port of ratelimit_check of ratelimit.c.
+n0128-rate-limit-request-record.cx  This file holds the function rateLimitRequestRecord, the port of ratelimit_record_request of ratelimit.c.
+n0129-agent-model-conversation-entry-role-word-format.cx  This file holds the function agentModelConversationEntryRoleWordFormat, which returns the role word of a history entry.
+n0130-agent-history-entry-append.cx  This file holds the function agentHistoryEntryAppend, the port of history_add of agent.c.
+n0131-agent-history-rollback.cx  This file holds the function agentHistoryRollback, the port of history_rollback_to of agent.c.
+n0132-agent-history-builtin-tool-call-present.cx  This file holds the function agentHistoryBuiltinToolCallPresent, the port of history_has_prior_tool_use of json_util.c.
+n0133-agent-builtin-tool-definition.cx  This file holds the type AgentBuiltinToolDefinition, the port of tool_def_t of tools.h without the execute pointer.
+n0134-agent-builtin-tool-definitions-build.cx  This file holds the function agentBuiltinToolDefinitionsBuild, which returns the built-in tools of builtin_tools.def in table order.
+n0135-agent-builtin-tool-call.cx  This file holds the type AgentBuiltinToolCall, the tool_use block of a model reply.
+n0136-model-request-body-build.cx  This file holds the function modelRequestBodyBuild, the port of build_anthropic_request of json_util.c.
+n0137-agent-model-reply.cx  This file holds the type AgentModelReply, the outputs of json_parse_response of json_util.c.
+n0138-model-reply-parse.cx  This file holds the function modelReplyParse, the port of json_parse_response and parse_anthropic_response of json_util.c.
+n0139-model-reply-fetch.cx  This file holds the function modelReplyFetch, the port of llm_request of llm.c for the anthropic backend.
+n0140-agent-builtin-tool-input-text-validate.cx  This file holds the function agentBuiltinToolInputTextValidate, the port of tools_validate_string_input of tools_common.c.
+n0141-agent-builtin-tool-memory-key-validate.cx  This file holds the function agentBuiltinToolMemoryKeyValidate, the port of tools_validate_nvs_key and tools_validate_user_memory_key of tools_common.c.
+n0142-memory-store-key-sensitive.cx  This file holds the function memoryStoreKeySensitive, the port of memory_keys_is_sensitive of memory_keys.c.
+n0143-agent-memory-store-operation-word-format.cx  This file holds the function agentMemoryStoreOperationWordFormat, which returns the verb a memory tool writes into its refusal of a system key.
+n0144-agent-builtin-tool-memory-key-check.cx  This file holds the function agentBuiltinToolMemoryKeyCheck, which checks the key of a memory tool as each handler of tools_memory.c does.
+n0145-agent-builtin-tool-memory-set-run.cx  This file holds the function agentBuiltinToolMemorySetRun, the port of tools_memory_set_handler of tools_memory.c.
+n0146-agent-builtin-tool-memory-get-run.cx  This file holds the function agentBuiltinToolMemoryGetRun, the port of tools_memory_get_handler of tools_memory.c.
+n0147-agent-builtin-tool-memory-delete-run.cx  This file holds the function agentBuiltinToolMemoryDeleteRun, the port of tools_memory_delete_handler of tools_memory.c.
+n0148-agent-persona-canonical-resolve.cx  This file holds the function agentPersonaCanonicalResolve, the port of canonicalize_persona_name of tools_persona.c.
+n0149-agent-builtin-tool-set-persona-run.cx  This file holds the function agentBuiltinToolSetPersonaRun, the port of tools_set_persona_handler of tools_persona.c.
+n0150-agent-builtin-tool-get-persona-run.cx  This file holds the function agentBuiltinToolGetPersonaRun, the port of tools_get_persona_handler and load_current_persona of tools_persona.c.
+n0151-agent-builtin-tool-reset-persona-run.cx  This file holds the function agentBuiltinToolResetPersonaRun, the port of tools_reset_persona_handler of tools_persona.c.
+n0152-agent-builtin-tool-delay-run.cx  This file holds the function agentBuiltinToolDelayRun, the port of tools_delay_handler of tools_gpio.c.
+n0153-agent-builtin-tool-get-version-run.cx  This file holds the function agentBuiltinToolGetVersionRun, the port of tools_get_version_handler of tools_system.c.
+n0154-agent-builtin-tool-get-health-run.cx  This file holds the function agentBuiltinToolGetHealthRun, the port of tools_get_health_handler of tools_system.c.
+n0155-agent-builtin-tool-create-tool-run.cx  This file holds the function agentBuiltinToolCreateToolRun, the port of tools_create_tool_handler of tools_system.c with user_tools_create of the host mock.
+n0156-agent-builtin-tool-list-user-tools-run.cx  This file holds the function agentBuiltinToolListUserToolsRun, the port of tools_list_user_tools_handler of tools_system.c.
+n0157-agent-builtin-tool-delete-user-tool-run.cx  This file holds the function agentBuiltinToolDeleteUserToolRun, the port of tools_delete_user_tool_handler of tools_system.c.
+n0158-agent-builtin-tool-unavailable-output-format.cx  This file holds the function agentBuiltinToolUnavailableOutputFormat, the output of a built-in tool the port does not implement.
+n0159-agent-builtin-tool-kind-resolve.cx  This file holds the function agentBuiltinToolKindResolve, which returns the kind of the tool a name names.
+n0160-agent-builtin-tool-call-run.cx  This file holds the function agentBuiltinToolCallRun, the port of tools_execute of tools.c.
+n0161-agent-chat-reply-push.cx  This file holds the function agentChatReplyPush, the port of send_response of agent.c with the queues the host harness drains.
+n0162-agent-chat-help-reply-push.cx  This file holds the function agentChatHelpReplyPush, the port of handle_start_command of agent.c.
+n0163-agent-chat-settings-reply-push.cx  This file holds the function agentChatSettingsReplyPush, the port of handle_settings_command of agent.c.
+n0164-agent-model-reply-builtin-tool-call-run.cx  This file holds the function agentModelReplyBuiltinToolCallRun, the tool step of the round loop of process_message of agent.c.
+n0165-agent-model-turn-run.cx  This file holds the function agentModelTurnRun, the model part of process_message of agent.c.
+n0166-agent-chat-user-request-answer.cx  This file holds the function agentChatUserRequestAnswer, the port of process_message of agent.c.
+n0167-agent-loop-run.cx  This file holds the function agentLoopRun, the port of agent_task of agent.c, which returns when the input queue is empty.
+n0168-main.cx  This file holds the function main, which sets up the host calls, runs the agent loop and finishes the host calls.

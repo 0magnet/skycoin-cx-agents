@@ -151,7 +151,7 @@ brackets); everything else is UNMEASURED.
     strings in the core, not speed.
  7  Preallocated body buffer. Steps cannot show it (one Concatenation is
     one step); UNMEASURED in wall time on its own.
- 1, 10, 12  joinStrings and the content builders: size once, copy into
+ 1, 10, 12  textJoin and the content builders: size once, copy into
     one buffer. UNMEASURED.
  2  Escape into a byte buffer with a switch on the byte, no
     replacement str per byte. Part of the 240493 steps of [system];
@@ -295,7 +295,7 @@ when the model is reached in JSON. The agent core holds typed records.
     in run-tests.cx.
  6  Lines codec in the agent and in backendstore, with the oracle test
     over every recorded request.
- 7  Byte buffer escape and joinStrings, key ids in the JSON layer
+ 7  Byte buffer escape and textJoin, key ids in the JSON layer
     (string sites 1 to 4, 8), measured again with json-bench.sh.
  8  Code tool input as typed arguments to ++tool-command (JSON sites
     17, 18; needs a matching change in backendstore tool).

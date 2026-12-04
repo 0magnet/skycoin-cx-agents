@@ -7,7 +7,7 @@ func tuiAgentTurn(text str) { global gTuiState, gHostCallState, TuiCodeDim, Mimi
 	gTuiState.turns = gTuiState.turns + 1
 	gTuiState.turnModelRounds = 0
 	var lines []AgentHostCallRecordingEscapedText
-	lines = append(lines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: joinStrings([]str{MimiChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", recordingFieldEscape(text)})})
+	lines = append(lines, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: textJoin([]str{MimiChatChannelTelegram.AgentChatChannelNameStr, "\t1\t", recordingFieldEscape(text)})})
 	gHostCallState.userRequestLines = lines
 	gHostCallState.userRequestLineIndex = 0
 	userRequest, found := agentChatUserRequestTake()
@@ -16,5 +16,5 @@ func tuiAgentTurn(text str) { global gTuiState, gHostCallState, TuiCodeDim, Mimi
 		return
 	}
 	agentChatUserRequestAnswer(agentChatUserRequestFit(userRequest), agentBuiltinToolsJsonBuild(agentBuiltinToolDefinitionsBuild()))
-	tuiPrint(TuiCodeDim, joinStrings([]str{"turn ", i32.str(gTuiState.turns), " done after ", i32.str(gTuiState.turnModelRounds), " model rounds"}))
+	tuiPrint(TuiCodeDim, textJoin([]str{"turn ", i32.str(gTuiState.turns), " done after ", i32.str(gTuiState.turnModelRounds), " model rounds"}))
 }

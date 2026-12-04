@@ -8,7 +8,7 @@ import "sys/string"
 func tuiActivityShow(status i32, reply str) { global gTuiState, TuiCodeCyan, JsonKindArray
 	gTuiState.modelRounds = gTuiState.modelRounds + 1
 	gTuiState.turnModelRounds = gTuiState.turnModelRounds + 1
-	var prefix str = joinStrings([]str{"  . model round ", i32.str(gTuiState.turnModelRounds), ": status ", i32.str(status)})
+	var prefix str = textJoin([]str{"  . model round ", i32.str(gTuiState.turnModelRounds), ": status ", i32.str(status)})
 	if status != 200 {
 		tuiPrint(TuiCodeCyan, prefix)
 		return
@@ -40,7 +40,7 @@ func tuiActivityShow(status i32, reply str) { global gTuiState, TuiCodeCyan, Jso
 			if string.ByteLength(input) > 120 {
 				input = string.Concatenation(string.SubstringByByteRange(input, 0, 117), "...")
 			}
-			tuiPrint(TuiCodeCyan, joinStrings([]str{"    tool ", name, " ", input}))
+			tuiPrint(TuiCodeCyan, textJoin([]str{"    tool ", name, " ", input}))
 		}
 		block = tree.nodes[block].next
 	}

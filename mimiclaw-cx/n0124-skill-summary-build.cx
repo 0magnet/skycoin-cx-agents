@@ -1,0 +1,37 @@
+package main
+
+import "sys/string"
+
+// Port of skill_loader_build_summary of skills/skill_loader.c. The summary
+// is cut at size - 1 bytes; past that the C code writes beyond its buffer,
+// which no test reaches.
+func skillSummaryBuild(size i32) (summary AgentSkillSummaryText) {
+	var text str = ""
+	paths, found := directoryList()
+	if !found {
+		summary.AgentSkillSummaryTextStr = text
+		return
+	}
+	for i := 0; i < len(paths); i++ {
+		var path str = paths[i].AgentFileSystemPathSandboxTextStr
+		var pathLength i32 = string.ByteLength(path)
+		var full bool = string.ByteLength(text) >= size - 1
+		var matches bool = !full && string.ByteIndexOfFirstSubstring(path, "/spiffs/skills/") == 0 && pathLength >= 19
+		if matches {
+			matches = string.EqualityByByteValue(string.SubstringByByteRange(path, pathLength - 3, pathLength), ".md")
+		}
+		if matches {
+			content, opened := fileRead(paths[i])
+			firstLine, afterFirst, lineFound := skillFileLineRead(content.AgentFileSystemFileContentTextStr, 0, 128)
+			if opened && lineFound {
+				var title AgentSkillTitleText = skillTitleExtract(firstLine, 64)
+				var description AgentSkillDescriptionText = skillDescriptionExtract(content.AgentFileSystemFileContentTextStr, afterFirst, 256)
+				text = string.Concatenation(text, textJoin([]str{"- **", title.AgentSkillTitleTextStr, "**: ", description.AgentSkillDescriptionTextStr, " (read with: read_file ", path, ")\n"}))
+				if string.ByteLength(text) > size - 1 {
+					text = string.SubstringByByteRange(text, 0, size - 1)
+				}
+			}
+		}
+	}
+	summary.AgentSkillSummaryTextStr = text
+}

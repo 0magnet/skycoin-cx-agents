@@ -6,7 +6,7 @@ import "sys/os"
 func tuiFileRun(path str) { global TuiCodeRed
 	source, found := os.ReadAllText(path)
 	if !found {
-		tuiPrint(TuiCodeRed, joinStrings([]str{"cannot read ", path}))
+		tuiPrint(TuiCodeRed, textJoin([]str{"cannot read ", path}))
 		return
 	}
 	tuiSourceRun(path, source)

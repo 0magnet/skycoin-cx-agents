@@ -1,0 +1,19 @@
+package main
+
+import "sys/string"
+
+// message_bus_push_outbound as the host harness implements it: every
+// reply is printed, and the printed text is the agent's output.
+// One-shot mode keeps them for the transcript and the last one as the report.
+func agentChatReplyPush(channel AgentChatChannelName, conversationIdentifier AgentChatConversationIdentifier, content AgentChatReplyText) { global gHostCallState, agentExecutionErrorReply
+	var header AgentChatReplyHeaderText = AgentChatReplyHeaderText{AgentChatReplyHeaderTextStr: textJoin([]str{"--- outbound channel=", channel.AgentChatChannelNameStr, " chat_id=", conversationIdentifier.AgentChatConversationIdentifierStr, " bytes=", i32.str(string.ByteLength(content.AgentChatReplyTextStr))})}
+	if gHostCallState.oneShot {
+		gHostCallState.transcript.AgentChatTranscriptTextStr = textJoin([]str{gHostCallState.transcript.AgentChatTranscriptTextStr, header.AgentChatReplyHeaderTextStr, "\n", content.AgentChatReplyTextStr, "\n"})
+		gHostCallState.oneShotReply = content
+		// string on hot path: error state found by comparing the reply text; have the caller pass a failed flag
+		gHostCallState.oneShotFailed = string.EqualityByByteValue(content.AgentChatReplyTextStr, agentExecutionErrorReply.AgentChatReplyTextStr)
+		return
+	}
+	string.PrintLine(header.AgentChatReplyHeaderTextStr)
+	string.PrintLine(content.AgentChatReplyTextStr)
+}

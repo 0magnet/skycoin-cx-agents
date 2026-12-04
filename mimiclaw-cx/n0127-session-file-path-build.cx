@@ -1,0 +1,6 @@
+package main
+
+// Port of session_path of memory/session_mgr.c.
+func sessionFilePathBuild(conversationIdentifier AgentChatConversationIdentifier) (path AgentFileSystemPathSandboxText) { global MimiSessionDirectoryPath
+	path.AgentFileSystemPathSandboxTextStr = textJoin([]str{MimiSessionDirectoryPath.AgentFileSystemPathSandboxTextStr, "/tg_", conversationIdentifier.AgentChatConversationIdentifierStr, ".jsonl"})
+}

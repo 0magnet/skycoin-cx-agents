@@ -1,0 +1,18 @@
+package main
+
+import "sys/string"
+
+// textLinesSplit splits text at newlines and drops empty lines. The other
+// agents hold it in their port, cx-agent takes it from the TUI and builds
+// it on textLineRead.
+func textLinesSplit(text str) (lines []str) {
+	var length i32 = string.ByteLength(text)
+	var start i32 = 0
+	for start < length {
+		line, next := textLineRead(text, start)
+		start = next
+		if string.ByteLength(line) > 0 {
+			lines = append(lines, line)
+		}
+	}
+}

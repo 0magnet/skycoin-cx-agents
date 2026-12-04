@@ -8,7 +8,7 @@ import "sys/string"
 func tuiRoundShow(model *AgentModelExchange, tools *AgentBuiltinToolSet) { global gTuiState, TuiCodeCyan
 	gTuiState.modelRounds = gTuiState.modelRounds + 1
 	gTuiState.turnModelRounds = gTuiState.turnModelRounds + 1
-	var line str = joinStrings([]str{"  . model round ", i32.str(gTuiState.turnModelRounds), ": status ", i32.str(model.replyHttpStatus)})
+	var line str = textJoin([]str{"  . model round ", i32.str(gTuiState.turnModelRounds), ": status ", i32.str(model.replyHttpStatus)})
 	if model.replyHttpStatus != 200 {
 		tuiPrint(TuiCodeCyan, line)
 		return
@@ -22,7 +22,7 @@ func tuiRoundShow(model *AgentModelExchange, tools *AgentBuiltinToolSet) { globa
 	} else if stop == ReplyStopReasonMaxTokens {
 		reason = "max_tokens"
 	}
-	tuiPrint(TuiCodeCyan, joinStrings([]str{line, ", ", reason}))
+	tuiPrint(TuiCodeCyan, textJoin([]str{line, ", ", reason}))
 	if stop != ReplyStopReasonToolUse {
 		return
 	}
@@ -31,8 +31,8 @@ func tuiRoundShow(model *AgentModelExchange, tools *AgentBuiltinToolSet) { globa
 		var index i32 = tools.replyCallStart + callOffset
 		var input str = tools.calls[index].inputJson.AgentBuiltinToolCallInputJsonTextStr
 		if string.ByteLength(input) > 120 {
-			input = joinStrings([]str{string.SubstringByByteRange(input, 0, 117), "..."})
+			input = textJoin([]str{string.SubstringByByteRange(input, 0, 117), "..."})
 		}
-		tuiPrint(TuiCodeCyan, joinStrings([]str{"    tool ", tools.calls[index].name.AgentBuiltinToolIdentifierNameStr, " ", input}))
+		tuiPrint(TuiCodeCyan, textJoin([]str{"    tool ", tools.calls[index].name.AgentBuiltinToolIdentifierNameStr, " ", input}))
 	}
 }

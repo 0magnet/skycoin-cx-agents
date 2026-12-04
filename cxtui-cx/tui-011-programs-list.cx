@@ -7,7 +7,7 @@ import "sys/string"
 // root whose names end in .cx.txt.
 func tuiProgramsList() { global TuiCodeDim
 	listing, listed := os.DirectoryList(".")
-	var lines []str = splitLines(listing)
+	var lines []str = textLinesSplit(listing)
 	var count i32 = 0
 	for i := 0; i < len(lines); i++ {
 		var name str = lines[i]

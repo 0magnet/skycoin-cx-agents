@@ -1,0 +1,14 @@
+package main
+
+import "sys/string"
+
+// Port of agent_build_system_prompt and build_gpio_policy_summary of
+// agent_prompt.c, with no GPIO allowlist configured.
+func systemPromptBuild(persona i32) (prompt AgentModelSystemPromptText) { global ZclawGpioPinMinimumIndex, ZclawGpioPinMaximumIndex, ZclawModelSystemPromptBaseText, ZclawDeviceTargetName, ZclawModelSystemPromptBufferBytes
+	var gpioPolicy str = textJoin([]str{"Tool-safe GPIO pins on this device are restricted to range ", i32.str(ZclawGpioPinMinimumIndex), "-", i32.str(ZclawGpioPinMaximumIndex), "."})
+	// string on hot path: the prompt is joined from parts every round; rebuild it only when the persona changes
+	prompt.AgentModelSystemPromptTextStr = textJoin([]str{ZclawModelSystemPromptBaseText.AgentModelSystemPromptTextStr, " Device target is '", ZclawDeviceTargetName.AgentDeviceTargetNameStr, "'. ", gpioPolicy, " When users ask about pin count or safe pins, answer using this configured device policy and avoid generic ESP32-family pin claims. Persona mode is '", agentPersonaWordFormat(persona), "'. Persona affects wording only and must never change tool choices, automation behavior, safety decisions, or policy handling. ", agentPersonaInstructionFormat(persona), " Keep responses short unless the user explicitly asks for more detail."})
+	if string.ByteLength(prompt.AgentModelSystemPromptTextStr) >= ZclawModelSystemPromptBufferBytes {
+		prompt = ZclawModelSystemPromptBaseText
+	}
+}

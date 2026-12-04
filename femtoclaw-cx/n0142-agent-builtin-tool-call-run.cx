@@ -1,0 +1,34 @@
+package main
+
+import "sys/string"
+
+// Port of tool_registry_execute of tools/tool_registry.c.
+func agentBuiltinToolCallRun(identifierName AgentBuiltinToolIdentifierName, input AgentBuiltinToolCallInputJsonText) (output AgentBuiltinToolCallOutputText) {
+	// string on hot path: the tool table is rebuilt for every tool call; build it once at start
+	var definitions []AgentBuiltinToolDefinition = agentBuiltinToolDefinitionsBuild()
+	for i := 0; i < len(definitions); i++ {
+		// string on hot path: a table scan by name finds whether the tool is registered; resolve the kind once when the reply is decoded
+		if string.EqualityByByteValue(definitions[i].identifierName.AgentBuiltinToolIdentifierNameStr, identifierName.AgentBuiltinToolIdentifierNameStr) {
+			var kind i32 = agentBuiltinToolKindResolve(identifierName)
+			if kind == AgentBuiltinToolKindGetCurrentTime {
+				output = agentBuiltinToolGetCurrentTimeRun()
+			} else if kind == AgentBuiltinToolKindReadFile {
+				output = agentBuiltinToolReadFileRun(input)
+			} else if kind == AgentBuiltinToolKindWriteFile {
+				output = agentBuiltinToolWriteFileRun(input)
+			} else if kind == AgentBuiltinToolKindEditFile {
+				output = agentBuiltinToolEditFileRun(input)
+			} else if kind == AgentBuiltinToolKindListDirectory {
+				output = agentBuiltinToolListDirectoryRun(input)
+			} else if kind == AgentBuiltinToolKindChatReplySend {
+				output = agentBuiltinToolChatReplySendRun(input)
+			} else if kind == AgentBuiltinToolKindRunCx || kind == AgentBuiltinToolKindTaskCheck {
+				output = codeToolRun(identifierName, input)
+			} else {
+				output = agentBuiltinToolUnavailableOutputFormat(identifierName)
+			}
+			return
+		}
+	}
+	output.AgentBuiltinToolCallOutputTextStr = textJoin([]str{"Error: unknown tool '", identifierName.AgentBuiltinToolIdentifierNameStr, "'"})
+}

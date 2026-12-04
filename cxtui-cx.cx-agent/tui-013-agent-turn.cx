@@ -29,5 +29,5 @@ func tuiAgentTurn(text str) { global gTuiState, gAgentState, TuiCodeDim
 		agentExecutionReplyPush(state)
 		state.outbound.Render(false)
 	}
-	tuiPrint(TuiCodeDim, joinStrings([]str{"turn ", i32.str(gTuiState.turns), " done after ", i32.str(gTuiState.turnModelRounds), " model rounds"}))
+	tuiPrint(TuiCodeDim, textJoin([]str{"turn ", i32.str(gTuiState.turns), " done after ", i32.str(gTuiState.turnModelRounds), " model rounds"}))
 }

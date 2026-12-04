@@ -9,7 +9,7 @@ import "sys/time"
 func tuiRun(agentName str) { global gTuiState, TuiCodeBold, TuiCodeDim, TuiCodeClear
 	gTuiState.agentName = agentName
 	gTuiState.startNano = time.UnixNano()
-	tuiPrint(TuiCodeBold, joinStrings([]str{"cx-tui, chatting with ", agentName}))
+	tuiPrint(TuiCodeBold, textJoin([]str{"cx-tui, chatting with ", agentName}))
 	tuiPrint(TuiCodeDim, "enter a message, or /help")
 	tuiPrompt("you>")
 	line, found := tuiLineRead()
@@ -31,5 +31,5 @@ func tuiRun(agentName str) { global gTuiState, TuiCodeBold, TuiCodeDim, TuiCodeC
 		line, found = tuiLineRead()
 	}
 	tuiAgentEnd()
-	tuiPrint(TuiCodeDim, joinStrings([]str{"\nsession ended after ", i32.str(gTuiState.turns), " turns and ", i32.str(gTuiState.modelRounds), " model rounds"}))
+	tuiPrint(TuiCodeDim, textJoin([]str{"\nsession ended after ", i32.str(gTuiState.turns), " turns and ", i32.str(gTuiState.modelRounds), " model rounds"}))
 }
