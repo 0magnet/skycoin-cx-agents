@@ -1,0 +1,13 @@
+package main
+
+// AgentChatTurnDef is one turn, the agent answering one user request: the
+// request, the HTTP calls to the LLM so far, whether it failed, where its
+// entries start in the conversation order, and the reply of its last call
+// while that reply is live.
+type AgentChatTurnDef struct {
+	userRequestGid AgentChatUserRequestGid
+	llmHttpCallCount i32
+	failed bool
+	conversationEntryFirstIndex i32
+	llmReplyGid AgentLlmReplyGid
+}

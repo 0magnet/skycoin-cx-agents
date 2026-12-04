@@ -1,0 +1,7 @@
+package main
+
+// agentGidCompose builds the i64 of a Gid from its type tag, generation and
+// slot.
+func agentGidCompose(typeTag i64, generation i32, index i32) (gidValue i64) {
+	gidValue = (typeTag << AgentGidTypeTagShift) | (i32.i64(generation) << AgentGidGenerationShift) | i32.i64(index)
+}

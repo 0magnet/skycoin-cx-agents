@@ -1,0 +1,19 @@
+package main
+
+import "sys/time"
+
+// agentExecutionSetup reads the settings, builds the tables and the request
+// prefix once, and has AgentStorage load the recording or the inbound
+// messages. main calls agentStateInit before it.
+func agentExecutionSetup(state *AgentState) {
+	agentSettingsRead(&state.settings)
+	state.fileSystem.backing = AgentFileSystemBackingDisk
+	state.model.runStartNano = time.UnixNano()
+	state.model.lastRoundEndNano = state.model.runStartNano
+	state.recording.KindNamesSet()
+	state.model.TablesBuild()
+	state.tools.DefinitionsSet(&state.builtinToolDefinitionMgn, state.settings.codeToolRunCx, state.settings.codeToolCheck)
+	state.model.PrefixBuild(&state.settings, &state.builtinToolDefinitionMgn)
+	agentStorageLoad(state)
+	state.execution.phase = AgentExecutionPhaseInputPoll
+}

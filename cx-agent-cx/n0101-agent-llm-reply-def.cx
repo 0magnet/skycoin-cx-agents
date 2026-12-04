@@ -1,0 +1,14 @@
+package main
+
+// AgentLlmReplyDef is the reply of one HTTP call to the LLM: the status,
+// why the LLM stopped, its text, its content blocks as it sent them, which
+// the next request echoes back, and the tool calls it asked for, in order.
+// The reply owns its calls until a tool calls entry takes them.
+type AgentLlmReplyDef struct {
+	httpStatusCode i32
+	stopReasonCode i32
+	outputText AgentModelOutputText
+	contentBlocksEchoJsonText AgentModelResponseJsonText
+	builtinToolCallGids [16]AgentBuiltinToolCallGid
+	builtinToolCallCount i32
+}

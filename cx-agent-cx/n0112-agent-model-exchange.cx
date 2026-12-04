@@ -1,0 +1,549 @@
+package main
+
+import "sys/string"
+import "sys/osproc"
+import "sys/time"
+
+// AgentModelExchange is the path to the model, the only place that reads
+// or writes JSON. It keeps the request prefix, encodes every conversation
+// entry once into the entry, in wire form and in recording form, and
+// decodes each reply in one pass into an AgentLlmReplyDef: its content
+// blocks as the model sent them, which the assistant entry sends back
+// unchanged, and its tool calls, each with its id as the reply quoted it.
+//
+// The request is an Anthropic Messages request. The system prompt and the
+// tool schemas are escaped once at start, each message once when it is
+// added, and a round only joins the pieces. The reply is read in one pass
+// a byte at a time with an explicit stack, so there is no recursion; the
+// body of each string is skipped with one find per closing quote. Keys
+// become ReplyKey ids as they are read, and the values the agent needs
+// are kept as byte ranges until their block closes. The reply is passed
+// by pointer along the parse.
+type AgentModelExchange struct {
+	prefixWire AgentModelRequestJsonText
+	prefixRecording AgentHostCallRecordingEscapedText
+	modelRequestRecordingPrefix AgentHostCallRecordingEscapedText
+	textByteTable []str
+	jsonControlBytes []str
+	jsonControlEscape []str
+	replyParseState ReplyParseState
+	runStartNano i64
+	lastRoundEndNano i64
+}
+
+// Utf8Encode encodes one code point as UTF-8.
+func (model *AgentModelExchange) Utf8Encode(point i32) (text str) {
+	if point < 128 {
+		text = model.textByteTable[point]
+	} else if point < 2048 {
+		text = string.Concatenation(model.textByteTable[192 + point / 64], model.textByteTable[128 + point % 64])
+	} else if point < 65536 {
+		text = textJoin([]str{model.textByteTable[224 + point / 4096], model.textByteTable[128 + (point / 64) % 64], model.textByteTable[128 + point % 64]})
+	} else {
+		text = textJoin([]str{model.textByteTable[240 + point / 262144], model.textByteTable[128 + (point / 4096) % 64], model.textByteTable[128 + (point / 64) % 64], model.textByteTable[128 + point % 64]})
+	}
+}
+
+// JsonDecode returns the text of the JSON string body from start to end of
+// reply. A body without a backslash is the text as it is.
+func (model *AgentModelExchange) JsonDecode(reply *AgentModelResponseJsonText, bytes []ui8, start i32, end i32) (text str) {
+	var rest str = string.SubstringByByteRange(reply.AgentModelResponseJsonTextStr, start, end)
+	var at i32 = string.ByteIndexOfFirstSubstring(rest, "\\")
+	text = rest
+	if at < 0 {
+		return
+	}
+	text = ""
+	var restStart i32 = start
+	for at >= 0 {
+		text = string.Concatenation(text, string.SubstringByByteRange(rest, 0, at))
+		var code ui8 = bytes[restStart + at + 1]
+		var used i32 = 2
+		if code == 110UB {
+			text = string.Concatenation(text, "\n")
+		} else if code == 116UB {
+			text = string.Concatenation(text, "\t")
+		} else if code == 114UB {
+			text = string.Concatenation(text, "\r")
+		} else if code == 98UB {
+			text = string.Concatenation(text, "\010")
+		} else if code == 102UB {
+			text = string.Concatenation(text, "\014")
+		} else if code == 117UB {
+			var point i32 = replyHexFourParse(bytes, restStart + at + 2)
+			used = 6
+			if point < 0 {
+				point = 65533
+			}
+			if point >= 55296 && point < 56320 && restStart + at + 12 <= end && bytes[restStart + at + 6] == 92UB && bytes[restStart + at + 7] == 117UB {
+				var low i32 = replyHexFourParse(bytes, restStart + at + 8)
+				if low >= 56320 && low < 57344 {
+					point = 65536 + (point - 55296) * 1024 + (low - 56320)
+					used = 12
+				}
+			}
+			text = string.Concatenation(text, model.Utf8Encode(point))
+		} else {
+			text = string.Concatenation(text, model.textByteTable[ui8.i32(code)])
+		}
+		rest = string.SubstringByByteRange(rest, at + used, string.ByteLength(rest))
+		restStart = restStart + at + used
+		at = string.ByteIndexOfFirstSubstring(rest, "\\")
+	}
+	text = string.Concatenation(text, rest)
+}
+
+// BlockReset clears the values of the content block that starts at start.
+func (model *AgentModelExchange) BlockReset(start i32) {
+	model.replyParseState.blockStart = start
+	model.replyParseState.blockKind = ReplyBlockKindOther
+	model.replyParseState.inputStart = 0 - 1
+	model.replyParseState.inputEnd = 0 - 1
+	for keyIndex := 0; keyIndex < ReplyKeyCount; keyIndex++ {
+		model.replyParseState.valuePresent[keyIndex] = false
+	}
+}
+
+// ValueKeep keeps the range of the string value of key.
+func (model *AgentModelExchange) ValueKeep(key i32, start i32, end i32) {
+	model.replyParseState.valueStarts[key] = start
+	model.replyParseState.valueEnds[key] = end
+	model.replyParseState.valuePresent[key] = true
+}
+
+// ValueDecode decodes the kept value of key, or "" when there is none.
+func (model *AgentModelExchange) ValueDecode(reply *AgentModelResponseJsonText, bytes []ui8, key i32) (text str) {
+	text = ""
+	if model.replyParseState.valuePresent[key] {
+		text = model.JsonDecode(reply, bytes, model.replyParseState.valueStarts[key], model.replyParseState.valueEnds[key])
+	}
+}
+
+// BlockCommit takes the content block that ends at end into parsed: its
+// raw JSON for the assistant message, its text, or its tool call with the
+// arguments decoded once. It returns false when the calls are full.
+func (model *AgentModelExchange) BlockCommit(reply *AgentModelResponseJsonText, bytes []ui8, end i32, parsed *AgentLlmReplyDef, tools *AgentBuiltinToolSet, calls *AgentBuiltinToolCallMgn, definitions *AgentBuiltinToolDefinitionMgn) (kept bool) {
+	kept = true
+	var raw AgentModelResponseJsonText = AgentModelResponseJsonText{AgentModelResponseJsonTextStr: string.SubstringByByteRange(reply.AgentModelResponseJsonTextStr, model.replyParseState.blockStart, end + 1)}
+	if string.ByteLength(parsed.contentBlocksEchoJsonText.AgentModelResponseJsonTextStr) > 0 {
+		parsed.contentBlocksEchoJsonText.AgentModelResponseJsonTextStr = string.Concatenation(parsed.contentBlocksEchoJsonText.AgentModelResponseJsonTextStr, ",")
+	}
+	parsed.contentBlocksEchoJsonText.AgentModelResponseJsonTextStr = string.Concatenation(parsed.contentBlocksEchoJsonText.AgentModelResponseJsonTextStr, raw.AgentModelResponseJsonTextStr)
+	var kind i32 = model.replyParseState.blockKind
+	if kind == ReplyBlockKindText {
+		parsed.outputText.AgentModelOutputTextStr = string.Concatenation(parsed.outputText.AgentModelOutputTextStr, model.ValueDecode(reply, bytes, ReplyKeyText))
+		return
+	}
+	if kind != ReplyBlockKindToolUse {
+		return
+	}
+	if parsed.builtinToolCallCount >= AgentBuiltinToolCallsPerReplyLimit {
+		kept = false
+		return
+	}
+	reserved, gid := tools.CallReserve(calls)
+	if !reserved {
+		kept = false
+		return
+	}
+	parsed.builtinToolCallGids[parsed.builtinToolCallCount] = gid
+	parsed.builtinToolCallCount = parsed.builtinToolCallCount + 1
+	var call *AgentBuiltinToolCallDef = calls.Get(gid)
+	var name AgentBuiltinToolIdentifierName = AgentBuiltinToolIdentifierName{AgentBuiltinToolIdentifierNameStr: model.ValueDecode(reply, bytes, ReplyKeyName)}
+	call.name = name
+	call.kindCode = tools.KindResolve(definitions, name)
+	call.identifier.AgentBuiltinToolCallIdentifierStr = "\"\""
+	if model.replyParseState.valuePresent[ReplyKeyId] {
+		call.identifier.AgentBuiltinToolCallIdentifierStr = string.SubstringByByteRange(reply.AgentModelResponseJsonTextStr, model.replyParseState.valueStarts[ReplyKeyId] - 1, model.replyParseState.valueEnds[ReplyKeyId] + 1)
+	}
+	if model.replyParseState.inputStart >= 0 && model.replyParseState.inputEnd >= 0 {
+		call.inputJson.AgentBuiltinToolCallInputJsonTextStr = string.SubstringByByteRange(reply.AgentModelResponseJsonTextStr, model.replyParseState.inputStart, model.replyParseState.inputEnd + 1)
+	}
+	call.pathPresent = model.replyParseState.valuePresent[ReplyKeyPath]
+	call.path.AgentFileSystemPathSandboxTextStr = model.ValueDecode(reply, bytes, ReplyKeyPath)
+	call.fileContentPresent = model.replyParseState.valuePresent[ReplyKeyFileContent]
+	call.fileContent.AgentFileSystemFileContentTextStr = model.ValueDecode(reply, bytes, ReplyKeyFileContent)
+	call.oldTextPresent = model.replyParseState.valuePresent[ReplyKeyOldString]
+	call.oldText.AgentFileSystemEditSearchTextStr = model.ValueDecode(reply, bytes, ReplyKeyOldString)
+	call.newTextPresent = model.replyParseState.valuePresent[ReplyKeyNewString]
+	call.newText.AgentFileSystemEditReplacementTextStr = model.ValueDecode(reply, bytes, ReplyKeyNewString)
+	call.listPrefixPresent = model.replyParseState.valuePresent[ReplyKeyPrefix]
+	call.listPrefix.AgentFileSystemPathSandboxTextStr = model.ValueDecode(reply, bytes, ReplyKeyPrefix)
+}
+
+// StringValueTake takes a string value at depth: the stop reason, a field of
+// a content block or an argument of a tool input.
+func (model *AgentModelExchange) StringValueTake(reply *AgentModelResponseJsonText, parsed *AgentLlmReplyDef, depth i32, inBlock bool, inInput bool, start i32, end i32) {
+	var key i32 = model.replyParseState.containerKeys[depth]
+	var length i32 = end - start
+	if depth == 1 && key == ReplyKeyStopReason {
+		// string on hot path: the stop reason and the block type are compared once per reply and block, and are kinds after that
+		var reason str = string.SubstringByByteRange(reply.AgentModelResponseJsonTextStr, start, end)
+		parsed.stopReasonCode = ReplyStopReasonOther
+		if length == 8 && string.EqualityByByteValue(reason, "end_turn") {
+			parsed.stopReasonCode = ReplyStopReasonEndTurn
+		} else if length == 8 && string.EqualityByByteValue(reason, "tool_use") {
+			parsed.stopReasonCode = ReplyStopReasonToolUse
+		} else if length == 10 && string.EqualityByByteValue(reason, "max_tokens") {
+			parsed.stopReasonCode = ReplyStopReasonMaxTokens
+		}
+		return
+	}
+	if depth == 3 && inBlock {
+		if key == ReplyKeyType {
+			var blockType str = string.SubstringByByteRange(reply.AgentModelResponseJsonTextStr, start, end)
+			if length == 4 && string.EqualityByByteValue(blockType, "text") {
+				model.replyParseState.blockKind = ReplyBlockKindText
+			} else if length == 8 && string.EqualityByByteValue(blockType, "tool_use") {
+				model.replyParseState.blockKind = ReplyBlockKindToolUse
+			}
+		} else if key == ReplyKeyText || key == ReplyKeyId || key == ReplyKeyName {
+			model.ValueKeep(key, start, end)
+		}
+		return
+	}
+	if depth == 4 && inInput && key != ReplyKeyOther {
+		model.ValueKeep(key, start, end)
+	}
+}
+
+// ReplyParse reads reply in one pass into replyParsed: the stop reason, the
+// text, the content blocks for the assistant message and the tool calls.
+// It returns false on a reply that is not valid JSON of the expected shape,
+// and the calls taken so far stay in replyParsed for the caller to release.
+func (model *AgentModelExchange) ReplyParse(reply *AgentModelResponseJsonText, replyParsed *AgentLlmReplyDef, tools *AgentBuiltinToolSet, calls *AgentBuiltinToolCallMgn, definitions *AgentBuiltinToolDefinitionMgn) (parsed bool) {
+	var bytes []ui8 = string.BytesOfString(reply.AgentModelResponseJsonTextStr)
+	var length i32 = len(bytes)
+	var depth i32 = 0
+	var expectKey bool = false
+	var rootSeen bool = false
+	var inContent bool = false
+	var inInput bool = false
+	var position i32 = 0
+	parsed = false
+	replyParsed.stopReasonCode = ReplyStopReasonOther
+	replyParsed.outputText.AgentModelOutputTextStr = ""
+	replyParsed.contentBlocksEchoJsonText.AgentModelResponseJsonTextStr = ""
+	replyParsed.builtinToolCallCount = 0
+	for position < length {
+		var current ui8 = bytes[position]
+		if current == 34UB {
+			var end i32 = replyStringEndFind(reply, bytes, position + 1)
+			if end < 0 {
+				return
+			}
+			if expectKey {
+				model.replyParseState.containerKeys[depth] = replyKeyResolve(reply, position + 1, end, depth, inInput)
+				expectKey = false
+			} else if depth > 0 {
+				model.StringValueTake(reply, replyParsed, depth, inContent && depth >= 3, inInput, position + 1, end)
+			}
+			position = end + 1
+		} else if current == 123UB || current == 91UB {
+			if depth + 1 >= ReplyDepthLimit || expectKey {
+				return
+			}
+			depth++
+			model.replyParseState.containerKeys[depth] = ReplyKeyOther
+			if current == 123UB {
+				model.replyParseState.containerKinds[depth] = ReplyContainerKindObject
+				expectKey = true
+				if depth == 1 {
+					rootSeen = true
+				}
+				if depth == 3 && inContent {
+					model.BlockReset(position)
+				}
+				if depth == 4 && inContent && model.replyParseState.containerKeys[3] == ReplyKeyInput {
+					model.replyParseState.inputStart = position
+					inInput = true
+				}
+			} else {
+				model.replyParseState.containerKinds[depth] = ReplyContainerKindArray
+				if depth == 2 && model.replyParseState.containerKeys[1] == ReplyKeyContent {
+					inContent = true
+				}
+			}
+			position++
+		} else if current == 125UB || current == 93UB {
+			if depth < 1 {
+				return
+			}
+			var container i32 = model.replyParseState.containerKinds[depth]
+			if (current == 125UB && container != ReplyContainerKindObject) || (current == 93UB && container != ReplyContainerKindArray) {
+				return
+			}
+			if depth == 4 && inInput {
+				model.replyParseState.inputEnd = position
+				inInput = false
+			}
+			if depth == 3 && inContent && current == 125UB {
+				if !model.BlockCommit(reply, bytes, position, replyParsed, tools, calls, definitions) {
+					return
+				}
+			}
+			if depth == 2 && inContent {
+				inContent = false
+			}
+			depth--
+			expectKey = false
+			position++
+		} else if current == 44UB {
+			expectKey = depth > 0 && model.replyParseState.containerKinds[depth] == ReplyContainerKindObject
+			position++
+		} else if current == 58UB || current == 32UB || current == 10UB || current == 13UB || current == 9UB {
+			position++
+		} else {
+			if expectKey || depth == 0 {
+				return
+			}
+			var scanning bool = true
+			for scanning && position < length {
+				var scanned ui8 = bytes[position]
+				if scanned == 44UB || scanned == 125UB || scanned == 93UB || scanned == 32UB || scanned == 10UB || scanned == 13UB || scanned == 9UB {
+					scanning = false
+				} else {
+					position++
+				}
+			}
+		}
+	}
+	parsed = rootSeen && depth == 0
+}
+
+// TablesBuild builds the byte table and the JSON control escapes once.
+func (model *AgentModelExchange) TablesBuild() {
+	model.textByteTable = textByteTableBuild()
+	var hexDigits str = "0123456789abcdef"
+	for controlCode := 0; controlCode < 32; controlCode++ {
+		if controlCode != 9 && controlCode != 10 && controlCode != 13 {
+			model.jsonControlBytes = append(model.jsonControlBytes, model.textByteTable[controlCode])
+			var high str = string.SubstringByByteRange(hexDigits, controlCode / 16, controlCode / 16 + 1)
+			var low str = string.SubstringByByteRange(hexDigits, controlCode % 16, controlCode % 16 + 1)
+			model.jsonControlEscape = append(model.jsonControlEscape, textJoin([]str{"\\u00", high, low}))
+		}
+	}
+}
+
+// JsonQuote returns text as a JSON string. Each kind of byte that needs an
+// escape is replaced in one pass of finds.
+func (model *AgentModelExchange) JsonQuote(text str) (quoted str) {
+	var escaped str = textReplaceAll(text, "\\", "\\\\")
+	escaped = textReplaceAll(escaped, "\"", "\\\"")
+	escaped = textReplaceAll(escaped, "\n", "\\n")
+	escaped = textReplaceAll(escaped, "\r", "\\r")
+	escaped = textReplaceAll(escaped, "\t", "\\t")
+	var count i32 = len(model.jsonControlBytes)
+	for controlIndex := 0; controlIndex < count; controlIndex++ {
+		if string.ByteIndexOfFirstSubstring(escaped, model.jsonControlBytes[controlIndex]) >= 0 {
+			escaped = textReplaceAll(escaped, model.jsonControlBytes[controlIndex], model.jsonControlEscape[controlIndex])
+		}
+	}
+	quoted = string.Concatenation(string.Concatenation("\"", escaped), "\"")
+}
+
+// PrefixBuild builds the request up to its messages once: model, reply
+// limit, system prompt and tools.
+func (model *AgentModelExchange) PrefixBuild(settings *AgentSettings, definitions *AgentBuiltinToolDefinitionMgn) {
+	var toolsWire AgentModelRequestJsonText = AgentModelRequestJsonText{AgentModelRequestJsonTextStr: "["}
+	var written i32 = 0
+	var count i32 = definitions.Len()
+	for kindIndex := 0; kindIndex < count; kindIndex++ {
+		var definition *AgentBuiltinToolDefinitionDef = definitions.Get(definitions.GidOfSlot(kindIndex))
+		if definition.enabled {
+			if written > 0 {
+				toolsWire.AgentModelRequestJsonTextStr = string.Concatenation(toolsWire.AgentModelRequestJsonTextStr, ",")
+			}
+			toolsWire.AgentModelRequestJsonTextStr = textJoin([]str{toolsWire.AgentModelRequestJsonTextStr, "{\"name\":\"", definition.name.AgentBuiltinToolIdentifierNameStr, "\",\"description\":", model.JsonQuote(definition.description.AgentBuiltinToolDescriptionTextStr), ",\"input_schema\":", definition.inputSchemaJson.AgentBuiltinToolInputSchemaJsonTextStr, "}"})
+			written++
+		}
+	}
+	toolsWire.AgentModelRequestJsonTextStr = string.Concatenation(toolsWire.AgentModelRequestJsonTextStr, "]")
+	model.prefixWire.AgentModelRequestJsonTextStr = textJoin([]str{"{\"model\":", model.JsonQuote(settings.modelName.AgentModelIdentifierNameStr), ",\"max_tokens\":4096,\"system\":", model.JsonQuote(agentLlmInstructionsTextFormat(settings.codeToolRunCx, settings.codeToolCheck).AgentLlmInstructionsTextStr), ",\"tools\":", toolsWire.AgentModelRequestJsonTextStr, ",\"messages\":["})
+	model.prefixRecording.AgentHostCallRecordingEscapedTextStr = recordingFieldEscape(model.prefixWire.AgentModelRequestJsonTextStr)
+	model.modelRequestRecordingPrefix.AgentHostCallRecordingEscapedTextStr = textJoin([]str{"net-request\t", recordingFieldEscape(settings.modelUrl.AgentModelEndpointUrlStr), "\t"})
+}
+
+// EntryEncodedSet keeps entry in wire form, and in recording form for a
+// record run or a replay.
+func (model *AgentModelExchange) EntryEncodedSet(entry *AgentLlmConversationEntryDef, wire AgentModelRequestJsonText, mode i32) {
+	entry.requestJsonWire = wire
+	if mode != HostCallModeLive {
+		entry.requestJsonRecording.AgentHostCallRecordingEscapedTextStr = recordingFieldEscape(wire.AgentModelRequestJsonTextStr)
+	}
+}
+
+// UserTextEncode is a user message of text.
+func (model *AgentModelExchange) UserTextEncode(text AgentChatUserRequestText) (wire AgentModelRequestJsonText) {
+	wire.AgentModelRequestJsonTextStr = textJoin([]str{"{\"role\":\"user\",\"content\":", model.JsonQuote(text.AgentChatUserRequestTextStr), "}"})
+}
+
+// UserRequestEncode is a user message of text with the images of
+// ++image-paths before it, as references: the client that posts the request
+// reads each file and puts its bytes in. With no images it is UserTextEncode.
+func (model *AgentModelExchange) UserRequestEncode(text AgentChatUserRequestText, images []AgentFileSystemPathSandboxText) (wire AgentModelRequestJsonText) {
+	var imageCount i32 = len(images)
+	if imageCount == 0 {
+		wire = model.UserTextEncode(text)
+		return
+	}
+	wire.AgentModelRequestJsonTextStr = "{\"role\":\"user\",\"content\":["
+	for imageIndex := 0; imageIndex < imageCount; imageIndex++ {
+		wire.AgentModelRequestJsonTextStr = textJoin([]str{wire.AgentModelRequestJsonTextStr, "{\"type\":\"image\",\"source\":{\"type\":\"spiffs\",\"path\":", model.JsonQuote(images[imageIndex].AgentFileSystemPathSandboxTextStr), "}},"})
+	}
+	wire.AgentModelRequestJsonTextStr = textJoin([]str{wire.AgentModelRequestJsonTextStr, "{\"type\":\"text\",\"text\":", model.JsonQuote(text.AgentChatUserRequestTextStr), "}]}"})
+}
+
+// AssistantBlocksEncode is the assistant message of reply: its content
+// blocks as the model sent them.
+func (model *AgentModelExchange) AssistantBlocksEncode(reply *AgentLlmReplyDef) (wire AgentModelRequestJsonText) {
+	wire.AgentModelRequestJsonTextStr = textJoin([]str{"{\"role\":\"assistant\",\"content\":[", reply.contentBlocksEchoJsonText.AgentModelResponseJsonTextStr, "]}"})
+}
+
+// BuiltinToolCallOutputsEncode is the user message with the outputs of the
+// calls of reply, in order.
+func (model *AgentModelExchange) BuiltinToolCallOutputsEncode(calls *AgentBuiltinToolCallMgn, reply *AgentLlmReplyDef) (wire AgentModelRequestJsonText) {
+	wire.AgentModelRequestJsonTextStr = "{\"role\":\"user\",\"content\":["
+	var count i32 = reply.builtinToolCallCount
+	for callOffset := 0; callOffset < count; callOffset++ {
+		var call *AgentBuiltinToolCallDef = calls.Get(reply.builtinToolCallGids[callOffset])
+		if callOffset > 0 {
+			wire.AgentModelRequestJsonTextStr = string.Concatenation(wire.AgentModelRequestJsonTextStr, ",")
+		}
+		wire.AgentModelRequestJsonTextStr = textJoin([]str{wire.AgentModelRequestJsonTextStr, "{\"type\":\"tool_result\",\"tool_use_id\":", call.identifier.AgentBuiltinToolCallIdentifierStr, ",\"content\":", model.JsonQuote(call.outputText.AgentBuiltinToolCallOutputTextStr), "}"})
+	}
+	wire.AgentModelRequestJsonTextStr = string.Concatenation(wire.AgentModelRequestJsonTextStr, "]}")
+}
+
+// BodyWireBuild joins the prefix and the first count entries of the
+// conversation into the request in wire form.
+func (model *AgentModelExchange) BodyWireBuild(conversation *AgentLlmConversationEntryOrder, entries *AgentLlmConversationEntryMgn, count i32) (body AgentModelRequestJsonText) {
+	body.AgentModelRequestJsonTextStr = model.prefixWire.AgentModelRequestJsonTextStr
+	for fragmentIndex := 0; fragmentIndex < count; fragmentIndex++ {
+		if fragmentIndex > 0 {
+			body.AgentModelRequestJsonTextStr = string.Concatenation(body.AgentModelRequestJsonTextStr, ",")
+		}
+		var entry *AgentLlmConversationEntryDef = entries.Get(conversation.entryGids[fragmentIndex])
+		body.AgentModelRequestJsonTextStr = string.Concatenation(body.AgentModelRequestJsonTextStr, entry.requestJsonWire.AgentModelRequestJsonTextStr)
+	}
+	body.AgentModelRequestJsonTextStr = string.Concatenation(body.AgentModelRequestJsonTextStr, "]}")
+}
+
+// BodyRecordingBuild joins the prefix and the first count entries of the
+// conversation into the request in recording form.
+func (model *AgentModelExchange) BodyRecordingBuild(conversation *AgentLlmConversationEntryOrder, entries *AgentLlmConversationEntryMgn, count i32) (body AgentHostCallRecordingEscapedText) {
+	body.AgentHostCallRecordingEscapedTextStr = model.prefixRecording.AgentHostCallRecordingEscapedTextStr
+	for fragmentIndex := 0; fragmentIndex < count; fragmentIndex++ {
+		if fragmentIndex > 0 {
+			body.AgentHostCallRecordingEscapedTextStr = string.Concatenation(body.AgentHostCallRecordingEscapedTextStr, ",")
+		}
+		var entry *AgentLlmConversationEntryDef = entries.Get(conversation.entryGids[fragmentIndex])
+		body.AgentHostCallRecordingEscapedTextStr = string.Concatenation(body.AgentHostCallRecordingEscapedTextStr, entry.requestJsonRecording.AgentHostCallRecordingEscapedTextStr)
+	}
+	body.AgentHostCallRecordingEscapedTextStr = string.Concatenation(body.AgentHostCallRecordingEscapedTextStr, "]}")
+}
+
+// ModelPost sends the request, bodyWire, and returns the HTTP status and
+// the reply, through the recording, which holds the request as
+// bodyRecording. A replay checks that the request is byte for byte the
+// recorded one.
+func (model *AgentModelExchange) ModelPost(recording *AgentRecording, lines *AgentHostCallRecordingLineMgn, fileSystem *AgentFileSystem, settings *AgentSettings, bodyWire AgentModelRequestJsonText, bodyRecording AgentHostCallRecordingEscapedText) (status i32, reply AgentModelResponseJsonText) {
+	var mode i32 = settings.hostCallMode
+	status = 0
+	reply.AgentModelResponseJsonTextStr = ""
+	if mode == HostCallModeReplay {
+		recording.KindSkip(lines, HostCallKindNetImage)
+		var unmatched AgentHostCallRecordingEscapedText = recording.Take(lines, HostCallKindNetRequest, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(model.modelRequestRecordingPrefix.AgentHostCallRecordingEscapedTextStr, bodyRecording.AgentHostCallRecordingEscapedTextStr)})
+		if string.ByteLength(unmatched.AgentHostCallRecordingEscapedTextStr) > 0 {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: textJoin([]str{"net-request body of ", i32.str(string.ByteLength(bodyRecording.AgentHostCallRecordingEscapedTextStr)), " escaped bytes is shorter than the recorded one"})})
+		}
+		var rest AgentHostCallRecordingEscapedText = recording.Take(lines, HostCallKindNetReply, recording.PrefixFormat(HostCallKindNetReply))
+		var tab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallRecordingEscapedTextStr, "\t")
+		if tab < 0 {
+			agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "a net-reply record needs a status and a body"})
+		}
+		status = string.ParseDecimalI32(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, tab))
+		reply.AgentModelResponseJsonTextStr = recordingFieldUnescape(string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, tab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr)))
+		return
+	}
+	if fileSystem.TextWrite(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "net-request.json"}, AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: bodyWire.AgentModelRequestJsonTextStr}) {
+		runError, exitCode, output := osproc.Run(textJoin([]str{settings.hostClientCommand.AgentHostCallCommandLineTextStr, " post -url ", settings.modelUrl.AgentModelEndpointUrlStr, " -body net-request.json"}), 0, 300000, ".")
+		var newline i32 = string.ByteIndexOfFirstSubstring(output, "\n")
+		if runError == 0 && exitCode == 0 && newline >= 0 {
+			var statusLine str = string.SubstringByByteRange(output, 0, newline)
+			var tab i32 = string.ByteIndexOfFirstSubstring(statusLine, "\t")
+			if tab >= 0 {
+				model.ImageRecordsAppend(recording, lines, mode, AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.SubstringByByteRange(statusLine, tab + 1, string.ByteLength(statusLine))})
+				statusLine = string.SubstringByByteRange(statusLine, 0, tab)
+			}
+			status = string.ParseDecimalI32(statusLine)
+			reply.AgentModelResponseJsonTextStr = string.SubstringByByteRange(output, newline + 1, string.ByteLength(output))
+		}
+	}
+	if mode == HostCallModeRecord {
+		recording.Append(lines, HostCallKindNetRequest, model.modelRequestRecordingPrefix, bodyRecording)
+		recording.Append(lines, HostCallKindNetReply, recording.PrefixFormat(HostCallKindNetReply), AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: textJoin([]str{i32.str(status), "\t", recordingFieldEscape(reply.AgentModelResponseJsonTextStr)})})
+	}
+}
+
+// ImageRecordsAppend keeps a net-image line per image the client
+// attached, from the groups after the status: "net-image", path, SHA-256,
+// size and media type, tab separated. Only a recording keeps them.
+func (model *AgentModelExchange) ImageRecordsAppend(recording *AgentRecording, lines *AgentHostCallRecordingLineMgn, mode i32, groups AgentHostCallRecordingEscapedText) {
+	if mode != HostCallModeRecord {
+		return
+	}
+	var prefix AgentHostCallRecordingEscapedText = recording.PrefixFormat(HostCallKindNetImage)
+	var rest AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.Concatenation(groups.AgentHostCallRecordingEscapedTextStr, "\t")}
+	var fields AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
+	var fieldCount i32 = 0
+	var tab i32 = string.ByteIndexOfFirstSubstring(rest.AgentHostCallRecordingEscapedTextStr, "\t")
+	for tab >= 0 {
+		var field AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, 0, tab)}
+		rest.AgentHostCallRecordingEscapedTextStr = string.SubstringByByteRange(rest.AgentHostCallRecordingEscapedTextStr, tab + 1, string.ByteLength(rest.AgentHostCallRecordingEscapedTextStr))
+		if fieldCount > 0 {
+			if fieldCount > 1 {
+				fields.AgentHostCallRecordingEscapedTextStr = string.Concatenation(fields.AgentHostCallRecordingEscapedTextStr, "\t")
+			}
+			fields.AgentHostCallRecordingEscapedTextStr = string.Concatenation(fields.AgentHostCallRecordingEscapedTextStr, field.AgentHostCallRecordingEscapedTextStr)
+		}
+		fieldCount++
+		if fieldCount == 5 {
+			recording.Append(lines, HostCallKindNetImage, prefix, fields)
+			fields.AgentHostCallRecordingEscapedTextStr = ""
+			fieldCount = 0
+		}
+		tab = string.ByteIndexOfFirstSubstring(rest.AgentHostCallRecordingEscapedTextStr, "\t")
+	}
+}
+
+// TimingAdd keeps the times of one round.
+func (model *AgentModelExchange) TimingAdd(timings *AgentLlmHttpCallTimingMgn, encodeStart i64, networkStart i64, decodeStart i64, decodeEnd i64) {
+	if timings.Full() {
+		agentStopFatal(AgentExecutionFatalReasonText{AgentExecutionFatalReasonTextStr: "more model rounds than the timings hold"})
+	}
+	var timing *AgentLlmHttpCallTimingDef = timings.Get(timings.Alloc())
+	timing.encodeNanoseconds = networkStart - encodeStart
+	timing.networkNanoseconds = decodeStart - networkStart
+	timing.decodeNanoseconds = decodeEnd - decodeStart
+	timing.idleBeforeNanoseconds = encodeStart - model.lastRoundEndNano
+	model.lastRoundEndNano = decodeEnd
+}
+
+// RoundTimingsFormat formats the round times for ++round-timings-file at exit, in the form
+// codingbench reads: one round line each and a total line.
+func (model *AgentModelExchange) RoundTimingsFormat(timings *AgentLlmHttpCallTimingMgn) (text AgentFileSystemFileContentText) {
+	var now i64 = time.UnixNano()
+	text.AgentFileSystemFileContentTextStr = ""
+	var count i32 = timings.Len()
+	for roundIndex := 0; roundIndex < count; roundIndex++ {
+		var timing *AgentLlmHttpCallTimingDef = timings.Get(timings.GidOfSlot(roundIndex))
+		text.AgentFileSystemFileContentTextStr = textJoin([]str{text.AgentFileSystemFileContentTextStr, "round\t", i32.str(roundIndex + 1), "\t", i64.str(timing.encodeNanoseconds), "\t", i64.str(timing.networkNanoseconds), "\t", i64.str(timing.decodeNanoseconds), "\t", i64.str(timing.idleBeforeNanoseconds), "\n"})
+	}
+	text.AgentFileSystemFileContentTextStr = textJoin([]str{text.AgentFileSystemFileContentTextStr, "total\t", i64.str(now - model.runStartNano), "\t", i64.str(now - model.lastRoundEndNano), "\n"})
+}
+
+// AssistantTextEncode is a final assistant reply of text.
+func (model *AgentModelExchange) AssistantTextEncode(text AgentModelOutputText) (wire AgentModelRequestJsonText) {
+	wire.AgentModelRequestJsonTextStr = textJoin([]str{"{\"role\":\"assistant\",\"content\":", model.JsonQuote(text.AgentModelOutputTextStr), "}"})
+}

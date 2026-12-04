@@ -1,0 +1,30 @@
+package main
+
+import "sys/string"
+import "sys/os"
+
+// agentExecutionFinish checks that a replay read all of its recording, has
+// AgentStorage save the state, and in one-shot mode prints the last reply
+// and exits 1 when it is the error reply.
+func agentExecutionFinish(state *AgentState) {
+	if state.settings.hostCallMode == HostCallModeReplay {
+		state.recording.FinishCheck(&state.hostCallRecordingLineMgn)
+	}
+	agentStorageSave(state)
+	if !state.settings.oneShot {
+		return
+	}
+	var count i32 = state.chatReplyOrder.replyCount
+	var last i32 = count - 1
+	var report AgentChatReplyText = AgentChatReplyText{AgentChatReplyTextStr: ""}
+	var failed bool = true
+	if count > 0 {
+		var lastReply *AgentChatReplyDef = state.chatReplyMgn.Get(state.chatReplyOrder.replyGids[last])
+		report = lastReply.content
+		failed = lastReply.failed
+	}
+	string.PrintLine(report.AgentChatReplyTextStr)
+	if failed || string.ByteLength(report.AgentChatReplyTextStr) == 0 {
+		os.Exit(1)
+	}
+}

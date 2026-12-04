@@ -1,0 +1,19 @@
+package main
+
+import "sys/string"
+
+// agentStorageRecordingSave saves the recording lines to the file at path,
+// one at a time.
+func agentStorageRecordingSave(fileSystem *AgentFileSystem, lines *AgentHostCallRecordingLineMgn, path AgentFileSystemPathHostText) (written bool) {
+	written = fileSystem.StreamOpen(path)
+	if !written {
+		return
+	}
+	var count i32 = lines.Len()
+	for lineIndex := 0; lineIndex < count; lineIndex++ {
+		var line *AgentHostCallRecordingLineDef = lines.Get(lines.GidOfSlot(lineIndex))
+		written = written && fileSystem.StreamWrite(AgentFileSystemFileContentText{AgentFileSystemFileContentTextStr: string.Concatenation(line.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "\n")})
+	}
+	var closed bool = fileSystem.StreamClose()
+	written = written && closed
+}
