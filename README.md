@@ -69,7 +69,8 @@ cxprogramhost-go/        runs a cx program in the calling process and answers it
 t1-cx-tools-deskrunner/  runs cx-agent in one js/wasm process, for the skywire wasm visor desk (Go)
 cxtui-cx/ cxtui-cx.*/    the terminal UI that drives an agent
 modelbackend-go/         provider forwarding, translations, store key and prices (Go)
-agent-server-main-go/    the agent server: HTTP API, runs, keys, sandboxes, history
+agentserver-go/          the agent server: HTTP API, runs, keys, sandboxes, history, for the command and the skywire visor (Go)
+agent-server-main-go/    the agent-server command
 agent-server-cli-main-go/ its CLI, every operation one API call
 agent-server-api-go/     the API types, error codes, routes and Go client
 agent-server-webgui-main-go/ the web GUI, Go js/wasm on the same API

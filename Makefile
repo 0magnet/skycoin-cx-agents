@@ -18,9 +18,9 @@ tools: ## Build backendstore and codingbench (one program) into build/microagent
 	go build -o $(BUILD)/backendstore ./microagents-cx.tools
 	cp $(BUILD)/backendstore $(BUILD)/codingbench
 
-webgui: ## Build the web GUI (Go js/wasm) into agent-server-main-go/webgui for the server to embed
-	GOOS=js GOARCH=wasm go build -trimpath -ldflags=-s -o agent-server-main-go/webgui/agent-server.wasm ./agent-server-webgui-main-go
-	install -m 644 "$$(go env GOROOT)/lib/wasm/wasm_exec.js" agent-server-main-go/webgui/wasm_exec.js
+webgui: ## Build the web GUI (Go js/wasm) into agentserver-go/webgui for the server to embed
+	GOOS=js GOARCH=wasm go build -trimpath -ldflags=-s -o agentserver-go/webgui/agent-server.wasm ./agent-server-webgui-main-go
+	install -m 644 "$$(go env GOROOT)/lib/wasm/wasm_exec.js" agentserver-go/webgui/wasm_exec.js
 
 deskrunner: ## Build the desk cx runner, cx-agent in the skywire wasm visor desk, into build/microagents/deskrunner.wasm
 	GOOS=js GOARCH=wasm go build -trimpath -ldflags=-s -o $(BUILD)/deskrunner.wasm ./t1-cx-tools-deskrunner
