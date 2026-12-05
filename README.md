@@ -65,6 +65,7 @@ imagebench-cx.tools/     draws the test images of the image tasks
 agenttrace-go/           the NDJSON trace of a run and its line diff (Go)
 modelstub-go/            the deterministic stub model of backendstore stub (Go)
 t0-cx-agent-cx/ t0-cx-agent-cx.test/ t0-cx-tools-cxagent/
+cxprogramhost-go/        runs a cx program in the calling process and answers its run client calls, for deskrunner and the skywire visor (Go)
 t1-cx-tools-deskrunner/  runs cx-agent in one js/wasm process, for the skywire wasm visor desk (Go)
 cxtui-cx/ cxtui-cx.*/    the terminal UI that drives an agent
 modelbackend-go/         provider forwarding, translations, store key and prices (Go)
