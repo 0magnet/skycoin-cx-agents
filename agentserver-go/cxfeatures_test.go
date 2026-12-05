@@ -1,0 +1,46 @@
+package agentserver
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
+)
+
+// TestCXFeatureSeams checks the T55 seams: a cx whose --help shows
+// -record, -policy and -profile gets them per turn, one without gets the
+// --enable of today and no record.
+func TestCXFeatureSeams(t *testing.T) {
+	dir := t.TempDir()
+	withT55 := filepath.Join(dir, "cx-t55")
+	os.WriteFile(withT55, []byte("#!/bin/sh\necho 'Usage of cx:'\necho '  -policy string'\necho '  -profile string'\necho '  -record string'\necho '  -trace string'\necho cx t55\n"), 0o755)
+	s, _ := serverTest(t, withT55)
+	if got := strings.Join(s.cxFeatureList(), ","); got != "policy,profile,record,trace" {
+		t.Fatalf("features %s", got)
+	}
+	if _, err := os.Stat(withT55); err != nil {
+		t.Fatal(err)
+	}
+	os.MkdirAll(filepath.Join(s.sandboxDir("box"), "folder", "spiffs"), 0o700)
+	settingsWrite(filepath.Join(s.sandboxDir("box"), "sandbox.txt"), settingsMake().set("profile", "desktop").set("history", "off").setTime("created", time.Now()))
+	os.WriteFile(filepath.Join(s.sandboxDir("box"), "policy.cxpolicy"), []byte("allow file\n"), 0o600)
+	args := strings.Join(s.cxProfileArguments(api.Run{Sandbox: "box"}, ".agent-run/r", 2), " ")
+	for _, want := range []string{"--profile=desktop", "--policy=" + filepath.Join(s.sandboxDir("box"), "policy.cxpolicy"), "--record=.agent-run/r/turn-2.cxrecord"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("arguments %q have no %s", args, want)
+		}
+	}
+	if strings.Contains(args, "--enable") {
+		t.Errorf("a cx with profiles got --enable: %s", args)
+	}
+
+	plain, _ := serverTest(t, cxFake(t))
+	os.MkdirAll(filepath.Join(plain.sandboxDir("box"), "folder", "spiffs"), 0o700)
+	settingsWrite(filepath.Join(plain.sandboxDir("box"), "sandbox.txt"), settingsMake().set("profile", "test"))
+	if got := strings.Join(plain.cxProfileArguments(api.Run{Sandbox: "box"}, ".agent-run/r", 1), " "); got != "--enable=file,net,osproc" {
+		t.Fatalf("a cx without T55 flags got %q", got)
+	}
+}

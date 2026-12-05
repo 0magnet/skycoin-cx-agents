@@ -32,9 +32,9 @@ func webguiBuild(t *testing.T) string {
 	}
 	copies := map[string]string{
 		filepath.Join(strings.TrimSpace(string(goroot)), "lib", "wasm", "wasm_exec.js"): "wasm_exec.js",
-		filepath.Join("..", "agent-server-main-go", "webgui", "index.html"):             "index.html",
-		filepath.Join("..", "agent-server-main-go", "webgui", "style.css"):              "style.css",
-		filepath.Join("..", "agent-server-main-go", "webgui", "loader.js"):              "loader.js",
+		filepath.Join("..", "agentserver-go", "webgui", "index.html"):             "index.html",
+		filepath.Join("..", "agentserver-go", "webgui", "style.css"):              "style.css",
+		filepath.Join("..", "agentserver-go", "webgui", "loader.js"):              "loader.js",
 	}
 	for from, to := range copies {
 		content, err := os.ReadFile(from)
