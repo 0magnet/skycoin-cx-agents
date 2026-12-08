@@ -1,6 +1,6 @@
 // Command microagents-cx.tools holds the host tools of the micro agent
-// rig in one binary: backendstore, testgen, portlayout and codingbench. It
-// runs the tool its file is named after, so a copy named
+// rig in one binary: backendstore, testgen, portlayout, codingbench and
+// memorybench. It runs the tool its file is named after, so a copy named
 // build/backendstore is backendstore, or the tool named by its first
 // argument:
 //
@@ -18,6 +18,7 @@ import (
 var tools = map[string]func(){
 	"backendstore": backendstoreMain,
 	"codingbench":  codingbenchMain,
+	"memorybench":  memorybenchMain,
 	"portlayout":   portlayoutMain,
 	"testgen":      testgenMain,
 }
@@ -35,6 +36,6 @@ func main() {
 			return
 		}
 	}
-	fmt.Fprintln(os.Stderr, "usage: microagents-cx.tools backendstore|codingbench|portlayout|testgen [arguments]")
+	fmt.Fprintln(os.Stderr, "usage: microagents-cx.tools backendstore|codingbench|memorybench|portlayout|testgen [arguments]")
 	os.Exit(2)
 }
