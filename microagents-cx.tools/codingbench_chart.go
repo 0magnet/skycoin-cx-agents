@@ -52,7 +52,7 @@ var chartHarnessColors = map[string]string{
 	harnessPiCLI:      "var(--series-4)",
 }
 
-var chartAgentColors = map[string]string{"femtoclaw": "var(--series-1)", "mimiclaw": "var(--series-2)"}
+var chartAgentColors = map[string]string{"femtoclaw": "var(--series-1)", agentCxAgent: "var(--series-2)", agentPi: "var(--series-3)"}
 
 // chartMetric is one metric of the per agent and agent against agent charts.
 type chartMetric struct {
@@ -334,7 +334,7 @@ func chartAgentVersus(rows, totals []metricsRow, harness string) chartSection {
 	labelWidth := 230.0
 	panelHeight := 40 + float64(len(tasks))*14
 	var b strings.Builder
-	y0 := chartLegend(&b, agents, []string{chartAgentColors[agents[0]], chartAgentColors[agents[1]]}) + 10
+	y0 := chartLegend(&b, agents, chartAgentColorList(agents)) + 10
 	for i, m := range metrics {
 		px := float64(i%columns) * (panelWidth + 20)
 		py := y0 + float64(i/columns)*(panelHeight+20)
@@ -370,7 +370,7 @@ func chartAgentVersus(rows, totals []metricsRow, harness string) chartSection {
 	}
 	rowsOfPanels := (len(metrics) + columns - 1) / columns
 	height := int(y0+float64(rowsOfPanels)*(panelHeight+20)) + 10
-	return chartSection{anchorIdentifier: "agent-versus-agent", title: "femtoclaw against mimiclaw",
+	return chartSection{anchorIdentifier: "agent-versus-agent", title: strings.Join(agents, " against "),
 		note:   "The same tasks and metrics for both agents, one small chart per metric, each on its own scale. Times are those of the " + harness + " harness.",
 		body:   chartSVG(height, b.String()),
 		height: height}
@@ -380,7 +380,7 @@ func chartAgentVersus(rows, totals []metricsRow, harness string) chartSection {
 func chartTokens(rows, totals []metricsRow) chartSection {
 	tasks, network := chartTasks(totals)
 	var b strings.Builder
-	y := chartLegend(&b, agents, []string{chartAgentColors[agents[0]], chartAgentColors[agents[1]]}) + 10
+	y := chartLegend(&b, agents, chartAgentColorList(agents)) + 10
 	panelWidth := float64(chartWidth-chartLabelWidth-40) / 2
 	headers := []string{tokenHeader(rows, "tokens in"), tokenHeader(rows, "tokens out")}
 	tokenColumn := []func(metricsRow) int{func(r metricsRow) int { return r.tokensIn }, func(r metricsRow) int { return r.tokensOut }}
@@ -457,7 +457,9 @@ func chartPage(run string, rows []metricsRow, passes int) (string, []chartSectio
 	for _, agent := range agents {
 		sections = append(sections, chartAgent(rows, totals, agent))
 	}
-	sections = append(sections, chartAgentVersus(rows, totals, timeHarness))
+	if len(agents) > 1 {
+		sections = append(sections, chartAgentVersus(rows, totals, timeHarness))
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, chartPageHead, html.EscapeString(run))
 	fmt.Fprintf(&b, "<h1>Coding benchmark %s</h1>\n<p class=\"lead\">Per task, agent and harness, from %s.metrics.tsv. Hover a bar for its value.</p>\n<nav>", html.EscapeString(run), html.EscapeString(run))
@@ -528,7 +530,6 @@ type chartShade struct{ solved, unsolved string }
 // The cx-agent pair was added without the validator.
 var chartShades = map[string]chartShade{
 	"femtoclaw":  {"#2a78d6", "#86b6ef"},
-	"mimiclaw":   {"#eb6834", "#f8bfa3"},
 	agentPi:      {"#1baf7a", "#a6e1c8"},
 	agentCxAgent: {"#7b5cd6", "#c9bdf2"},
 }
@@ -835,4 +836,13 @@ func figurePNGWrite(browser, svg string, height int, pngPath string) error {
 		return fmt.Errorf("%s wrote no %s", browser, out)
 	}
 	return nil
+}
+
+// chartAgentColorList is the chart color of each agent of names, in order.
+func chartAgentColorList(agentNames []string) []string {
+	colors := make([]string, len(agentNames))
+	for i, agentName := range agentNames {
+		colors[i] = chartAgentColors[agentName]
+	}
+	return colors
 }

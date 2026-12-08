@@ -1,7 +1,7 @@
 // codingbench runs the micro agents on small coding tasks that they solve
 // with their file tools, through the memoizing model backend.
 //
-//	codingbench -mode record -run NAME [-scripted | -upstream URL] [-provider anthropic|openai|openrouter] [-model M] [-memo=false] [-repeats R] [-passes N] [-agents femtoclaw,mimiclaw,pi] [-pi DIR] [-api-key-file F] [-max-reply-tokens N] [-reasoning off|low|default]
+//	codingbench -mode record -run NAME [-scripted | -upstream URL] [-provider anthropic|openai|openrouter] [-model M] [-memo=false] [-repeats R] [-passes N] [-agents femtoclaw,pi] [-pi DIR] [-api-key-file F] [-max-reply-tokens N] [-reasoning off|low|default]
 //	codingbench -mode replay -run NAME [-status FILE]
 //	codingbench -mode agents -run NAME
 //
@@ -72,7 +72,7 @@ import (
 )
 
 // agents are the agents with file tools. zclaw has none and is reported so.
-var agents = []string{"femtoclaw", "mimiclaw"}
+var agents = []string{"femtoclaw"}
 
 // agentCxAgent is cx-agent, the agent written in CX, which has no C
 // reference to replay beside it.
