@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"syscall/js"
 	"time"
@@ -42,6 +43,7 @@ func (p *page) release() {
 func main() {
 	token := tokenTake()
 	client = api.ClientMake(window.Get("location").Get("origin").String(), token)
+	client.HTTP = &http.Client{Transport: fetchTransport{}}
 	window.Call("addEventListener", "hashchange", js.FuncOf(func(this js.Value, args []js.Value) any {
 		go route()
 		return nil
