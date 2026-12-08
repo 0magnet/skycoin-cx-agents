@@ -424,7 +424,7 @@ the stub:
   `[[raw N BODY]]`, and the errors of the HEAD request and of the listing.
   A chain can have inbound fields and fixture files of its own
   (`chaininbound`, `chainfile`, `chainnofile`) and many messages
-  (`chainrepeat`), see the comment at the top of `testgen.go`.
+  (`chainrepeat`), see the comment at the top of `testgen-table-tests.go`.
 
 A generated test is a before and after and a replay determinism test in
 one: two replays of the port print identical bytes equal to
@@ -901,7 +901,7 @@ the files of the first output check and check, before a closing report,
 which then says `TESTS: ran`. The run `scripted-stub-code-tools` is that
 harness check for all 31 tasks and three agents.
 
-`codingbench_harness_test.go` tests the harness itself, so a harness bug
+`codingbench-harness_test.go` tests the harness itself, so a harness bug
 cannot pass for a model failure. It runs every check kind on a tree that
 meets it and on a plausible wrong one, checks that no script fixture or
 its expected output reaches the check tool, runs programs that write

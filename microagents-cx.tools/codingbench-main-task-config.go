@@ -15,7 +15,7 @@
 //
 // Record runs each agent one-shot on each task, R times (-repeats): the
 // task's spiffs files become /spiffs, the prompt is the one message (++task
-// for a CX port, pi -p for pi, see codingbench_oneshot.go), and model requests go through backendstore serve -mode
+// for a CX port, pi -p for pi, see codingbench-one-shot-pi.go), and model requests go through backendstore serve -mode
 // record, which forwards to -upstream (a real model of -provider, key in
 // -api-key-env) or, with -scripted, to the stub with the task's solution as
 // tool directives. The checks of TASK.check.txt then judge the files the

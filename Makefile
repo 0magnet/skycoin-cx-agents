@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: generate cx cx-opcount cx-wasm tools webgui webgui-check deskrunner server vet test-go test test-wasm test-tui replay replay-results check-names check help
+.PHONY: generate cx cx-opcount cx-wasm tools webgui webgui-check deskrunner server vet test-go test test-wasm test-tui replay replay-results check-names check-file-names check help
 
 export GOWORK := off
 BUILD := build/microagents
@@ -69,7 +69,10 @@ replay-results: ## Replay every live model run of codingbench-cx.results without
 check-names: ## Check the Go names against the Naming section of AGENTS.md, see names-allowlist.txt
 	go run github.com/skycoin/skycoin-cx/t0-cx-tools-names -check names-allowlist.txt .
 
-check: webgui-check vet check-names test-go test test-wasm test-tui ## Everything CI runs on linux
+check-file-names: ## Check that every Go file is named in hyphen-joined words after what it declares, see go-file-name-allowlist.txt
+	sh go-file-name-check.sh
+
+check: webgui-check vet check-names check-file-names test-go test test-wasm test-tui ## Everything CI runs on linux
 
 help: ## Show this help
 	@awk -F':.*## ' '/^[a-z-]+:.*## / { printf "%-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)

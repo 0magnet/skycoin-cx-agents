@@ -7,7 +7,7 @@ import (
 	"github.com/skycoin/skycoin-cx-agents/jsoncodec-go"
 )
 
-//go:generate go run ../jsoncodec-gen-main-go -out jsoncodec_generated.go
+//go:generate go run ../jsoncodec-gen-main-go -out json-codec-methods-generated.go
 
 // listJSON reads a JSON array into list with the generated JSONRead of T.
 type listJSON[T any, P interface {
