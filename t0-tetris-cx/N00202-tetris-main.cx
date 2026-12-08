@@ -1,0 +1,69 @@
+package main
+
+import "sys/os"
+import "sys/string"
+import "board"
+import "input"
+import "render"
+
+// main replays ++moves=FILE, or plays live from the keys typed on the
+// terminal, one turn per key, with ++seed=N and the moves written to
+// ++record=FILE at the end. It prints the frame before the first move and
+// after every move, and stops after the frame that shows the game over.
+func main() {
+	var state board.TetrisBoardState
+	var movesPath str = tetrisArgumentValueRead("moves", "")
+	if string.ByteLength(movesPath) > 0 {
+		var movesText str
+		var movesFound bool
+		movesText, movesFound = os.ReadAllText(movesPath)
+		var seed i64
+		var moves []i32
+		var parsed bool
+		seed, moves, parsed = input.InputMoveFileParse(movesText)
+		if !movesFound || !parsed {
+			string.PrintLine(string.Concatenation("tetris: cannot read the move file ", movesPath))
+			os.Exit(1)
+		}
+		board.BoardStateInitialize(&state, seed)
+		string.PrintLine(render.RenderFrameText(&state))
+		for m := 0; m < len(moves) && !state.over; m++ {
+			tetrisTurnPlay(&state, moves[m])
+		}
+	} else {
+		var seedText str = tetrisArgumentValueRead("seed", "1")
+		var seed i64
+		var noMoves []i32
+		var parsed bool
+		seed, noMoves, parsed = input.InputMoveFileParse(string.Concatenation(seedText, "\n"))
+		if !parsed {
+			string.PrintLine(string.Concatenation("tetris: ++seed is not a number: ", seedText))
+			os.Exit(1)
+		}
+		board.BoardStateInitialize(&state, seed)
+		string.PrintLine(render.RenderFrameText(&state))
+		var played []i32
+		var found bool = true
+		for found && !state.over {
+			var keys str
+			keys, found = tetrisKeyLineRead()
+			var keyBytes []ui8 = string.BytesOfString(keys)
+			for k := 0; k < len(keyBytes) && !state.over; k++ {
+				var move i32
+				var valid bool
+				move, valid = input.InputMoveOfByte(ui8.i32(keyBytes[k]))
+				if valid {
+					played = append(played, move)
+					tetrisTurnPlay(&state, move)
+				}
+			}
+		}
+		var recordPath str = tetrisArgumentValueRead("record", "")
+		if string.ByteLength(recordPath) > 0 {
+			if !tetrisFileWrite(recordPath, input.InputMoveFileFormat(seed, played)) {
+				string.PrintLine(string.Concatenation("tetris: cannot write ", recordPath))
+				os.Exit(1)
+			}
+		}
+	}
+}

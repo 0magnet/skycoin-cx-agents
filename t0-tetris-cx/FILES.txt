@@ -1,0 +1,19 @@
+The files of t0-tetris-cx in import order, each with what it holds. This is
+the Tetris of skycoin-cx-agents #79, a port of termanim tetris
+(github.com/0magnet/termanim/tetris) that must print the same bytes.
+
+Each module is a folder whose prefix is its layer, and a module imports
+only modules of a lower layer:
+  t2-tetris-pieces   the pieces and the random generator
+  t3-tetris-board    the game state and the turn rules (imports pieces)
+  t4-tetris-input    keys and the move file (imports board)
+  t4-tetris-render   the frame text (imports board)
+  this folder        the loop, the top layer (imports board, input, render)
+CX has no function values, so a lower layer cannot call a higher one
+through a hook table, and the loop is the top layer instead.
+
+N00101-tetris-argument-value-read.cx  This file holds the function tetrisArgumentValueRead, the value of a ++name=value argument.
+N00102-tetris-file-write.cx  This file holds the function tetrisFileWrite, which writes the move file.
+N00103-tetris-key-line-read.cx  This file holds the function tetrisKeyLineRead, the keys typed on one line of the terminal.
+N00201-tetris-turn-play.cx  This file holds the function tetrisTurnPlay, one turn and the frame after it.
+N00202-tetris-main.cx  This file holds main: replay ++moves=FILE, or play live from the keys typed with ++seed=N and ++record=FILE.

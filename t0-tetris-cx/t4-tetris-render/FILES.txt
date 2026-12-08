@@ -1,0 +1,4 @@
+The files of t4-tetris-render in import order. Layer 4: it imports
+t3-tetris-board.
+
+N00101-render-frame-text.cx  This file holds the function RenderFrameText, the frame a port must print byte for byte.
