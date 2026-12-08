@@ -9,8 +9,8 @@ only modules of a lower layer:
   t2-tetris-pieces   the pieces and the random generator
   t3-tetris-board    the game state, its saved state and the turn rules
                      (imports pieces and registry)
-  t4-tetris-input    keys and the move file (imports board)
-  t4-tetris-render   the frame text (imports board)
+  t4-tetris-input    keys, the tcell keys and the move file (imports board)
+  t4-tetris-render   the frame text and the tcell screen (imports board)
   this folder        the loop, the top layer 5 (imports board, input, render
                      and registry)
 CX has no function values, so a lower layer cannot call a higher one
@@ -21,9 +21,10 @@ N00102-tetris-file-write.cx  This file holds the function tetrisFileWrite, which
 N00103-tetris-key-line-read.cx  This file holds the function tetrisKeyLineRead, the keys typed on one line of the terminal.
 N00104-tetris-top-layer.cx  This file holds TetrisTopLayer, the layer of this folder.
 N00201-tetris-turn-play.cx  This file holds the function tetrisTurnPlay, one turn and the frame after it.
-N00202-tetris-main.cx  This file holds main and the functions tetrisReplay and tetrisLive: replay ++moves=FILE, stopping after ++turns=N and saving to ++save=FOLDER, or resuming with ++resume=tree or peel from ++from=FOLDER; or play live from the keys typed with ++seed=N and ++record=FILE.
+N00202-tetris-main.cx  This file holds main and the functions tetrisReplay and tetrisLive: replay ++moves=FILE, stopping after ++turns=N and saving to ++save=FOLDER, or resuming with ++resume=tree or peel from ++from=FOLDER; play on a tcell screen with ++screen; or play live from the keys typed with ++seed=N and ++record=FILE.
 N00203-tetris-state-save.cx  This file holds the functions tetrisModuleStateText and tetrisStateSave, the saved state of every module, the registry table and the reload log.
 N00204-tetris-state-reload.cx  This file holds the functions tetrisModuleStateLoad and tetrisStateReload: the whole tree reload and tree peeling.
+N00205-tetris-screen-play.cx  This file holds the function tetrisScreenPlay, the game on a tcell screen: ++screen=terminal, or ++screen=simulated with ++keys=FILE for a test, with ++seed=N and ++record=FILE.
 
 The reload. A reload stops the program and starts it again, because CX
 today compiles a program into one image and cannot swap one module in a
