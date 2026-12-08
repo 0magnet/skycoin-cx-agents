@@ -79,7 +79,7 @@ func tokenTake() string {
 }
 
 // route opens the page the hash names: #/chat[/RUN], #/runs, #/runs/RUN,
-// #/sandboxes, #/sandboxes/NAME.
+// #/sandboxes, #/sandboxes/NAME, #/engine.
 func route() {
 	if current != nil {
 		current.release()
@@ -107,6 +107,8 @@ func route() {
 		} else {
 			sandboxesPage(current)
 		}
+	case "engine":
+		enginePage(current)
 	default:
 		chatPage(current, argument)
 	}
