@@ -156,7 +156,7 @@ func compareAgents(c *config) error {
 		model = "scripted-stub (harness check, scripted answers)"
 		measured = "This is a harness check with scripted answers, not a model result. Its token counts are the stub's estimates, ceil(bytes / 4), and it costs nothing. Rounds and time are measured."
 	}
-	fmt.Fprintf(&md, "Model: %s. Every agent ran each of the %d tasks %d times, one-shot, and a task counts as solved when %d of its runs solved it. pi is the external CLI agent harness (pi --mode json -p), femtoclaw and mimiclaw are the CX ports run with ++task. %s\n\n",
+	fmt.Fprintf(&md, "Model: %s. Every agent ran each of the %d tasks %d times, one-shot, and a task counts as solved when %d of its runs solved it. pi is the external CLI agent harness (pi --mode json -p), the others are the CX agents run with ++task. %s\n\n",
 		model, len(common), c.repeats, c.passes, measured)
 	md.WriteString("## Tasks solved\n\n| Agent | " + strings.Join(groups, " | ") + " |\n|---|" + strings.Repeat("---|", len(groups)) + "\n")
 	for _, a := range agents {

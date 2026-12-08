@@ -37,7 +37,6 @@ func TestIntegrationExactResume(t *testing.T) {
 		tools   []string
 	}{
 		{"femtoclaw", resumeSteps(), 4, 3, []string{"-code-tools", "run_cx"}},
-		{"mimiclaw", resumeSteps(), 4, 3, []string{"-code-tools", "run_cx"}},
 		{"zclaw", zclawSteps, 3, 1, nil},
 	}
 	for _, c := range cases {

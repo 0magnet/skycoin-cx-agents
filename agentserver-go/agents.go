@@ -14,7 +14,7 @@ import (
 // agentNamesKnown are the agents the server runs, in the folders NAME-cx,
 // or tN-NAME-cx for a project folder that carries its tier. The GUI picks
 // the first one by default.
-var agentNamesKnown = []string{api.AgentNameDefault, "femtoclaw", "mimiclaw", "zclaw"}
+var agentNamesKnown = []string{api.AgentNameDefault, "femtoclaw", "zclaw"}
 
 var (
 	agentToolPattern = regexp.MustCompile(`AgentBuiltinToolIdentifierNameStr: "([a-z0-9_]+)"`)
@@ -121,7 +121,6 @@ func (s *server) agentShow(w http.ResponseWriter, r *http.Request) error {
 // making them, as on the device's flat file system.
 var agentFoldersNeeded = map[string][]string{
 	"femtoclaw": {"config", "memory", "sessions", "skills"},
-	"mimiclaw":  {"config", "memory", "sessions", "skills"},
 }
 
 // agentFoldersMake makes the folders the agent needs in a sandbox.

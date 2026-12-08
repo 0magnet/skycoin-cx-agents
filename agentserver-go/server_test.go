@@ -190,7 +190,7 @@ func TestIntegrationSandboxFiles(t *testing.T) {
 		t.Fatalf("show deleted: %v", err)
 	}
 	agents, err := client.AgentList()
-	if err != nil || len(agents) != 4 || agents[1].AgentName != "femtoclaw" || len(agents[1].CodeTools) != 2 {
+	if err != nil || len(agents) != 3 || agents[1].AgentName != "femtoclaw" || len(agents[1].CodeTools) != 2 {
 		t.Fatalf("agents %+v, %v", agents, err)
 	}
 }

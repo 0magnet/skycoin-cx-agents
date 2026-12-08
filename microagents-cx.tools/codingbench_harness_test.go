@@ -404,7 +404,7 @@ func tapeToolDefinitions(t *testing.T, tape []byte) []codeToolDefinition {
 }
 
 // TestIntegrationCodeToolParityAcrossHarnesses reads the scripted run with code tools:
-// femtoclaw, mimiclaw and pi send the same code tool names, descriptions
+// femtoclaw and pi send the same code tool names, descriptions
 // and schemas, and get byte identical outputs for the same calls.
 func TestIntegrationCodeToolParityAcrossHarnesses(t *testing.T) {
 	c := &config{root: "..", runs: "../codingbench-cx.test", run: "scripted-stub-code-tools"}
@@ -421,7 +421,7 @@ func TestIntegrationCodeToolParityAcrossHarnesses(t *testing.T) {
 	compared := 0
 	for _, task := range runTaskNames(t, c) {
 		var first []string
-		for _, agent := range []string{"femtoclaw", "mimiclaw", agentPi} {
+		for _, agent := range []string{"femtoclaw", agentPi} {
 			tape, err := os.ReadFile(c.runFile(agent, task, 1, "tape.txt"))
 			if err != nil {
 				t.Fatal(err)
