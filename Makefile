@@ -66,8 +66,8 @@ replay-results: ## Replay every live model run of codingbench-cx.results without
 		$(BUILD)/codingbench -mode replay -run $$run -cx $(CURDIR)/$(BUILD)/cx -backendstore $(CURDIR)/$(BUILD)/backendstore -status $(BUILD)/replay-$$run.txt; \
 	done
 
-check-names: ## Check the Go names against the Naming section of AGENTS.md, see names-allowlist.txt
-	go run github.com/skycoin/skycoin-cx/t0-cx-tools-names -check names-allowlist.txt .
+check-names: ## Check the Go names against the Naming section of AGENTS.md, see naming-rule-exceptions.txt
+	go run github.com/skycoin/skycoin-cx/t0-cx-tools-names -check naming-rule-exceptions.txt .
 
 check-file-names: ## Check that every Go file is named in hyphen-joined words after what it declares, see go-file-name-allowlist.txt
 	sh go-file-name-check.sh
