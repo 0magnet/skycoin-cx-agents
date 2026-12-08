@@ -49,6 +49,7 @@ jobs:
       - name: agent tests on cx.wasm under Node
         run: make test-wasm
       - run: make test-tui
+      - run: make test-tetris
 
   # windows-latest is left out: the codingbench tests assume LF files, a cx
   # without .exe and slash paths, and nobody has run them on Windows yet.
