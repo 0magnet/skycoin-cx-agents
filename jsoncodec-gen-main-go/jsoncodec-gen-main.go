@@ -3,7 +3,7 @@
 // package can be read and written as JSON without reflection. Run it with
 // go:generate in the package folder:
 //
-//	//go:generate go run github.com/skycoin/skycoin-cx-agents/jsoncodec-gen-main-go -out jsoncodec_generated.go
+//	//go:generate go run github.com/skycoin/skycoin-cx-agents/jsoncodec-gen-main-go -out json-codec-methods-generated.go
 package main
 
 import (
@@ -23,7 +23,7 @@ import (
 )
 
 func main() {
-	out := flag.String("out", "jsoncodec_generated.go", "file to write in the package folder")
+	out := flag.String("out", "json-codec-methods-generated.go", "file to write in the package folder")
 	flag.Parse()
 	if err := generate(".", *out); err != nil {
 		fmt.Fprintln(os.Stderr, "jsoncodec-gen-main-go:", err)

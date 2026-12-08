@@ -29,3 +29,10 @@ which gives the source behind each rule. In short:
 
 `make check-names` fails on a Go name that breaks these rules and is not in
 `names-allowlist.txt`, which only shrinks.
+
+A Go file is named in two or more lower-case words joined by hyphens, subject
+first, after what it declares, such as `run-replay-check.go`. Go's `_test`,
+GOOS and GOARCH suffixes and the `_unix` and `_other` build-tag suffixes stay
+after the name. `make check-file-names` fails on any other Go file name outside
+the CX agent folders, unless `go-file-name-allowlist.txt` lists it. That list
+only shrinks.
