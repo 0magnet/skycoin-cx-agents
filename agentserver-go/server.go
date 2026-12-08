@@ -118,6 +118,9 @@ func serverOpen(options serverOptions) (*server, error) {
 	if err := s.runsRecover(); err != nil {
 		return nil, err
 	}
+	if err := s.sandboxDefaultEnsure(); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 

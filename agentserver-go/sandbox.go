@@ -169,6 +169,29 @@ func (s *server) sandboxCreate(w http.ResponseWriter, r *http.Request) error {
 	if err := jsonRead(r, &request); err != nil {
 		return err
 	}
+	if err := s.sandboxMake(request); err != nil {
+		return err
+	}
+	answer, err := s.sandboxAnswer(request.SandboxName, true)
+	if err != nil {
+		return err
+	}
+	return jsonWrite(w, http.StatusCreated, answer)
+}
+
+// sandboxDefaultEnsure makes the sandbox named api.SandboxNameDefault when
+// the server has none, so a new user can start a chat at once.
+func (s *server) sandboxDefaultEnsure() error {
+	names, err := s.sandboxNames()
+	if err != nil || len(names) > 0 {
+		return err
+	}
+	return s.sandboxMake(api.SandboxCreate{SandboxName: api.SandboxNameDefault})
+}
+
+// sandboxMake checks a sandbox create request, fills its defaults and makes
+// the sandbox folder and its settings.
+func (s *server) sandboxMake(request api.SandboxCreate) error {
 	if !sandboxNamePattern.MatchString(request.SandboxName) {
 		return api.ErrorMake(api.CodeRequestInvalid, "sandbox name %q is not [a-z0-9-], 1 to 64 long, starting with a letter or digit", request.SandboxName)
 	}
@@ -261,11 +284,7 @@ func (s *server) sandboxCreate(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	created = true
-	answer, err := s.sandboxAnswer(request.SandboxName, true)
-	if err != nil {
-		return err
-	}
-	return jsonWrite(w, http.StatusCreated, answer)
+	return nil
 }
 
 // folderCopy copies the regular files below from into to.
