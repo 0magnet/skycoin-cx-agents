@@ -28,7 +28,7 @@ which gives the source behind each rule. In short:
   file formats and the tool names the model API sees.
 
 `make check-names` fails on a Go name that breaks these rules and is not in
-`names-allowlist.txt`, which only shrinks.
+`naming-rule-exceptions.txt`, which only shrinks.
 
 A Go file is named in two or more lower-case words joined by hyphens, subject
 first, after what it declares, such as `run-replay-check.go`. Go's `_test`,
