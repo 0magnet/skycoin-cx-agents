@@ -115,6 +115,18 @@ because the turn calling a code tool holds the built in cx until it ends.
   tape and the trace name each image by its SHA-256. A replay is refused
   when an image of the start snapshot differs from the tape.
 
+## A plugin loop
+
+cx-agent is a CX program, and with `-code-tools run_cx` it runs other CX
+programs, so it can write a plugin in its sandbox, run it, read what it
+printed, change it and run it again. A `run_cx` program runs in a copy of
+/spiffs and its writes are discarded, so a plugin that keeps state prints
+it, and the agent saves it to a file the next version reads. The test
+`TestIntegrationCxAgentPluginLoop` drives this loop on the stub model and
+replays it from the tapes. Loading and reloading a plugin inside a running
+program, with its objects kept, is the design in
+skycoin/skycoin-cx docs/RuntimeModules.md and is not built yet.
+
 ## Data and security
 
 DATA is `-data`, default `~/.local/share/agent-server`, mode 0700. It holds
