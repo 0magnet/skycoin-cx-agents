@@ -1285,3 +1285,7 @@ Qwen rows are single runs of a model that varies from run to run. Reports:
 Every new tape replays to its recorded verdict for pi, and the port verdict
 of femtoclaw too. Their reference column needs the before
 binaries, which were not built.
+
+## Memory
+
+`sh microagents-cx.tools/memorybench-run.sh` replays the scripted codingbench runs and prints the peak resident set and peak Go heap of every agent on each executor, the median of RUNS runs (default 3). EXECUTORS picks from old, vm and wasm (cx.wasm under Node, with CX_WASM set), and the C references are measured alongside. It needs the C references that make test builds. Results are kept in memorybench-results-DATE.md.
