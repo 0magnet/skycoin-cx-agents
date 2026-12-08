@@ -8,7 +8,9 @@ free stub model.
 
 For more detail on femtoclaw, mimiclaw and zclaw, on the browser and on
 Android, read microagents-guide.txt. agent-server-main-go/README.md is
-the full reference for the server.
+the full reference for the server. agent-execution-modes-guide.txt says
+where the agents run, on your computer (host) or in a browser page
+(browser), and how to pick.
 
 Screenshots are PNG files in docs/guide-images/. Each step names the
 file that shows it.
