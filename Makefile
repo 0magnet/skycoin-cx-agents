@@ -56,8 +56,9 @@ test-wasm: cx-wasm ## Run every agent test on cx.wasm under Node, and the desk c
 test-tui: ## Replay each agent through cx-tui and compare the output
 	sh t0-cxtui-cx.tools/run-tests.sh
 
-test-tetris: ## Replay the CX Tetris against the Go reference, and play one game live and replay its recording twice
+test-tetris: ## Replay the CX Tetris against the Go reference, play one game live and replay it twice, and run the reload equivalence test
 	sh t0-tetris-cx.tools/run-tests.sh
+	sh t0-tetris-cx.tools/reload-tests.sh
 
 replay: ## Replay the scripted stub runs of the coding benchmark only
 	TESTS=codingbench/ sh microagents-cx.tools/run-tests.sh

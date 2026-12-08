@@ -47,7 +47,7 @@ for moves in "$root"/t0-tetris-cx.test/*.moves.txt; do
 	name=$(basename "$moves" .moves.txt)
 	expected=$root/t0-tetris-cx.test/$name.expected-output.txt
 	for replay in 1 2; do
-		(cd "$run" && "$cx" --enable=file . "++moves=$name.moves.txt" > "$name.replay$replay.out" 2> "$name.replay$replay.err")
+		(cd "$run" && "$cx" --enable=file,cipher . "++moves=$name.moves.txt" > "$name.replay$replay.out" 2> "$name.replay$replay.err")
 		resultReport "tetris/$name replay $replay" $? "$run/$name.replay$replay.out" "$expected" "$run/$name.replay$replay.err"
 	done
 done
@@ -57,7 +57,7 @@ name=autoplay-seed-1
 expected=$root/t0-tetris-cx.test/$name.expected-output.txt
 seed=$(head -n 1 "$run/$name.moves.txt")
 sed -n 2p "$run/$name.moves.txt" | fold -w 20 > "$run/live.keys.txt"
-(cd "$run" && "$cx" --enable=file . "++seed=$seed" ++record=live.moves.txt < live.keys.txt > live.out 2> live.err)
+(cd "$run" && "$cx" --enable=file,cipher . "++seed=$seed" ++record=live.moves.txt < live.keys.txt > live.out 2> live.err)
 resultReport "tetris/live $name" $? "$run/live.out" "$expected" "$run/live.err"
 if cmp -s "$run/live.moves.txt" "$run/$name.moves.txt"; then
 	echo "PASS tetris/live $name: the recording equals the moves typed"
@@ -66,7 +66,7 @@ else
 	failed=1
 fi
 for replay in 1 2; do
-	(cd "$run" && "$cx" --enable=file . ++moves=live.moves.txt > "live.replay$replay.out" 2> "live.replay$replay.err")
+	(cd "$run" && "$cx" --enable=file,cipher . ++moves=live.moves.txt > "live.replay$replay.out" 2> "live.replay$replay.err")
 	resultReport "tetris/live $name replay $replay" $? "$run/live.replay$replay.out" "$expected" "$run/live.replay$replay.err"
 done
 exit $failed
