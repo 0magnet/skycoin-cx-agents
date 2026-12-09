@@ -43,8 +43,9 @@ func RenderScoreText(state *board.TetrisBoardState) (text str) {
 // RenderScreenDraw draws the game on the tcell screen as termanim tetris
 // screenDraw does: the board centered in a gray border, each cell two
 // columns wide so a block is square, a block in the color of its piece, the
-// score below and a line of help under it.
-func RenderScreenDraw(state *board.TetrisBoardState) { global RenderPieceColors
+// score below and a line of help under it, the demo help while the game
+// plays itself.
+func RenderScreenDraw(state *board.TetrisBoardState, demo bool) { global RenderPieceColors
 	tcell.ScreenClear()
 	var left i32
 	var top i32
@@ -70,7 +71,9 @@ func RenderScreenDraw(state *board.TetrisBoardState) { global RenderPieceColors
 	}
 	tcell.TextSet(left, top + board.BoardRowCount + 2, RenderScoreText(state), RenderColorDefault, RenderColorDefault, 0)
 	var help str = "A D move  Q E rotate  Space fall  S drop  M mute  Esc quit"
-	if state.over {
+	if demo {
+		help = "demo: press any key to play, M to mute"
+	} else if state.over {
 		help = "game over: Enter for a new game, Esc to quit"
 	}
 	tcell.TextSet(left, top + board.BoardRowCount + 3, help, RenderColorGray, RenderColorDefault, 0)
