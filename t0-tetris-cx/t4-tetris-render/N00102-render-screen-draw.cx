@@ -69,7 +69,7 @@ func RenderScreenDraw(state *board.TetrisBoardState) { global RenderPieceColors
 		}
 	}
 	tcell.TextSet(left, top + board.BoardRowCount + 2, RenderScoreText(state), RenderColorDefault, RenderColorDefault, 0)
-	var help str = "A D move  Q E rotate  Space fall  S drop  Esc quit"
+	var help str = "A D move  Q E rotate  Space fall  S drop  M mute  Esc quit"
 	if state.over {
 		help = "game over: Enter for a new game, Esc to quit"
 	}

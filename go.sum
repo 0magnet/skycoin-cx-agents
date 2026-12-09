@@ -1,9 +1,11 @@
 github.com/0magnet/afero v1.15.1-0.20261003211811-482680d00992 h1:pZAOYtc0bq6O2bND5d/QRt9k1rctn24XrEJocleRqAw=
 github.com/0magnet/afero v1.15.1-0.20261003211811-482680d00992/go.mod h1:NSftFi+9304TBnW2Le6Vd3q19YrVL3CbErMOMDmPxmU=
-github.com/0magnet/bottle v0.0.1-0.20261128194400-933074d2002b h1:SafvZwqmc60/QoAgyMy8UIc8opEp2reGv8tenbxKsXw=
-github.com/0magnet/bottle v0.0.1-0.20261128194400-933074d2002b/go.mod h1:02z8sWzqF3QH4SjMxnx5bnysFUqsw9CdUTtIj+CIxkw=
-github.com/0magnet/cx-tcell v0.0.0-20261208233837-5587704cbdb7 h1:ZNyvCFlmcB0ci/uvJjtlMJupAthdrQ+umqDDgRdATu8=
-github.com/0magnet/cx-tcell v0.0.0-20261208233837-5587704cbdb7/go.mod h1:+lEAasn0vGP46Yfsnk5ureejAOSSjtQhVCvUsIic/FM=
+github.com/0magnet/bottle v0.0.1-0.20261204170620-754a3da38e36 h1:Nxk+w53tQO36SpY+Fh+OPhGxTOG3SjsbkiXvMH4UIoQ=
+github.com/0magnet/bottle v0.0.1-0.20261204170620-754a3da38e36/go.mod h1:02z8sWzqF3QH4SjMxnx5bnysFUqsw9CdUTtIj+CIxkw=
+github.com/0magnet/cx-sound v0.0.0-20261209002625-2b450d87224a h1:Owpcea9vEVp2SqsvRSvrJA82n0573YO7MP2OyzcN9Dw=
+github.com/0magnet/cx-sound v0.0.0-20261209002625-2b450d87224a/go.mod h1:gTXSn0uL53mrYe/vIjnNkke1Y9hod/8SfHMxEwFwOoc=
+github.com/0magnet/cx-tcell v0.0.0-20261209002635-82a2eaadc0b5 h1:AQO+f889fUfQlgBrk9M1kHsf8auEXlr2sfsCID19Gck=
+github.com/0magnet/cx-tcell v0.0.0-20261209002635-82a2eaadc0b5/go.mod h1:Af2hQM5yYohp66qsdO8hrArfmVHNFC4tjqT1PAO3/C0=
 github.com/0magnet/websh v0.0.1-0.20261202210137-407db2a23c45 h1:SlaTWrvDxrSelqC5Ewlqq1tnXYJeiE3jVEFWOXC3+xY=
 github.com/0magnet/websh v0.0.1-0.20261202210137-407db2a23c45/go.mod h1:CDUfr3v36DCj6smX8Sri4ACKGTBlsaSphbl7s2KSTEA=
 github.com/0magnet/xterm-go v0.0.1-0.20261123110635-ef9c274ca8f7 h1:Sj7vKvk4Vi/z1aIhwL9R/g78pdHtMBusRYxt3fvF0mc=

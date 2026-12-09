@@ -25,6 +25,7 @@ N00202-tetris-main.cx  This file holds main and the functions tetrisReplay and t
 N00203-tetris-state-save.cx  This file holds the functions tetrisModuleStateText and tetrisStateSave, the saved state of every module, the registry table and the reload log.
 N00204-tetris-state-reload.cx  This file holds the functions tetrisModuleStateLoad and tetrisStateReload: the whole tree reload and tree peeling.
 N00205-tetris-screen-play.cx  This file holds the function tetrisScreenPlay, the game on a tcell screen: ++screen=terminal, or ++screen=simulated with ++keys=FILE for a test, with ++seed=N and ++record=FILE.
+N00206-tetris-sound.cx  This file holds the tune and the functions tetrisMusicStart, tetrisSoundTurnPlay and tetrisSoundMuteToggle, the sound of the game on a terminal through sys/sound, silent outside a page.
 
 The reload. A reload stops the program and starts it again, because CX
 today compiles a program into one image and cannot swap one module in a

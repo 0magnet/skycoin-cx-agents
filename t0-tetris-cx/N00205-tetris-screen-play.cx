@@ -39,8 +39,9 @@ func tetrisScreenKeysPost(path str) {
 // tetrisScreenPlay plays on a tcell screen, the terminal with
 // ++screen=terminal or a simulated one with ++screen=simulated, from ++seed=N,
 // as termanim tetris Play does. A piece falls a row every 600 ms. A, D, Q, E,
-// S, Space and the arrows are moves, Esc or Ctrl-C quits, and Enter starts a
-// new game, with the next seed, once the game is over. At the end the moves
+// S, Space and the arrows are moves, M mutes, Esc or Ctrl-C quits, and Enter starts a
+// new game, with the next seed, once the game is over. The tune and the
+// effects play through sys/sound, silent on a simulated screen. At the end the moves
 // of the last game, keys and timed falls alike, go to ++record=FILE.
 //
 // A simulated screen never waits, so a fall comes only when no key is
@@ -79,6 +80,8 @@ func tetrisScreenPlay(screenMode str) {
 	var played []i32
 	var fallTime i64 = time.UnixMilli() + i32.i64(TetrisFallIntervalMilliseconds)
 	var quit bool = false
+	var muted bool = simulated
+	tetrisMusicStart(muted)
 	render.RenderScreenDraw(&state)
 	for !quit {
 		var wait i64 = fallTime - time.UnixMilli()
@@ -98,6 +101,8 @@ func tetrisScreenPlay(screenMode str) {
 		} else if kind == 1 {
 			if input.InputKeyQuit(key) {
 				quit = true
+			} else if !simulated && (character == 109 || character == 77) {
+				muted = tetrisSoundMuteToggle(muted, state.over)
 			} else if state.over {
 				if key == input.InputKeyEnter {
 					seed = seed + 1L
@@ -105,6 +110,7 @@ func tetrisScreenPlay(screenMode str) {
 					var noPlayed []i32
 					played = noPlayed
 					fallTime = time.UnixMilli() + i32.i64(TetrisFallIntervalMilliseconds)
+					tetrisMusicStart(muted)
 				}
 			} else {
 				var move i32
@@ -112,7 +118,9 @@ func tetrisScreenPlay(screenMode str) {
 				move, valid = input.InputMoveOfKey(key, character)
 				if valid {
 					played = append(played, move)
+					var before board.TetrisScore = state.score
 					board.BoardTurn(&state, move)
+					tetrisSoundTurnPlay(before, &state, muted)
 				}
 			}
 		}
@@ -124,7 +132,9 @@ func tetrisScreenPlay(screenMode str) {
 				quit = simulated
 			} else {
 				played = append(played, board.MoveFall)
+				var before board.TetrisScore = state.score
 				board.BoardTurn(&state, board.MoveFall)
+				tetrisSoundTurnPlay(before, &state, muted)
 			}
 			fallTime = time.UnixMilli() + i32.i64(TetrisFallIntervalMilliseconds)
 		}
