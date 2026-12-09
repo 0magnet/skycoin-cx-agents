@@ -2,7 +2,9 @@
 # run-tests.sh tests the CX Tetris of t0-tetris-cx against the Go reference,
 # termanim tetris (github.com/0magnet/termanim/tetris, ReplayFramesText).
 # Each NAME.moves.txt in t0-tetris-cx.test is replayed twice, and both runs
-# must equal NAME.expected-output.txt, which the Go reference wrote. Then
+# must equal NAME.expected-output.txt, which the Go reference wrote, and
+# the autoplay of the demo must choose the moves of each autoplay-seed-N
+# file. Then
 # one game is played live, its keys typed on the terminal input a line at a
 # time and recorded with ++record, and the recording is replayed twice: the
 # live run and both replays must equal the expected output, and the
@@ -57,6 +59,15 @@ for moves in "$root"/t0-tetris-cx.test/*.moves.txt; do
 	done
 done
 
+# The autoplay of the demo: for each autoplay-seed-N move file the Go
+# reference autoplay wrote, ++autoplay with its length must print it again.
+for moves in "$root"/t0-tetris-cx.test/autoplay-seed-*.moves.txt; do
+	name=$(basename "$moves" .moves.txt)
+	seed=$(head -n 1 "$moves")
+	limit=$(sed -n 2p "$moves" | tr -d '\n' | wc -c)
+	(cd "$run" && "$cx" "$enable" . "++seed=$seed" "++autoplay=$limit" > "$name.autoplay.out" 2> "$name.autoplay.err")
+	resultReport "tetris/autoplay $name" $? "$run/$name.autoplay.out" "$moves" "$run/$name.autoplay.err"
+done
 # The live game: the moves of autoplay-seed-1 typed twenty keys to a line.
 name=autoplay-seed-1
 expected=$root/t0-tetris-cx.test/$name.expected-output.txt

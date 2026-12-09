@@ -5,8 +5,9 @@ go 1.27.4
 tool github.com/skycoin/skycoin-cx
 
 require (
-	github.com/0magnet/bottle v0.0.1-0.20261128194400-933074d2002b
-	github.com/0magnet/cx-tcell v0.0.0-20261208233837-5587704cbdb7
+	github.com/0magnet/bottle v0.0.1-0.20261204170620-754a3da38e36
+	github.com/0magnet/cx-sound v0.0.0-20261209002625-2b450d87224a
+	github.com/0magnet/cx-tcell v0.0.0-20261209005721-99d8233070d8
 	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261208233726-97872efb4d9d
 	go.etcd.io/bbolt v1.5.0
 	golang.org/x/image v0.48.0

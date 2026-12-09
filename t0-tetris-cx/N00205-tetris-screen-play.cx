@@ -12,6 +12,11 @@ import "render"
 // game on the screen, as in termanim tetris.
 const TetrisFallIntervalMilliseconds = 600
 
+// The demo, as in termanim tetris: the autoplay moves every 120 ms, and a
+// new demo game starts 3 s after one is over.
+const TetrisDemoMoveIntervalMilliseconds = 120
+const TetrisDemoRestartDelayMilliseconds = 3000
+
 // tetrisScreenKeysPost queues the moves of the move file at path as keys on
 // the screen, then Esc, for a test of the screen without a terminal.
 func tetrisScreenKeysPost(path str) {
@@ -37,16 +42,19 @@ func tetrisScreenKeysPost(path str) {
 }
 
 // tetrisScreenPlay plays on a tcell screen, the terminal with
-// ++screen=terminal or a simulated one with ++screen=simulated, from ++seed=N,
-// as termanim tetris Play does. A piece falls a row every 600 ms. A, D, Q, E,
-// S, Space and the arrows are moves, Esc or Ctrl-C quits, and Enter starts a
-// new game, with the next seed, once the game is over. At the end the moves
-// of the last game, keys and timed falls alike, go to ++record=FILE.
+// ++screen=terminal or a simulated one with ++screen=simulated, from
+// ++seed=N, as termanim tetris Play does. On the terminal the game plays
+// itself as a demo until the first key, which starts a game of the same
+// seed. A piece falls a row every 600 ms. A, D, Q, E, S, Space and the
+// arrows are moves, M mutes, Esc or Ctrl-C quits, and Enter starts a new
+// game, with the next seed, once the game is over. The tune and the effects
+// play through sys/sound. At the end the moves of the last game played,
+// keys and timed falls alike, go to ++record=FILE.
 //
-// A simulated screen never waits, so a fall comes only when no key is
-// queued, and the run ends when the game is over and no key is left. The
-// keys of ++keys=FILE are queued first, and the screen is printed at the end
-// in the format of a frame.
+// A simulated screen has no demo and no sound and never waits, so a fall
+// comes only when no key is queued, and the run ends when the game is over
+// and no key is left. The keys of ++keys=FILE are queued first, and the
+// screen is printed at the end in the format of a frame.
 func tetrisScreenPlay(screenMode str) {
 	var seedText str = tetrisArgumentValueRead("seed", "1")
 	var seed i64
@@ -74,14 +82,25 @@ func tetrisScreenPlay(screenMode str) {
 		tetrisScreenKeysPost(keysPath)
 	}
 	tcell.CursorHide()
+	tcell.CursorHide()
 	var state board.TetrisBoardState
 	board.BoardStateInitialize(&state, seed)
 	var played []i32
 	var fallTime i64 = time.UnixMilli() + i32.i64(TetrisFallIntervalMilliseconds)
 	var quit bool = false
-	render.RenderScreenDraw(&state)
+	var muted bool = simulated
+	var demo bool = !simulated
+	var demoMoves []i32
+	var demoIndex i32 = 0
+	var demoTime i64 = time.UnixMilli() + i32.i64(TetrisDemoMoveIntervalMilliseconds)
+	var demoOverSince i64 = 0L
+	tetrisMusicStart(muted)
+	render.RenderScreenDraw(&state, demo)
 	for !quit {
 		var wait i64 = fallTime - time.UnixMilli()
+		if demo {
+			wait = demoTime - time.UnixMilli()
+		}
 		if wait < 0L {
 			wait = 0L
 		}
@@ -92,12 +111,20 @@ func tetrisScreenPlay(screenMode str) {
 		var columns i32
 		var rows i32
 		kind, key, character, modifiers, columns, rows = tcell.EventRead(i64.i32(wait))
-		var fall bool = kind == 0
+		var fall bool = kind == 0 && !demo
 		if kind == 3 {
 			quit = true
 		} else if kind == 1 {
 			if input.InputKeyQuit(key) {
 				quit = true
+			} else if !simulated && (character == 109 || character == 77) {
+				muted = tetrisSoundMuteToggle(muted, !demo && state.over)
+			} else if demo {
+				demo = false
+				board.BoardStateInitialize(&state, seed)
+				var noPlayed []i32
+				played = noPlayed
+				fallTime = time.UnixMilli() + i32.i64(TetrisFallIntervalMilliseconds)
 			} else if state.over {
 				if key == input.InputKeyEnter {
 					seed = seed + 1L
@@ -105,6 +132,7 @@ func tetrisScreenPlay(screenMode str) {
 					var noPlayed []i32
 					played = noPlayed
 					fallTime = time.UnixMilli() + i32.i64(TetrisFallIntervalMilliseconds)
+					tetrisMusicStart(muted)
 				}
 			} else {
 				var move i32
@@ -112,11 +140,36 @@ func tetrisScreenPlay(screenMode str) {
 				move, valid = input.InputMoveOfKey(key, character)
 				if valid {
 					played = append(played, move)
+					var before board.TetrisScore = state.score
 					board.BoardTurn(&state, move)
+					tetrisSoundTurnPlay(before, &state, muted)
 				}
 			}
 		}
-		if !simulated && time.UnixMilli() >= fallTime {
+		if demo && !quit && time.UnixMilli() >= demoTime {
+			demoTime = time.UnixMilli() + i32.i64(TetrisDemoMoveIntervalMilliseconds)
+			if state.over {
+				if demoOverSince == 0L {
+					demoOverSince = time.UnixMilli()
+				} else if time.UnixMilli() - demoOverSince >= i32.i64(TetrisDemoRestartDelayMilliseconds) {
+					seed = seed + 1L
+					board.BoardStateInitialize(&state, seed)
+					demoOverSince = 0L
+				}
+			} else {
+				if demoIndex >= len(demoMoves) {
+					demoMoves = tetrisAutoplayMovesPlan(&state)
+					demoIndex = 0
+				}
+				var blocksBefore i32 = state.score.blocksPlacedCount
+				board.BoardTurn(&state, demoMoves[demoIndex])
+				demoIndex++
+				if state.score.blocksPlacedCount != blocksBefore {
+					demoIndex = len(demoMoves)
+				}
+			}
+		}
+		if !demo && !simulated && time.UnixMilli() >= fallTime {
 			fall = true
 		}
 		if fall && !quit {
@@ -124,11 +177,13 @@ func tetrisScreenPlay(screenMode str) {
 				quit = simulated
 			} else {
 				played = append(played, board.MoveFall)
+				var before board.TetrisScore = state.score
 				board.BoardTurn(&state, board.MoveFall)
+				tetrisSoundTurnPlay(before, &state, muted)
 			}
 			fallTime = time.UnixMilli() + i32.i64(TetrisFallIntervalMilliseconds)
 		}
-		render.RenderScreenDraw(&state)
+		render.RenderScreenDraw(&state, demo)
 		if kind == 2 {
 			tcell.ScreenRedraw()
 		}
@@ -138,7 +193,7 @@ func tetrisScreenPlay(screenMode str) {
 	}
 	tcell.ScreenClose()
 	var recordPath str = tetrisArgumentValueRead("record", "")
-	if string.ByteLength(recordPath) > 0 {
+	if string.ByteLength(recordPath) > 0 && !demo {
 		if !tetrisFileWrite(recordPath, input.InputMoveFileFormat(seed, played)) {
 			string.PrintLine(string.Concatenation("tetris: cannot write ", recordPath))
 			os.Exit(1)
