@@ -101,13 +101,17 @@ func tetrisLive() {
 	}
 }
 
-// main replays ++moves=FILE, or plays live from the keys typed. Both print
-// the frame before the first move and after every move, and stop after the
-// frame that shows the game over.
+// main replays ++moves=FILE, plays on a tcell screen with ++screen=terminal
+// or ++screen=simulated, or plays live from the keys typed. The replay and
+// the live play print the frame before the first move and after every
+// move, and stop after the frame that shows the game over.
 func main() {
 	var movesPath str = tetrisArgumentValueRead("moves", "")
+	var screenMode str = tetrisArgumentValueRead("screen", "")
 	if string.ByteLength(movesPath) > 0 {
 		tetrisReplay(movesPath)
+	} else if string.ByteLength(screenMode) > 0 {
+		tetrisScreenPlay(screenMode)
 	} else {
 		tetrisLive()
 	}

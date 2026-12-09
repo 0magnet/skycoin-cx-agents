@@ -22,13 +22,15 @@ mkdir -p "$build"
 export GOWORK=off
 if [ -n "${CX:-}" ]; then
 	cx=$CX
-elif [ -n "${SKYCOIN_CX_DIR:-}" ]; then
-	(cd "$SKYCOIN_CX_DIR" && go build -o "$build/cx" .) || exit 1
-	cx=$build/cx
 else
-	(cd "$root" && go build -o "$build/cx" github.com/skycoin/skycoin-cx) || exit 1
-	cx=$build/cx
+	if [ -n "${SKYCOIN_CX_DIR:-}" ]; then
+		printf "go %s\n\nuse (\n\t%s\n\t%s\n)\n" "$(awk '$1 == "go" { print $2 }' "$root/go.mod")" "$root" "$SKYCOIN_CX_DIR" > "$build/cx-tetris.work"
+		export GOWORK=$build/cx-tetris.work
+	fi
+	(cd "$root" && go build -o "$build/cx-tetris" ./t0-cx-tools-cxtetris) || exit 1
+	cx=$build/cx-tetris
 fi
+enable=--enable=file,cipher,tcell
 turns=100
 game=autoplay-seed-11
 reference=$root/t0-tetris-cx.test/$game.expected-output.txt
@@ -50,7 +52,7 @@ cp -R "$root/t0-tetris-cx" "$start" || exit 1
 mkdir "$start/moves"
 cp "$root/t0-tetris-cx.test/$game.moves.txt" "$start/moves/" || exit 1
 run() {
-	(cd "$1" && shift && "$cx" --enable=file,cipher . "++moves=moves/$game.moves.txt" "$@")
+	(cd "$1" && shift && "$cx" "$enable" . "++moves=moves/$game.moves.txt" "$@")
 }
 
 run "$start" > "$work/out/R0.out" 2> "$work/out/R0.err"

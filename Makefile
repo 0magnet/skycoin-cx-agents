@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: generate cx cx-opcount cx-wasm tools webgui webgui-check deskrunner server vet test-go test test-wasm test-tui test-tetris replay replay-results check-names check-file-names check help
+.PHONY: generate cx cx-opcount cx-wasm tools webgui webgui-check deskrunner server vet test-go test test-wasm test-tui test-tetris cx-tetris tetris replay replay-results check-names check-file-names check help
 
 export GOWORK := off
 BUILD := build/microagents
@@ -56,7 +56,13 @@ test-wasm: cx-wasm ## Run every agent test on cx.wasm under Node, and the desk c
 test-tui: ## Replay each agent through cx-tui and compare the output
 	sh t0-cxtui-cx.tools/run-tests.sh
 
-test-tetris: ## Replay the CX Tetris against the Go reference, play one game live and replay it twice, and run the reload equivalence test
+cx-tetris: ## Build cx-tetris, cx with the tcell library of github.com/0magnet/cx-tcell, into build/microagents/cx-tetris
+	go build -o $(BUILD)/cx-tetris ./t0-cx-tools-cxtetris
+
+tetris: cx-tetris ## Play the CX Tetris on the terminal, ++seed=N in ARGS picks the game
+	cd t0-tetris-cx && ../$(BUILD)/cx-tetris --enable=file,cipher,tcell . ++screen=terminal $(ARGS)
+
+test-tetris: ## Replay the CX Tetris against the Go reference, play one game live and replay it twice, play two on a simulated tcell screen, and run the reload equivalence test
 	sh t0-tetris-cx.tools/run-tests.sh
 	sh t0-tetris-cx.tools/reload-tests.sh
 

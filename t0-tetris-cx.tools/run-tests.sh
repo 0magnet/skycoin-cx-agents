@@ -6,8 +6,11 @@
 # one game is played live, its keys typed on the terminal input a line at a
 # time and recorded with ++record, and the recording is replayed twice: the
 # live run and both replays must equal the expected output, and the
-# recording must equal the move file the keys came from.
-# cx is $CX, else built from SKYCOIN_CX_DIR, else the version go.mod pins.
+# recording must equal the move file the keys came from. Last, the game is
+# played on a simulated tcell screen, see screenTest.
+# cx is $CX, else cx-tetris, cx with the tcell library of
+# github.com/0magnet/cx-tcell, built from t0-cx-tools-cxtetris with the
+# skycoin-cx of SKYCOIN_CX_DIR or else the version go.mod pins.
 set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 build=$root/build/microagents
@@ -15,13 +18,15 @@ mkdir -p "$build"
 export GOWORK=off
 if [ -n "${CX:-}" ]; then
 	cx=$CX
-elif [ -n "${SKYCOIN_CX_DIR:-}" ]; then
-	(cd "$SKYCOIN_CX_DIR" && go build -o "$build/cx" .) || exit 1
-	cx=$build/cx
 else
-	(cd "$root" && go build -o "$build/cx" github.com/skycoin/skycoin-cx) || exit 1
-	cx=$build/cx
+	if [ -n "${SKYCOIN_CX_DIR:-}" ]; then
+		printf "go %s\n\nuse (\n\t%s\n\t%s\n)\n" "$(awk '$1 == "go" { print $2 }' "$root/go.mod")" "$root" "$SKYCOIN_CX_DIR" > "$build/cx-tetris.work"
+		export GOWORK=$build/cx-tetris.work
+	fi
+	(cd "$root" && go build -o "$build/cx-tetris" ./t0-cx-tools-cxtetris) || exit 1
+	cx=$build/cx-tetris
 fi
+enable=--enable=file,cipher,tcell
 
 # CX opens files only below the folder it runs, so the program and its move
 # files are copied into one.
@@ -47,7 +52,7 @@ for moves in "$root"/t0-tetris-cx.test/*.moves.txt; do
 	name=$(basename "$moves" .moves.txt)
 	expected=$root/t0-tetris-cx.test/$name.expected-output.txt
 	for replay in 1 2; do
-		(cd "$run" && "$cx" --enable=file,cipher . "++moves=$name.moves.txt" > "$name.replay$replay.out" 2> "$name.replay$replay.err")
+		(cd "$run" && "$cx" "$enable" . "++moves=$name.moves.txt" > "$name.replay$replay.out" 2> "$name.replay$replay.err")
 		resultReport "tetris/$name replay $replay" $? "$run/$name.replay$replay.out" "$expected" "$run/$name.replay$replay.err"
 	done
 done
@@ -57,7 +62,7 @@ name=autoplay-seed-1
 expected=$root/t0-tetris-cx.test/$name.expected-output.txt
 seed=$(head -n 1 "$run/$name.moves.txt")
 sed -n 2p "$run/$name.moves.txt" | fold -w 20 > "$run/live.keys.txt"
-(cd "$run" && "$cx" --enable=file,cipher . "++seed=$seed" ++record=live.moves.txt < live.keys.txt > live.out 2> live.err)
+(cd "$run" && "$cx" "$enable" . "++seed=$seed" ++record=live.moves.txt < live.keys.txt > live.out 2> live.err)
 resultReport "tetris/live $name" $? "$run/live.out" "$expected" "$run/live.err"
 if cmp -s "$run/live.moves.txt" "$run/$name.moves.txt"; then
 	echo "PASS tetris/live $name: the recording equals the moves typed"
@@ -66,7 +71,32 @@ else
 	failed=1
 fi
 for replay in 1 2; do
-	(cd "$run" && "$cx" --enable=file,cipher . ++moves=live.moves.txt > "live.replay$replay.out" 2> "live.replay$replay.err")
+	(cd "$run" && "$cx" "$enable" . ++moves=live.moves.txt > "live.replay$replay.out" 2> "live.replay$replay.err")
 	resultReport "tetris/live $name replay $replay" $? "$run/live.replay$replay.out" "$expected" "$run/live.replay$replay.err"
 done
+# The game on a simulated tcell screen, with no terminal. screenTest NAME
+# SEED [++keys=FILE] plays from SEED, the keys of FILE posted first, arrows
+# where a move has one, then Esc. Without keys every move is a timed fall
+# until the game is over. The screen read back at the end must equal the
+# last frame of NAME in the Go reference, and the recording must replay to
+# the whole of it.
+screenTest() {
+	name=$1
+	seed=$2
+	shift 2
+	expected=$root/t0-tetris-cx.test/$name.expected-output.txt
+	awk 'BEGIN { RS = "" } { last = $0 } END { print last }' "$expected" > "$run/$name.last-frame.txt"
+	(cd "$run" && "$cx" "$enable" . ++screen=simulated "++seed=$seed" "$@" "++record=$name.screen.moves.txt" > "$name.screen.out" 2> "$name.screen.err")
+	resultReport "tetris/screen $name" $? "$run/$name.screen.out" "$run/$name.last-frame.txt" "$run/$name.screen.err"
+	(cd "$run" && "$cx" "$enable" . "++moves=$name.screen.moves.txt" > "$name.screen.replay.out" 2> "$name.screen.replay.err")
+	resultReport "tetris/screen $name replay" $? "$run/$name.screen.replay.out" "$expected" "$run/$name.screen.replay.err"
+}
+screenTest autoplay-seed-1 1 ++keys=autoplay-seed-1.moves.txt
+if cmp -s "$run/autoplay-seed-1.screen.moves.txt" "$run/autoplay-seed-1.moves.txt"; then
+	echo "PASS tetris/screen autoplay-seed-1: the recording equals the keys posted"
+else
+	echo "FAIL tetris/screen autoplay-seed-1: the recording differs from the keys posted"
+	failed=1
+fi
+screenTest falls-only-seed-42 42
 exit $failed
