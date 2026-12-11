@@ -8,7 +8,7 @@ require (
 	github.com/0magnet/bottle v0.0.1-0.20261204170620-754a3da38e36
 	github.com/0magnet/cx-sound v0.0.0-20261209002625-2b450d87224a
 	github.com/0magnet/cx-tcell v0.0.0-20261209005721-99d8233070d8
-	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261209135046-e46764b4e929
+	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261211134820-98e2a948c9f3
 	go.etcd.io/bbolt v1.5.0
 	golang.org/x/image v0.48.0
 )
@@ -39,6 +39,7 @@ require (
 	github.com/mattn/go-runewidth v0.0.31 // indirect
 	github.com/skycoin/gltext v0.0.0-20200425002731-afdd8ff94e14 // indirect
 	github.com/skycoin/skycoin v0.28.9-0.20261202205804-946a7d56e0a5 // indirect
+	github.com/skycoin/skycoin-cx/t0-cx-library-driver v0.0.0-20261211071825-58410d06deb1 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/u-root/u-root v0.16.1-0.20261202061034-b65ce18830e6 // indirect
