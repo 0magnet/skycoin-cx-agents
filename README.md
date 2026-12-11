@@ -94,11 +94,12 @@ agent-server-api-go/     the API types, error codes, routes and Go client
 agent-server-webgui-main-go/ the web GUI on the same API, built with TinyGo
 jsoncodec-go/            reads and writes JSON without reflection, for the GUI under TinyGo (Go)
 jsoncodec-gen-main-go/   writes the JSONRead and JSONWrite methods of a package from its json tags
-filelog-go/              file system operations in three packages, imported driver <- re <- un (Go)
-  filelog-driver/        the memory file tree and its primitive operations
-  filelog-re/            the redo only (Re) operations and sequence, for disk
-  filelog-un/            the undoable (Un) operation pairs, played forward and backward
 ```
+
+FileLog, the redo and undo journal of file system operations, lives in the
+skycoin-cx module `github.com/skycoin/skycoin-cx/t0-cx-library-driver`, in the
+packages `t0-cx-library-filelogdriver`, `t1-cx-library-filelogre` and
+`t2-cx-library-filelogun`.
 
 [agent-server-main-go/README.md](agent-server-main-go/README.md) says how to run
 agents in sandboxes with the server, its CLI and its GUI.
