@@ -127,6 +127,24 @@ replays it from the tapes. Loading and reloading a plugin inside a running
 program, with its objects kept, is the design in
 skycoin/skycoin-cx docs/RuntimeModules.md and is not built yet.
 
+## From another agent
+
+`agent-server-cli mcp` serves the API over the Model Context Protocol on
+stdin and stdout, so a coding agent such as Crush can run CX agents. The
+tools are `agent_list`, `backend_list`, `sandbox_create`, `sandbox_list`,
+`file_list`, `file_read`, `run_start`, `run_send`, `run_show`, `run_list`,
+`run_diff` and `run_stop`. `run_start` (cx-agent unless `agent` names
+another, with the `run_cx` code tool) and `run_send` wait for the turn and
+return its answer. In `crush.json`:
+
+```json
+{
+  "mcp": {
+    "cx-agent-server": {"type": "stdio", "command": "agent-server-cli", "args": ["mcp"], "timeout": 600}
+  }
+}
+```
+
 ## Data and security
 
 DATA is `-data`, default `~/.local/share/agent-server`, mode 0700. It holds
