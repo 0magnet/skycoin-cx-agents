@@ -1,14 +1,14 @@
 module github.com/skycoin/skycoin-cx-agents
 
-go 1.27.4
+go 1.27.5
 
 tool github.com/skycoin/skycoin-cx
 
 require (
 	github.com/0magnet/bottle v0.0.1-0.20261215212404-2f365bc61770
-	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261211134820-98e2a948c9f3
-	github.com/skycoin/skycoin-cx-sound v0.0.0-20261217215546-2f53b0c705e7
-	github.com/skycoin/skycoin-cx-tcell v0.0.0-20261217215539-8a24d598ed0e
+	github.com/0magnet/cx-sound v0.0.0-20261222230804-543041e9b403
+	github.com/0magnet/cx-tcell v0.0.0-20261222230310-f5770d968984
+	github.com/skycoin/skycoin-cx v0.9.0-alpha2.0.20261222220033-2dfd4d77a1de
 	go.etcd.io/bbolt v1.5.0
 	golang.org/x/image v0.49.0
 )
@@ -39,7 +39,7 @@ require (
 	github.com/mattn/go-runewidth v0.0.33 // indirect
 	github.com/skycoin/gltext v0.0.0-20200425002731-afdd8ff94e14 // indirect
 	github.com/skycoin/skycoin v0.28.9-0.20261202205804-946a7d56e0a5 // indirect
-	github.com/skycoin/skycoin-cx/t0-cx-library-driver v0.0.0-20261211071825-58410d06deb1 // indirect
+	github.com/skycoin/skycoin-cx/t0-cx-library-driver v0.0.0-20261222212309-a00da9ddae74 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/u-root/u-root v0.16.1-0.20261202061034-b65ce18830e6 // indirect
