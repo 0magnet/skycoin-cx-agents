@@ -2,7 +2,12 @@
 // cxprogramhost, so cx-agent runs where no process can be started, such as
 // the skywire wasm visor desk.
 //
-//	deskrunner [cx flags] FOLDER ++host-client-command=backendstore ++model-backend-url=URL ...
+//	deskrunner [--desktop-folder=DIR] [--model-stand-in] [cx flags] FOLDER ++host-client-command=backendstore ++model-backend-url=URL ...
+//
+// --desktop-folder gives cx-agent the desktop tool in place of its file
+// tools. Each call goes to DIR/request.json and waits for DIR/answer.json,
+// so the desktop decides what it does. --model-stand-in answers the posts
+// with modelstub-go, with no network.
 //
 // FOLDER cx-agent runs the cx-agent sources built into deskrunner. A post
 // goes through the proxy that HTTP_PROXY, HTTPS_PROXY or ALL_PROXY names,
@@ -17,6 +22,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/0magnet/bottle/vnet"
@@ -29,7 +36,7 @@ const proxyDialTimeoutSeconds = 20
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: deskrunner [cx flags] FOLDER ++name=value ..., FOLDER cx-agent is built in")
+		fmt.Fprintln(os.Stderr, "usage: deskrunner [--desktop-folder=DIR] [--model-stand-in] [cx flags] FOLDER ++name=value ..., FOLDER cx-agent is built in")
 		os.Exit(2)
 	}
 	os.Exit(programRun(os.Args[1:], os.Stdout, os.Stderr, httpClientMake(os.Getenv)))
@@ -37,11 +44,30 @@ func main() {
 
 // programRun runs the cx program of arguments and returns its exit code.
 func programRun(arguments []string, stdout, stderr io.Writer, client *http.Client) int {
-	code := cxprogramhost.Run(arguments, cxprogramhost.RunOptions{
+	options := cxprogramhost.RunOptions{
 		RunOptionsStdoutWriter: stdout,
 		RunOptionsStderrWriter: stderr,
 		RunOptionsHTTPClient:   client,
-	})
+	}
+	for ; len(arguments) > 0; arguments = arguments[1:] {
+		folder, found := strings.CutPrefix(arguments[0], "--desktop-folder=")
+		if found {
+			link, err := desktopControlLinkMake(folder)
+			if err != nil {
+				_, _ = fmt.Fprintln(stderr, "deskrunner: --desktop-folder:", err)
+				return 2
+			}
+			options.RunOptionsCodeToolRun = link.CodeToolRun
+		} else if arguments[0] == "--model-stand-in" {
+			options.RunOptionsHTTPClient = &http.Client{Transport: modelStandInTransport{}}
+		} else {
+			break
+		}
+	}
+	if options.RunOptionsCodeToolRun != nil {
+		arguments = append(slices.Clone(arguments), "++file-tools-enabled=0", "++code-tools-enabled=desktop", "++code-tool-command=desktop")
+	}
+	code := cxprogramhost.Run(arguments, options)
 	if cxprogramhost.RunStopped(code) {
 		return 1
 	}

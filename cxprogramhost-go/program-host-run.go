@@ -5,8 +5,9 @@
 //
 // An osproc.Run whose words start with the ++host-client-command of the
 // arguments (backendstore when it has none) is answered as backendstore
-// answers post, head and listdir. Any other command fails to start. A replay
-// makes no post, so it needs no network.
+// answers post, head and listdir. A code tool command goes to
+// RunOptionsCodeToolRun. Any other command fails to start. A replay makes no
+// post, so it needs no network.
 package cxprogramhost
 
 import (
@@ -46,6 +47,10 @@ type RunOptions struct {
 	// RunOptionsBuiltInAgentRoot is where the built in cx-agent sources are
 	// written for a run, os.TempDir when empty.
 	RunOptionsBuiltInAgentRoot string
+	// RunOptionsCodeToolRun answers a code tool call of cx-agent, which runs
+	// the ++code-tool-command. It may wait for a person, so it has no time
+	// limit. Nil refuses every code tool.
+	RunOptionsCodeToolRun func(toolName string, toolInputJSONText []byte) (toolOutput string, err error)
 }
 
 // Run runs the cx program of arguments, on the host's files, and returns
@@ -61,12 +66,17 @@ func Run(arguments []string, options RunOptions) (code int) {
 	if agentFolder != "" {
 		defer func() { _ = os.RemoveAll(agentFolder) }()
 	}
-	clientWords, closed := api.RunClientCommandWords(hostClientCommandOf(arguments))
+	clientWords, closed := api.RunClientCommandWords(argumentTextOf(arguments, "host-client-command", hostClientCommandDefault))
 	if !closed || len(clientWords) == 0 {
 		_, _ = fmt.Fprintln(stderr, "cxprogramhost: the ++host-client-command has no words")
 		return 2
 	}
-	answerer := hostClientAnswerer{clientWords: clientWords, client: options.RunOptionsHTTPClient, folder: sandboxOf(arguments)}
+	codeToolWords, closed := api.RunClientCommandWords(argumentTextOf(arguments, "code-tool-command", ""))
+	if !closed {
+		_, _ = fmt.Fprintln(stderr, "cxprogramhost: the ++code-tool-command has an open quote")
+		return 2
+	}
+	answerer := hostClientAnswerer{clientWords: clientWords, client: options.RunOptionsHTTPClient, folder: sandboxOf(arguments), codeToolWords: codeToolWords, codeToolRun: options.RunOptionsCodeToolRun}
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			_, _ = fmt.Fprintf(stderr, "cx panic: %v\n", recovered)
@@ -87,15 +97,16 @@ func RunStopped(code int) bool {
 	return code == int(valuetypes.CXRuntimeStopped)
 }
 
-// hostClientCommandOf is the last ++host-client-command of arguments.
-func hostClientCommandOf(arguments []string) string {
-	command := hostClientCommandDefault
+// argumentTextOf is the last ++argumentName=TEXT of arguments, or
+// textDefault without one.
+func argumentTextOf(arguments []string, argumentName, textDefault string) string {
+	text := textDefault
 	for _, argument := range arguments {
-		if commandText, found := strings.CutPrefix(argument, "++host-client-command="); found {
-			command = commandText
+		if argumentText, found := strings.CutPrefix(argument, "++"+argumentName+"="); found {
+			text = argumentText
 		}
 	}
-	return command
+	return text
 }
 
 // sandboxOf is the last --sandbox of arguments, empty for the working
@@ -117,6 +128,9 @@ type hostClientAnswerer struct {
 	// folder is where a relative osproc directory starts, the sandbox of
 	// the program, as cx runs a process there.
 	folder string
+	// codeToolWords start a code tool command, which codeToolRun answers.
+	codeToolWords []string
+	codeToolRun   func(toolName string, toolInputJSONText []byte) (toolOutput string, err error)
 }
 
 // osprocAnswer answers osproc.Run: a run client command with what
@@ -129,6 +143,12 @@ func (answerer hostClientAnswerer) osprocAnswer(command []byte, _ int32, command
 		return fileopcodes.OsprocRunStartFailed, 0, nil
 	case len(words) == 0:
 		return fileopcodes.OsprocRunEmptyCommand, 0, nil
+	case answerer.codeToolRun != nil && len(answerer.codeToolWords) > 0 && len(words) > len(answerer.codeToolWords) && slices.Equal(words[:len(answerer.codeToolWords)], answerer.codeToolWords):
+		output, err := answerer.codeToolOutput(string(directory), words[len(answerer.codeToolWords):])
+		if err != nil {
+			return 0, 1, []byte("cxprogramhost: " + err.Error() + "\n")
+		}
+		return 0, 0, []byte(output)
 	case len(words) <= len(answerer.clientWords) || !slices.Equal(words[:len(answerer.clientWords)], answerer.clientWords):
 		return fileopcodes.OsprocRunStartFailed, 0, nil
 	}
@@ -147,6 +167,29 @@ func (answerer hostClientAnswerer) osprocAnswer(command []byte, _ int32, command
 		return 0, 1, []byte("cxprogramhost: " + err.Error() + "\n")
 	}
 	return 0, 0, output
+}
+
+// codeToolOutput runs the code tool of "-name TOOL -input FILE" with the
+// input in FILE below directory.
+func (answerer hostClientAnswerer) codeToolOutput(directory string, toolWords []string) (string, error) {
+	flags := flag.NewFlagSet("code tool", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	toolName := flags.String("name", "", "tool the model called")
+	inputPath := flags.String("input", "", "file holding the input of the tool as JSON")
+	if err := flags.Parse(toolWords); err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(directory) {
+		directory = filepath.Join(answerer.folder, directory)
+	}
+	if !filepath.IsAbs(*inputPath) {
+		*inputPath = filepath.Join(directory, *inputPath)
+	}
+	toolInputJSONText, err := os.ReadFile(*inputPath)
+	if err != nil {
+		return "", err
+	}
+	return answerer.codeToolRun(*toolName, toolInputJSONText)
 }
 
 // hostClientOutput is what backendstore prints for operationWords, run in

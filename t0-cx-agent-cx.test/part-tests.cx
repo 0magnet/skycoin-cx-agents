@@ -283,6 +283,10 @@ func testBuiltinTools() (failed bool) {
 	testExpect(!definition.enabled, "run_cx is off without ++code-tools-enabled=run_cx")
 	definition = state.builtinToolDefinitionMgn.AgentBuiltinToolDefinitionGet(state.builtinToolDefinitionMgn.AgentBuiltinToolDefinitionGidCompose(AgentBuiltinToolKindTaskCheck))
 	testExpect(definition.enabled && string.EqualityByByteValue(definition.name.AgentBuiltinToolIdentifierNameStr, "check"), "check is on")
+	definition = state.builtinToolDefinitionMgn.AgentBuiltinToolDefinitionGet(state.builtinToolDefinitionMgn.AgentBuiltinToolDefinitionGidCompose(AgentBuiltinToolKindDesktop))
+	testExpect(!definition.enabled && string.EqualityByByteValue(definition.name.AgentBuiltinToolIdentifierNameStr, "desktop"), "desktop is off without ++code-tools-enabled=desktop")
+	definition = state.builtinToolDefinitionMgn.AgentBuiltinToolDefinitionGet(state.builtinToolDefinitionMgn.AgentBuiltinToolDefinitionGidCompose(AgentBuiltinToolKindWriteFile))
+	testExpect(definition.enabled, "write_file is on without ++file-tools-enabled=0")
 	var reply *AgentLlmReplyDef = testToolTurnStart(state)
 	var write *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
 	write.path.AgentFileSystemPathSandboxTextStr = "/spiffs/t.txt"
