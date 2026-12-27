@@ -79,7 +79,7 @@ agenttrace-go/           the NDJSON trace of a run and its line diff (Go)
 modelstub-go/            the deterministic stub model of backendstore stub (Go)
 t0-cx-agent-cx/ t0-cx-agent-cx.test/ t0-cx-tools-cxagent/
 cxprogramhost-go/        runs a cx program in the calling process and answers its run client calls, for deskrunner and the skywire visor (Go)
-t1-cx-tools-deskrunner/  runs cx-agent in one js/wasm process, for the skywire wasm visor desk (Go)
+t1-cx-tools-deskrunner/  runs cx-agent in one js/wasm process, for the skywire wasm visor desk and the CX desktops, whose windows and files its desktop tool controls (Go)
 t0-cxtui-cx/ t0-cxtui-cx.*/    the terminal UI that drives an agent
 t0-tetris-cx/ t0-tetris-cx.*/  the layered plugin test (#79): a Tetris in layered modules, checked
                                 byte for byte against termanim tetris

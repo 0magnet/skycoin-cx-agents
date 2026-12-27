@@ -212,7 +212,7 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 				}
 			}
 			output = texts.Join([]str{agentClockTimestampFormat(seconds).AgentClockTimestampTextStr, " | epoch=", i64.str(seconds)})
-		} else if kind == AgentBuiltinToolKindRunCx || kind == AgentBuiltinToolKindTaskCheck {
+		} else if kind == AgentBuiltinToolKindRunCx || kind == AgentBuiltinToolKindTaskCheck || kind == AgentBuiltinToolKindDesktop {
 			var definition *AgentBuiltinToolDefinitionDef = state.builtinToolDefinitionMgn.AgentBuiltinToolDefinitionGet(state.builtinToolDefinitionMgn.AgentBuiltinToolDefinitionGidCompose(kind))
 			var toolExpected AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: ""}
 			if mode != AgentHostCallModeLive {
