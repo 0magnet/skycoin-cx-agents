@@ -109,9 +109,15 @@ func agentBuiltinToolCallRunSystemUpdate(state *AgentState) {
 				written = string.EqualityByByteValue(state.hostCallRecording.AgentHostCallRecordingReplayLineTake(lines.AgentHostCallRecordingLineGet(lines.AgentHostCallRecordingLineGidCompose(state.hostCallRecording.replayPosition)), AgentHostCallKindFileWrite, writeExpected).AgentHostCallRecordingEscapedTextStr, "ok")
 				if written && state.settings.replayFileWrites {
 					written = agentFileSystemFileContentWrite(hostPath, fileWriteContent)
+					if !written && agentFileSystemParentFolderMake(state.settings.hostClientCommand, hostPath) {
+						written = agentFileSystemFileContentWrite(hostPath, fileWriteContent)
+					}
 				}
 			} else {
-				written = agentFileSystemFileContentWrite(hostPath, fileWriteContent)
+				written = agentFileSystemPathFileNameCheck(hostPath) && agentFileSystemFileContentWrite(hostPath, fileWriteContent)
+				if !written && agentFileSystemParentFolderMake(state.settings.hostClientCommand, hostPath) {
+					written = agentFileSystemFileContentWrite(hostPath, fileWriteContent)
+				}
 				if mode == AgentHostCallModeRecord {
 					var writeOutcome AgentHostCallRecordingEscapedText = AgentHostCallRecordingEscapedText{AgentHostCallRecordingEscapedTextStr: "failed"}
 					if written {
