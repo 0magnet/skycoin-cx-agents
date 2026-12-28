@@ -4,10 +4,21 @@ import "sys/string"
 import "sys/os"
 
 // agentFileSystemFileContentWrite replaces the file at the local path with
-// content, as raw bytes.
+// content, as raw bytes, creating missing parent folders first.
 func agentFileSystemFileContentWrite(path AgentFileSystemPathHostText, content AgentFileSystemFileContentText) (written bool) {
 	written = false
-	var handle i32 = os.Create(path.AgentFileSystemPathHostTextStr)
+	var hostPath str = path.AgentFileSystemPathHostTextStr
+	var pathLength i32 = string.ByteLength(hostPath)
+	var slash i32 = string.ByteIndexOfLastSubstring(hostPath, "/")
+	if pathLength == 0 || slash == pathLength - 1 {
+		return
+	}
+	if slash > 0 {
+		if !os.DirectoryCreate(string.SubstringByByteRange(hostPath, 0, slash)) {
+			return
+		}
+	}
+	var handle i32 = os.Create(hostPath)
 	if handle < 0 {
 		return
 	}

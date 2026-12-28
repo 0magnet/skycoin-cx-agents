@@ -289,6 +289,56 @@ func testWorkspace() (failed bool) {
 	failed = testReport("workspace", "file host calls of the tool run system, record and replay, the host path of a /spiffs/ path")
 }
 
+func testWorkspaceNestedWrite() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	state.settings.replayFileWrites = true
+	var reply *AgentLlmReplyDef = testToolTurnStart(state)
+	var writeNested *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
+	writeNested.path.AgentFileSystemPathSandboxTextStr = "/spiffs/nested/sub/new.txt"
+	writeNested.pathPresent = true
+	writeNested.fileContent.AgentFileSystemFileContentTextStr = "hello\n"
+	writeNested.fileContentPresent = true
+	var readNested *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindReadFile, "read_file")
+	readNested.path.AgentFileSystemPathSandboxTextStr = "/spiffs/nested/sub/new.txt"
+	readNested.pathPresent = true
+	var writeTrailingSlash *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
+	writeTrailingSlash.path.AgentFileSystemPathSandboxTextStr = "/spiffs/bad-dir/"
+	writeTrailingSlash.pathPresent = true
+	writeTrailingSlash.fileContent.AgentFileSystemFileContentTextStr = "x"
+	writeTrailingSlash.fileContentPresent = true
+	var writeUnderFile *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
+	writeUnderFile.path.AgentFileSystemPathSandboxTextStr = "/spiffs/nested/sub/new.txt/child.txt"
+	writeUnderFile.pathPresent = true
+	writeUnderFile.fileContent.AgentFileSystemFileContentTextStr = "y"
+	writeUnderFile.fileContentPresent = true
+	agentBuiltinToolCallRunSystemUpdate(state)
+	testExpectText(writeNested.outputText.AgentBuiltinToolCallOutputTextStr, "OK: wrote 6 bytes to /spiffs/nested/sub/new.txt", "nested write")
+	testExpectText(readNested.outputText.AgentBuiltinToolCallOutputTextStr, "hello\n", "nested read")
+	testExpectText(writeTrailingSlash.outputText.AgentBuiltinToolCallOutputTextStr, "Error: cannot open file for writing: /spiffs/bad-dir/", "trailing slash rejected")
+	testExpectText(writeUnderFile.outputText.AgentBuiltinToolCallOutputTextStr, "Error: cannot open file for writing: /spiffs/nested/sub/new.txt/child.txt", "write under regular file rejected")
+	var nestedLine *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGidCompose(0))
+	testExpectText(nestedLine.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "file-write\t/spiffs/nested/sub/new.txt\thello\\n\tok", "nested write record")
+	var nestedContent AgentFileSystemFileContentText
+	var nestedFound bool
+	nestedContent, nestedFound = agentFileSystemFileContentRead(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "spiffs/nested/sub/new.txt"})
+	testExpect(nestedFound && string.EqualityByByteValue(nestedContent.AgentFileSystemFileContentTextStr, "hello\n"), "nested host file written")
+	testToolTurnFinish(state)
+	var removed bool = os.DirectoryRemove("spiffs/nested")
+	testExpect(removed, "remove nested dir before replay")
+	state.settings.hostCallMode = AgentHostCallModeReplay
+	reply = testToolTurnStart(state)
+	var replayNested *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
+	replayNested.path = writeNested.path
+	replayNested.pathPresent = true
+	replayNested.fileContent = writeNested.fileContent
+	replayNested.fileContentPresent = true
+	agentBuiltinToolCallRunSystemUpdate(state)
+	testExpectText(replayNested.outputText.AgentBuiltinToolCallOutputTextStr, "OK: wrote 6 bytes to /spiffs/nested/sub/new.txt", "replay nested write")
+	nestedContent, nestedFound = agentFileSystemFileContentRead(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "spiffs/nested/sub/new.txt"})
+	testExpect(nestedFound && string.EqualityByByteValue(nestedContent.AgentFileSystemFileContentTextStr, "hello\n"), "replay recreates nested host file")
+	failed = testReport("workspace-nested-write", "write_file creates missing parent folders, replays writes into them, and rejects bad directory targets")
+}
+
 func testBuiltinTools() (failed bool) {
 	var state *AgentState = testStateStart(AgentHostCallModeLive)
 	var definition *AgentBuiltinToolDefinitionDef = state.builtinToolDefinitionMgn.AgentBuiltinToolDefinitionGet(state.builtinToolDefinitionMgn.AgentBuiltinToolDefinitionGidCompose(AgentBuiltinToolKindRunCx))
@@ -734,7 +784,7 @@ func testTickSystems() (failed bool) {
 
 func main() {
 	var failures i32 = 0
-	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testBuiltinTools(), testConversationFull(), testConversationFirstFormat(), testConversationAppendOnly(), testTokenCounts(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems()}
+	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testWorkspaceNestedWrite(), testBuiltinTools(), testConversationFull(), testConversationFirstFormat(), testConversationAppendOnly(), testTokenCounts(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems()}
 	for groupIndex := 0; groupIndex < len(groups); groupIndex++ {
 		if groups[groupIndex] {
 			failures++
