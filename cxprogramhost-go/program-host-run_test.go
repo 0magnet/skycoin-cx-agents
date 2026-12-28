@@ -78,7 +78,7 @@ func TestIntegrationOsprocAnswerPost(t *testing.T) {
 		t.Fatal("a command that is not the run client started")
 	}
 	_, exitCode, answer = answerer.osprocAnswer([]byte("backendstore tool -name check"), 0, 5000, []byte(folder))
-	if exitCode == 0 || !strings.Contains(string(answer), "not post, head or listdir") {
+	if exitCode == 0 || !strings.Contains(string(answer), "not post, head, listdir or mkdir") {
 		t.Fatalf("tool: exit %d, answer %q", exitCode, answer)
 	}
 }

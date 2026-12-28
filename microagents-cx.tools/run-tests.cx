@@ -620,7 +620,7 @@ func testExecutors(test str, expected str) (passed bool) { global gRun, gMessage
 // cxAgentPartTestsRun runs t0-cx-agent-cx.test/part-tests.cx with the
 // files of cx-agent but its main, in the run folder with an empty spiffs,
 // and reports its PASS and FAIL lines.
-func cxAgentPartTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilter, gCx
+func cxAgentPartTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilter, gCx, gCxWasm
 	if !selected("cx-agent/parts") && !startsWith(gFilter, "cx-agent/parts") {
 		return
 	}
@@ -655,7 +655,12 @@ func cxAgentPartTestsRun() { global gRun, gRunRelative, gMessage, gDetail, gFilt
 		report("cx-agent/parts", false)
 		return
 	}
-	var command str = joinStrings([]str{quote(gCx), " --enable=file,osproc,clock part-tests ++host-calls=record ++model-name=test-model ++code-tools-enabled=check ++replay-file-writes=1"})
+	// cx.wasm cannot start the run client, so its part tests get an empty one.
+	var hostClient str = joinStrings([]str{" ++host-client-command=", tool("backendstore")})
+	if gCxWasm {
+		hostClient = " ++host-client-command="
+	}
+	var command str = joinStrings([]str{quote(gCx), " --enable=file,osproc,clock part-tests ++host-calls=record", hostClient, " ++model-name=test-model ++code-tools-enabled=check ++replay-file-writes=1"})
 	ok, code, storeCode, misses := commandRun(gRun, "parts.txt", "parts-stderr.txt", "", "", "", command)
 	var lines []str = splitLines(runText("parts.txt"))
 	var failures i32 = 0

@@ -182,8 +182,11 @@ later call can depend on an earlier one.
 harnesses use, since the CX tcp package cannot read or write a connection,
 and `backendstore head` prints the Date header of a HEAD request for the
 clock. `backendstore listdir` lists the files below a folder as
-the flat SPIFFS namespace, for the `dir-list` host call and the harness, and
-`backendstore import` fills a store from the model records of a tape.
+the flat SPIFFS namespace, for the `dir-list` host call and the harness.
+`backendstore mkdir` makes the missing folders above a file that `write_file`
+could not open. It makes none for a path that leaves the root or passes a
+file or a symlink. `backendstore import` fills a store from the model records
+of a tape.
 
 ## Trace of a run
 

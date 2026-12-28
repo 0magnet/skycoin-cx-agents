@@ -9,6 +9,7 @@
 //	backendstore list -store F
 //	backendstore stop -url URL
 //	backendstore listdir -root DIR
+//	backendstore mkdir -root DIR -path-file F
 //	backendstore import -tape F -store F
 //	backendstore tool -name run_cx|check -input F -cx CX -spiffs DIR -checks DIR -task TASK
 package main
@@ -32,6 +33,7 @@ import (
 	"sync"
 	"time"
 
+	api "github.com/skycoin/skycoin-cx-agents/agent-server-api-go"
 	agenttrace "github.com/skycoin/skycoin-cx-agents/agenttrace-go"
 	modelbackend "github.com/skycoin/skycoin-cx-agents/modelbackend-go"
 
@@ -68,6 +70,8 @@ func backendstoreMain() {
 		err = runStop(os.Args[2:])
 	case "listdir":
 		err = runListDirectory(os.Args[2:])
+	case "mkdir":
+		err = runParentFolderMake(os.Args[2:])
 	case "import":
 		err = runImport(os.Args[2:])
 	case "tool":
@@ -86,7 +90,7 @@ func backendstoreMain() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: backendstore serve|stub|post|head|list|stop|listdir|import|tool|trace|image-check [flags]")
+	fmt.Fprintln(os.Stderr, "usage: backendstore serve|stub|post|head|list|stop|listdir|mkdir|import|tool|trace|image-check [flags]")
 	os.Exit(2)
 }
 
@@ -673,3 +677,13 @@ func runImport(args []string) error {
 // headReplyFile is the file in the working folder that backendstore head
 // answers from when it exists, instead of sending the request.
 const headReplyFile = "head-reply.txt"
+
+// runParentFolderMake makes the missing folders above the file that the file
+// of -path-file names, for a write_file into a new folder.
+func runParentFolderMake(args []string) error {
+	flags := flag.NewFlagSet("mkdir", flag.ExitOnError)
+	root := flags.String("root", "spiffs", "folder to make folders below")
+	pathFile := flags.String("path-file", "", "file holding the path of the file to write")
+	flags.Parse(args)
+	return api.RunClientParentFolderMake(*root, *pathFile)
+}

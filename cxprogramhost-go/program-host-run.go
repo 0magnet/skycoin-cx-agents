@@ -5,7 +5,7 @@
 //
 // An osproc.Run whose words start with the ++host-client-command of the
 // arguments (backendstore when it has none) is answered as backendstore
-// answers post, head and listdir. A code tool command goes to
+// answers post, head, listdir and mkdir. A code tool command goes to
 // RunOptionsCodeToolRun. Any other command fails to start. A replay makes no
 // post, so it needs no network.
 package cxprogramhost
@@ -196,14 +196,15 @@ func (answerer hostClientAnswerer) codeToolOutput(directory string, toolWords []
 // directory.
 func (answerer hostClientAnswerer) hostClientOutput(ctx context.Context, directory string, operationWords []string) ([]byte, error) {
 	operation := operationWords[0]
-	if operation != "post" && operation != "head" && operation != "listdir" {
-		return nil, fmt.Errorf("the client operation %q is not post, head or listdir", operation)
+	if operation != "post" && operation != "head" && operation != "listdir" && operation != "mkdir" {
+		return nil, fmt.Errorf("the client operation %q is not post, head, listdir or mkdir", operation)
 	}
 	flags := flag.NewFlagSet(operation, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	requestURL := flags.String("url", "", "URL to post to or send HEAD to")
 	body := flags.String("body", "", "file holding the request body")
 	root := flags.String("root", "", "folder to list, or holding the spiffs/ folder of the image references")
+	pathFile := flags.String("path-file", "", "file holding the path of the file to write")
 	if err := flags.Parse(operationWords[1:]); err != nil {
 		return nil, err
 	}
@@ -224,8 +225,13 @@ func (answerer hostClientAnswerer) hostClientOutput(ctx context.Context, directo
 		}
 		listing, err := api.RunClientListDirText(path(*root))
 		return []byte(listing), err
+	case "mkdir":
+		if *root == "" {
+			*root = "spiffs"
+		}
+		return nil, api.RunClientParentFolderMake(path(*root), path(*pathFile))
 	}
-	return nil, fmt.Errorf("the client operation %q is not post, head or listdir", operation)
+	return nil, fmt.Errorf("the client operation %q is not post, head, listdir or mkdir", operation)
 }
 
 // hostClientPost posts the request in bodyPath to requestURL and answers

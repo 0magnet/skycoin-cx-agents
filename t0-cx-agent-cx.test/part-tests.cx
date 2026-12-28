@@ -8,6 +8,7 @@ import "texts"
 // of t0-cx-agent-cx but its -agent-main.cx and runs it in a folder that holds
 // only an empty spiffs folder, with
 //
+//	++host-client-command=PATH/backendstore
 //	++host-calls=record ++model-name=test-model ++code-tools-enabled=check ++replay-file-writes=1
 //
 // It prints one PASS or FAIL line per part and exits 1 when one fails.
@@ -289,54 +290,86 @@ func testWorkspace() (failed bool) {
 	failed = testReport("workspace", "file host calls of the tool run system, record and replay, the host path of a /spiffs/ path")
 }
 
+// testNestedWriteReply runs write_file of "hello\n" at path and gives the
+// answer of the tool.
+func testNestedWriteReply(state *AgentState, path str) (output str) {
+	var reply *AgentLlmReplyDef = testToolTurnStart(state)
+	var write *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
+	write.path.AgentFileSystemPathSandboxTextStr = path
+	write.pathPresent = true
+	write.fileContent.AgentFileSystemFileContentTextStr = "hello\n"
+	write.fileContentPresent = true
+	agentBuiltinToolCallRunSystemUpdate(state)
+	output = write.outputText.AgentBuiltinToolCallOutputTextStr
+	testToolTurnFinish(state)
+}
+
+// testNestedFileExpect expects the bytes of testNestedWriteReply on disk.
+func testNestedFileExpect(path str, name str) {
+	var content AgentFileSystemFileContentText
+	var found bool
+	content, found = agentFileSystemFileContentRead(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: path})
+	testExpect(found && string.EqualityByByteValue(content.AgentFileSystemFileContentTextStr, "hello\n"), name)
+}
+
+func testHostClientPresent(state *AgentState) (present bool) {
+	present = string.ByteLength(state.settings.hostClientCommand.AgentHostCallCommandLineTextStr) > 0
+}
+
 func testWorkspaceNestedWrite() (failed bool) {
 	var state *AgentState = testStateStart(AgentHostCallModeRecord)
-	state.settings.replayFileWrites = true
-	var reply *AgentLlmReplyDef = testToolTurnStart(state)
-	var writeNested *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
-	writeNested.path.AgentFileSystemPathSandboxTextStr = "/spiffs/nested/sub/new.txt"
-	writeNested.pathPresent = true
-	writeNested.fileContent.AgentFileSystemFileContentTextStr = "hello\n"
-	writeNested.fileContentPresent = true
-	var readNested *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindReadFile, "read_file")
-	readNested.path.AgentFileSystemPathSandboxTextStr = "/spiffs/nested/sub/new.txt"
-	readNested.pathPresent = true
-	var writeTrailingSlash *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
-	writeTrailingSlash.path.AgentFileSystemPathSandboxTextStr = "/spiffs/bad-dir/"
-	writeTrailingSlash.pathPresent = true
-	writeTrailingSlash.fileContent.AgentFileSystemFileContentTextStr = "x"
-	writeTrailingSlash.fileContentPresent = true
-	var writeUnderFile *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
-	writeUnderFile.path.AgentFileSystemPathSandboxTextStr = "/spiffs/nested/sub/new.txt/child.txt"
-	writeUnderFile.pathPresent = true
-	writeUnderFile.fileContent.AgentFileSystemFileContentTextStr = "y"
-	writeUnderFile.fileContentPresent = true
-	agentBuiltinToolCallRunSystemUpdate(state)
-	testExpectText(writeNested.outputText.AgentBuiltinToolCallOutputTextStr, "OK: wrote 6 bytes to /spiffs/nested/sub/new.txt", "nested write")
-	testExpectText(readNested.outputText.AgentBuiltinToolCallOutputTextStr, "hello\n", "nested read")
-	testExpectText(writeTrailingSlash.outputText.AgentBuiltinToolCallOutputTextStr, "Error: cannot open file for writing: /spiffs/bad-dir/", "trailing slash rejected")
-	testExpectText(writeUnderFile.outputText.AgentBuiltinToolCallOutputTextStr, "Error: cannot open file for writing: /spiffs/nested/sub/new.txt/child.txt", "write under regular file rejected")
+	if !testHostClientPresent(state) {
+		failed = testReport("workspace-nested-write", "not run, ++host-client-command is empty")
+		return
+	}
+	testExpectText(testNestedWriteReply(state, "/spiffs/nested/sub/new.txt"), "OK: wrote 6 bytes to /spiffs/nested/sub/new.txt", "nested write")
+	testExpectText(testNestedWriteReply(state, "/spiffs/nested/b c.txt"), "OK: wrote 6 bytes to /spiffs/nested/b c.txt", "write into an existing folder")
+	testNestedFileExpect("spiffs/nested/sub/new.txt", "nested host file written")
 	var nestedLine *AgentHostCallRecordingLineDef = state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGet(state.hostCallRecordingLineMgn.AgentHostCallRecordingLineGidCompose(0))
 	testExpectText(nestedLine.lineEscapedText.AgentHostCallRecordingEscapedTextStr, "file-write\t/spiffs/nested/sub/new.txt\thello\\n\tok", "nested write record")
-	var nestedContent AgentFileSystemFileContentText
-	var nestedFound bool
-	nestedContent, nestedFound = agentFileSystemFileContentRead(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "spiffs/nested/sub/new.txt"})
-	testExpect(nestedFound && string.EqualityByByteValue(nestedContent.AgentFileSystemFileContentTextStr, "hello\n"), "nested host file written")
-	testToolTurnFinish(state)
-	var removed bool = os.DirectoryRemove("spiffs/nested")
-	testExpect(removed, "remove nested dir before replay")
-	state.settings.hostCallMode = AgentHostCallModeReplay
-	reply = testToolTurnStart(state)
-	var replayNested *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindWriteFile, "write_file")
-	replayNested.path = writeNested.path
-	replayNested.pathPresent = true
-	replayNested.fileContent = writeNested.fileContent
-	replayNested.fileContentPresent = true
+	var reply *AgentLlmReplyDef = testToolTurnStart(state)
+	var read *AgentBuiltinToolCallDef = testToolCallAdd(state, reply, AgentBuiltinToolKindReadFile, "read_file")
+	read.path.AgentFileSystemPathSandboxTextStr = "/spiffs/nested/sub/new.txt"
+	read.pathPresent = true
 	agentBuiltinToolCallRunSystemUpdate(state)
-	testExpectText(replayNested.outputText.AgentBuiltinToolCallOutputTextStr, "OK: wrote 6 bytes to /spiffs/nested/sub/new.txt", "replay nested write")
-	nestedContent, nestedFound = agentFileSystemFileContentRead(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: "spiffs/nested/sub/new.txt"})
-	testExpect(nestedFound && string.EqualityByByteValue(nestedContent.AgentFileSystemFileContentTextStr, "hello\n"), "replay recreates nested host file")
-	failed = testReport("workspace-nested-write", "write_file creates missing parent folders, replays writes into them, and rejects bad directory targets")
+	testExpectText(read.outputText.AgentBuiltinToolCallOutputTextStr, "hello\n", "nested read")
+	testToolTurnFinish(state)
+	failed = testReport("workspace-nested-write", "write_file makes the missing parent folders, read_file and the recording have the content")
+}
+
+func testWorkspaceRefusedWrite() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	testExpectText(testNestedWriteReply(state, "/spiffs/file.txt"), "OK: wrote 6 bytes to /spiffs/file.txt", "plain write")
+	var paths []str = []str{"/spiffs/../outside/x.txt", "/spiffs/gone/../../outside/x.txt", "/spiffs/refused/", "/spiffs/refused/.", "/spiffs/file.txt/x/child.txt"}
+	var starts []str = []str{"Error: path must start with", "Error: path must start with", "Error: cannot open file for writing: /spiffs/refused/", "Error: cannot open file for writing: /spiffs/refused/.", "Error: cannot open file for writing: /spiffs/file.txt/x/child.txt"}
+	for pathIndex := 0; pathIndex < len(paths); pathIndex++ {
+		var output str = testNestedWriteReply(state, paths[pathIndex])
+		testExpect(texts.StartsWith(output, starts[pathIndex]), texts.Join([]str{paths[pathIndex], " gives '", output, "'"}))
+	}
+	testNestedFileExpect("spiffs/file.txt", "the file in the way is kept")
+	var folders []str = []str{"outside", "spiffs/gone", "spiffs/refused"}
+	for folderIndex := 0; folderIndex < len(folders); folderIndex++ {
+		var content AgentFileSystemFileContentText
+		var found bool
+		content, found = agentFileSystemFileContentRead(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: folders[folderIndex]})
+		testExpect(!found && !agentFileSystemFileContentWrite(AgentFileSystemPathHostText{AgentFileSystemPathHostTextStr: string.Concatenation(folders[folderIndex], "/x")}, content), string.Concatenation("made ", folders[folderIndex]))
+	}
+	failed = testReport("workspace-refused-write", "paths with .., without a file name and below a file make nothing")
+}
+
+func testWorkspaceNestedReplay() (failed bool) {
+	var state *AgentState = testStateStart(AgentHostCallModeRecord)
+	if !testHostClientPresent(state) {
+		failed = testReport("workspace-nested-replay", "not run, ++host-client-command is empty")
+		return
+	}
+	state.settings.replayFileWrites = true
+	testExpectText(testNestedWriteReply(state, "/spiffs/nested/sub/new.txt"), "OK: wrote 6 bytes to /spiffs/nested/sub/new.txt", "nested write to replay")
+	testExpect(os.DirectoryRemove("spiffs/nested"), "remove the nested folder before the replay")
+	state.settings.hostCallMode = AgentHostCallModeReplay
+	testExpectText(testNestedWriteReply(state, "/spiffs/nested/sub/new.txt"), "OK: wrote 6 bytes to /spiffs/nested/sub/new.txt", "replay of the nested write")
+	testNestedFileExpect("spiffs/nested/sub/new.txt", "the replay makes the nested host file again")
+	failed = testReport("workspace-nested-replay", "a replay that writes files makes the missing folders again")
 }
 
 func testBuiltinTools() (failed bool) {
@@ -784,7 +817,7 @@ func testTickSystems() (failed bool) {
 
 func main() {
 	var failures i32 = 0
-	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testWorkspaceNestedWrite(), testBuiltinTools(), testConversationFull(), testConversationFirstFormat(), testConversationAppendOnly(), testTokenCounts(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems()}
+	var groups []bool = []bool{testManagers(), testSettings(), testText(), testRecording(), testClockAndLoad(), testWorkspace(), testWorkspaceNestedWrite(), testWorkspaceRefusedWrite(), testWorkspaceNestedReplay(), testBuiltinTools(), testConversationFull(), testConversationFirstFormat(), testConversationAppendOnly(), testTokenCounts(), testLlmReplyJsonStringDecode(), testLlmRequestJsonEncode(), testTickSystems()}
 	for groupIndex := 0; groupIndex < len(groups); groupIndex++ {
 		if groups[groupIndex] {
 			failures++

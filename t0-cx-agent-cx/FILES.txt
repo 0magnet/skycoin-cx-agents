@@ -43,7 +43,9 @@ N00404-agent-file-system-file-content-text.cx  This file holds the type AgentFil
 N00405-agent-file-system-path-host-text.cx  This file holds the type AgentFileSystemPathHostText, which is a path relative to the working folder of the host, such as spiffs/a.cx or tape.txt.
 N00406-agent-file-system-path-sandbox-text.cx  This file holds the type AgentFileSystemPathSandboxText, which is a path the model sees, below /spiffs/.
 N00407-agent-file-system-file-content-read.cx  This file holds the function agentFileSystemFileContentRead, which returns the content of the file at a host path.
-N00408-agent-file-system-file-content-write.cx  This file holds the function agentFileSystemFileContentWrite, which replaces the file at a host path with a content, as raw bytes, creating missing parent folders first.
+N00408-agent-file-system-file-content-write.cx  This file holds the function agentFileSystemFileContentWrite, which replaces the file at a host path with a content, as raw bytes.
+N00409-agent-file-system-parent-folder-make.cx  This file holds the function agentFileSystemParentFolderMake, which makes the missing folders above a file through the run client.
+N00410-agent-file-system-path-file-name-check.cx  This file holds the function agentFileSystemPathFileNameCheck, which tells if a path ends in the name of a file.
 N00501-agent-model-endpoint-url.cx  This file holds the type AgentModelEndpointUrl, which is the URL the model requests are posted to.
 N00502-agent-model-identifier-name.cx  This file holds the type AgentModelIdentifierName, which is the model a request names, such as claude-opus-4-5.
 N00601-agent-chat-channel-name.cx  This file holds the type AgentChatChannelName, which is the channel a user request came in on and its reply goes out on, such as cli.
